@@ -132,6 +132,8 @@ def _open_tls_socket(host, port=443, timeout_s=4):
     _feed_wdt()
     try:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        if hasattr(ssl, "TLSVersion"):
+            ctx.minimum_version = ssl.TLSVersion.TLSv1_2
         ss = ctx.wrap_socket(s, server_hostname=host)
     except Exception:
         try:
