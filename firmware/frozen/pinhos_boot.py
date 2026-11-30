@@ -12,7 +12,7 @@ VERSION_JSON_PATHS = ("/sd/pinhos/version.json", "/version.json")
 BOOT_STATE_PATHS = ("/sd/pinhos/boot_state.json", "/boot_state.json")
 BOOT_TARGET_PATHS = ("/sd/pinhos/boot_target.json", "/boot_target.json")
 
-UF2_VERSION = "1.1.0_frozen_20261130"
+UF2_VERSION = "1.0.2_build30112026"
 FROZEN_CORE = True
 
 _cached_ver = None

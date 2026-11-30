@@ -116,6 +116,11 @@ if [ ! -f "${UF2_OUT}" ]; then
     exit 1
 fi
 
+UF2_VER="$(grep -m1 '^UF2_VERSION' "${FROZEN_DIR}/pinhos_boot.py" | cut -d'"' -f2)"
 cp -f "${UF2_OUT}" "${DIST_DIR}/pinhos-picocalc-pico2w.uf2"
+if [ -n "${UF2_VER}" ]; then
+    cp -f "${UF2_OUT}" "${DIST_DIR}/pinhos-picocalc-pico2w-${UF2_VER}.uf2"
+    ls -lh "${DIST_DIR}/pinhos-picocalc-pico2w-${UF2_VER}.uf2"
+fi
 ls -lh "${DIST_DIR}/pinhos-picocalc-pico2w.uf2"
-echo "[PinhOS UF2] SUCCESS: ${DIST_DIR}/pinhos-picocalc-pico2w.uf2"
+echo "[PinhOS UF2] SUCCESS: ${DIST_DIR}/pinhos-picocalc-pico2w-${UF2_VER:-latest}.uf2"
