@@ -420,7 +420,8 @@ def test_desktop_home(root="/sd/pinhos"):
 
     p51_res = test_softap_and_qr(root=root)
     p52_res = test_ota_and_store(root=root)
-    return "Home+{}+{} (d={}B)".format(p51_res, p52_res, delta)
+    p55_res = test_phase55_polish(root=root)
+    return "Home+{}+{}+{} (d={}B)".format(p51_res, p52_res, p55_res, delta)
 
 
 def test_softap_and_qr(root="/sd/pinhos"):
@@ -739,3 +740,116 @@ def test_ota_and_store(root="/sd/pinhos"):
         gc.collect()
 
     return "OTA+Store(d={}B)".format(delta)
+
+
+def test_phase55_polish(root="/sd/pinhos"):
+    """
+    Phase 5.5 Self-Test (#89, #91, #94, #95, #98):
+    - Auto-dim to 10% after idle timeout + any-key wake & swallow (#98)
+    - Left/Right arrow clamped menu value adjustment (#91)
+    - Configurable GitHub repo URL normalization & config override (#94)
+    - min_os / sdk_version SandboxRunner gate & quick_calc showcase app (#95)
+    - config.json <= 1024 B atomic budget
+    """
+    from boards.base import BoardBase
+    from core.config import ConfigManager
+    from core.memutil import reclaim
+
+    r = root.rstrip("/")
+    tmp_cfg = r + "/logs/_p55_cfg.json"
+    tmp_app = r + "/logs/_p55_future_app.py"
+
+    class _DummyBoard(BoardBase):
+        def __init__(self):
+            super().__init__()
+            self._bl = 80
+            self._kbl = 60
+
+        def get_backlight(self):
+            return self._bl
+
+        def set_backlight(self, pct):
+            self._bl = int(pct)
+
+        def get_kb_backlight(self):
+            return self._kbl
+
+        def set_kb_backlight(self, pct):
+            self._kbl = int(pct)
+
+        def poll_input(self):
+            return []
+
+    try:
+        # 1. Auto-dim to 10% & wake-swallow (#98)
+        db = _DummyBoard()
+        db.set_idle_dim_timeout(60)
+        _assert(db.get_backlight() == 80 and not db._dimmed, "Initial backlight mismatch")
+        _assert(db.check_idle_dim(now_ms=db._last_activity_ms + 61000), "Auto-dim did not trigger")
+        _assert(db._dimmed and db.get_backlight() == 10, "Backlight did not dim to 10%")
+        # Push a key: first read_key() MUST wake, restore 80%, and swallow the key (return None)
+        db.push_event({"type": "key", "key": "ENTER", "modifiers": 0})
+        _assert(db.read_key() is None, "Wake keypress was not swallowed")
+        _assert((not db._dimmed) and db.get_backlight() == 80, "Backlight did not restore to 80%")
+        # Next key passes through normally
+        db.push_event({"type": "key", "key": "UP", "modifiers": 0})
+        _assert(db.read_key() == "UP", "Post-wake key failed")
+
+        # 2. Left/Right clamped menu adjustment (#91) + config.json <= 1 KB
+        try:
+            os.remove(tmp_cfg)
+        except OSError:
+            pass
+        cfg = ConfigManager(config_path=tmp_cfg)
+        _assert(os.stat(tmp_cfg)[6] <= 1024, "config.json exceeded 1024 B")
+        import ui.menu as _um
+        res_r = _um.step_menu_option("set:lcd_bl", 1, db, None, cfg=cfg, wrap=False)
+        _assert(res_r and db.get_backlight() == 90, "RIGHT lcd_bl failed")
+        res_l = _um.step_menu_option("set:lcd_bl", -1, db, None, cfg=cfg, wrap=False)
+        _assert(res_l and db.get_backlight() == 80, "LEFT lcd_bl failed")
+        # Clamp at 0 on LEFT for idle_dim
+        cfg.set("idle_dim_s", 0, save_now=False)
+        _um.step_menu_option("set:idle_dim", -1, db, None, cfg=cfg, wrap=False)
+        _assert(cfg.get("idle_dim_s") == 0, "LEFT did not clamp idle_dim_s at 0")
+        _um.step_menu_option("set:idle_dim", 1, db, None, cfg=cfg, wrap=False)
+        _assert(cfg.get("idle_dim_s") == 30, "RIGHT did not step idle_dim_s to 30")
+        _assert(_um.step_menu_option("cat:set_conn", 1, db, None, cfg=cfg) is None, "Submenu row should no-op on L/R")
+        _um = None
+
+        # 3. Configurable GitHub repo URL (#94)
+        import core.ota as _ota
+        _assert(_ota.normalize_repo_spec("https://github.com/myfork/PinhOS.git") == "myfork/PinhOS", "Repo URL normalize failed")
+        cfg.set("ota_repo", "myfork/PinhOS", save_now=True)
+        rp, br = _ota.get_ota_repo(config=cfg)
+        _assert(rp == "myfork/PinhOS" and br == "main", "Custom ota_repo override failed")
+        _ota = None
+
+        # 4. min_os / sdk_version SandboxRunner gate (#95)
+        from core.sandbox import inspect_app, SandboxPolicyError
+        with open(tmp_app, "w") as f:
+            f.write('APP_META = {"id":"fut","name":"Fut","version":"1.0.0","category":"System","entry":"main","min_sram":16384,"min_os":"9.9.9","ui_modes":["gui"]}\ndef main(ctx): pass\n')
+        got_err = False
+        try:
+            inspect_app(tmp_app, strict=True)
+        except SandboxPolicyError:
+            got_err = True
+        _assert(got_err, "min_os 9.9.9 was not rejected by SandboxRunner")
+
+        with open(tmp_app, "w") as f:
+            f.write('APP_META = {"id":"fut","name":"Fut","version":"1.0.0","category":"System","entry":"main","min_sram":16384,"sdk_version":9,"ui_modes":["gui"]}\ndef main(ctx): pass\n')
+        got_err2 = False
+        try:
+            inspect_app(tmp_app, strict=True)
+        except SandboxPolicyError:
+            got_err2 = True
+        _assert(got_err2, "sdk_version 9 was not rejected by SandboxRunner")
+    finally:
+        for p in (tmp_cfg, tmp_cfg + ".tmp", tmp_app):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        reclaim(1)
+        gc.collect()
+
+    return "P5.5(Dim+LR+Repo+SDK)"

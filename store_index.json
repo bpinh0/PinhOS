@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "repo": "bpinh0/PinhOS",
+  "branch": "main",
+  "items": [
+    {
+      "type": "app",
+      "name": "Audio Player",
+      "filename": "audio_player.py",
+      "category": "Media",
+      "version": "1.0.0",
+      "min_sram": 24576,
+      "description": "Real-time DMA/Viper WAV audio player for SD card"
+    },
+    {
+      "type": "app",
+      "name": "Wi-Fi Spectrum",
+      "filename": "wifi_spectrum.py",
+      "category": "Network",
+      "version": "1.0.1",
+      "min_sram": 32768,
+      "description": "2.4 GHz Wi-Fi RSSI channel & signal analyzer"
+    },
+    {
+      "type": "app",
+      "name": "Quick Calc",
+      "filename": "quick_calc.py",
+      "category": "Utility",
+      "version": "1.0.0",
+      "min_sram": 16384,
+      "description": "Programmer & field DEC/HEX/BIN calculator"
+    },
+    {
+      "type": "app",
+      "name": "Matrix Deck",
+      "filename": "matrix_deck.py",
+      "category": "Games",
+      "version": "1.1.0",
+      "min_sram": 24576,
+      "description": "Digital rain cyberdeck screensaver demo"
+    },
+    {
+      "type": "app",
+      "name": "Hello World",
+      "filename": "hello_world.py",
+      "category": "System",
+      "version": "1.1.0",
+      "min_sram": 16384,
+      "description": "Minimal App SDK v1 starter applet"
+    },
+    {
+      "type": "theme",
+      "name": "Cyber Amber",
+      "filename": "cyber_amber.json",
+      "version": "1.0",
+      "description": "Classic cyberdeck amber phosphor theme"
+    },
+    {
+      "type": "theme",
+      "name": "Obsidian Amber",
+      "filename": "obsidian_amber.json",
+      "version": "2.0",
+      "description": "Theme Schema v2 bold obsidian & amber theme"
+    },
+    {
+      "type": "theme",
+      "name": "Phosphor Green",
+      "filename": "phosphor_green.json",
+      "version": "1.0",
+      "description": "Retro monochrome green terminal theme"
+    },
+    {
+      "type": "theme",
+      "name": "Arctic Daylight",
+      "filename": "arctic_daylight.json",
+      "version": "1.0",
+      "description": "High-contrast daylight outdoor theme"
+    },
+    {
+      "type": "theme",
+      "name": "Synthwave Pulse",
+      "filename": "synthwave_pulse.json",
+      "version": "1.0",
+      "description": "Neon magenta & cyan synthwave theme"
+    }
+  ]
+}

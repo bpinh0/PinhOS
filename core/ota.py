@@ -338,11 +338,41 @@ def stream_https_to_file(url, dst_path, expected_sha256=None, max_bytes=131072,
         release_after_tls(rs, paused)
 
 
+def normalize_repo_spec(raw):
+    """Normalize 'https://github.com/owner/repo(.git)' or 'owner/repo' to 'owner/repo' (#94)."""
+    s = str(raw or "").strip().rstrip("/")
+    for pref in ("https://github.com/", "http://github.com/", "github.com/"):
+        if s.lower().startswith(pref):
+            s = s[len(pref):]
+            break
+    if s.endswith(".git"):
+        s = s[:-4]
+    parts = [p for p in s.split("/") if p]
+    if len(parts) < 2:
+        return ""
+    owner, repo = parts[0], parts[1]
+    if ".." in (owner, repo) or " " in owner or " " in repo:
+        return ""
+    return owner + "/" + repo
+
+
 def get_ota_repo(config=None):
-    m = load_version_manifest()
-    ota = m.get("ota", {}) if isinstance(m, dict) else {}
-    repo = str(ota.get("repo") or DEFAULT_REPO).strip()
-    branch = str(ota.get("branch") or DEFAULT_BRANCH).strip()
+    """Single resolved OTA/Store repo source: config.json override -> version.json -> official default (#94)."""
+    repo = ""
+    branch = ""
+    if config is not None:
+        try:
+            repo = normalize_repo_spec(config.get("ota_repo", ""))
+            branch = str(config.get("ota_branch", "") or "").strip()
+        except Exception:
+            pass
+    if not repo or not branch:
+        m = load_version_manifest()
+        ota = m.get("ota", {}) if isinstance(m, dict) else {}
+        if not repo:
+            repo = normalize_repo_spec(ota.get("repo") or DEFAULT_REPO) or DEFAULT_REPO
+        if not branch:
+            branch = str(ota.get("branch") or DEFAULT_BRANCH).strip()
     return repo, branch
 
 
@@ -505,7 +535,8 @@ def run_ota_update(rs=None, root=PINHOS_ROOT, progress_cb=None, logger=None, all
         return {"ok": False, "updated": False, "message": "Wi-Fi offline (connect STA first)"}
 
     local_ver = str(load_version_manifest(root=root).get("version", "0.0.0"))
-    repo, branch = get_ota_repo()
+    cfg = rs.get("config") if isinstance(rs, dict) else None
+    repo, branch = get_ota_repo(config=cfg)
     if progress_cb:
         progress_cb("Fetching manifest...")
     manifest = fetch_release_manifest(repo=repo, branch=branch, root=root, rs=rs)

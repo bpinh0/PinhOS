@@ -80,6 +80,10 @@ class BoardBase:
         self._modifiers = MOD_NONE
         self._backlight_pct = int(self.config.get("lcd_brightness", 80))
         self._kb_backlight_pct = int(self.config.get("kb_brightness", 60))
+        self._idle_dim_s = int(self.config.get("idle_dim_s", 120))
+        self._dimmed = False
+        self._dim_saved_bl = self._backlight_pct
+        self._last_activity_ms = self._now_ms()
         self._sd_mounted = False
         self._sd_mount_point = "/sd"
         self._font_name = "default"
@@ -211,11 +215,59 @@ class BoardBase:
             return evt
         return None
 
+    def _now_ms(self):
+        return time.ticks_ms() if hasattr(time, "ticks_ms") else int(time.time() * 1000)
+
+    def _diff_ms(self, a, b):
+        return time.ticks_diff(a, b) if hasattr(time, "ticks_diff") else int(a - b)
+
+    def set_idle_dim_timeout(self, seconds):
+        """Configure idle auto-dim timeout in seconds (0 disables auto-dim) (#98)."""
+        self._idle_dim_s = max(0, int(seconds or 0))
+        self._last_activity_ms = self._now_ms()
+        if self._idle_dim_s == 0 and self._dimmed:
+            self.wake_from_dim()
+
+    def wake_from_dim(self):
+        """Restore saved backlight brightness immediately when waking from auto-dim (#98)."""
+        self._last_activity_ms = self._now_ms()
+        if self._dimmed:
+            self._dimmed = False
+            try:
+                self.set_backlight(max(10, int(self._dim_saved_bl)))
+            except Exception:
+                pass
+            return True
+        return False
+
+    def check_idle_dim(self, now_ms=None):
+        """Dim LCD backlight to 10% after idle_dim_s of inactivity (only if > 10%) (#98)."""
+        if self._idle_dim_s <= 0 or self._dimmed:
+            return False
+        now = self._now_ms() if now_ms is None else int(now_ms)
+        if self._diff_ms(now, self._last_activity_ms) >= (self._idle_dim_s * 1000):
+            cur = self.get_backlight()
+            if cur > 10:
+                self._dim_saved_bl = cur
+                self._dimmed = True
+                try:
+                    self.set_backlight(10)
+                except Exception:
+                    pass
+                return True
+        return False
+
     def read_key(self):
-        """Return the next key string (e.g. 'UP', 'ENTER', 'F1', 'A') or None."""
+        """Return the next key string (e.g. 'UP', 'ENTER', 'F1', 'A') or None.
+        Auto-dims after idle_dim_s and wakes+swallows the first keypress when dimmed (#98)."""
         evt = self.get_event()
         if evt and evt.get("type") == "key":
+            self._last_activity_ms = self._now_ms()
+            if self._dimmed:
+                self.wake_from_dim()
+                return None  # Swallow wake keypress so it never triggers an unintended action
             return evt.get("key")
+        self.check_idle_dim()
         return None
 
     def poll_key(self):

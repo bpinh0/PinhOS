@@ -60,6 +60,8 @@ MENU_TREE = {
         {"id": "ota:update", "label": "System Update (OTA)", "badge": "[OTA]"},
         {"id": "ota:tls_bench", "label": "TLS Headroom Benchmark", "badge": "[TLS]"},
         {"id": "store:open", "label": "App & Theme Store", "badge": "[GET]"},
+        {"id": "ota:repo", "label": "GitHub Repository URL", "dyn": "ota_repo"},
+        {"id": "ota:repo_reset", "label": "Reset Repo to Official", "badge": "[RST]"},
         {"id": "sync:check", "label": "GitHub: Check OS Version", "badge": "[VER]"},
         {"id": "sync:themes", "label": "GitHub: Sync Themes", "badge": "[JSON]"},
         {"id": "sync:apps", "label": "GitHub: Sync Apps", "badge": "[PY]"},
@@ -100,6 +102,8 @@ MENU_TREE = {
         {"id": "set:cpu_mhz", "label": "CPU Clock Profile", "dyn": "cpu_mhz"},
         {"id": "set:swap_kb", "label": "SD Swap Quota", "dyn": "swap_kb"},
         {"id": "act:swap_clr", "label": "Clear Swap Cache", "dyn": "swap_used"},
+        {"id": "act:sd_diag", "label": "SD Diag & App Cleaner", "badge": "[SD]"},
+        {"id": "set:idle_dim", "label": "Auto-Dim Screen (10%)", "dyn": "idle_dim"},
         {"id": "set:sleep_to", "label": "Auto-Sleep Timer", "dyn": "sleep_to"},
         {"id": "set:soft_wdt", "label": "Soft Watchdog Timeout", "dyn": "soft_wdt"},
         {"id": "set:wdt_to", "label": "Hardware Watchdog", "dyn": "wdt_to"},
@@ -231,6 +235,14 @@ def _dyn_badge(tag, board, ui, manifest, cfg=None):
             return "[AP]"
     if tag == "softap_fb":
         return "ON" if (cfg.get("softap_fallback", True) if cfg else True) else "OFF"
+    if tag == "ota_repo":
+        rp = str(cfg.get("ota_repo", "bpinh0/PinhOS") if cfg else "bpinh0/PinhOS")
+        return rp[-14:]
+    if tag == "idle_dim":
+        sec = int(cfg.get("idle_dim_s", 120) if cfg else 120)
+        if sec <= 0:
+            return "OFF"
+        return "{}m".format(sec // 60) if sec >= 60 else "{}s".format(sec)
     if tag == "ui_summary":
         return "{} / {}%".format(ui.mode_badge, board.get_backlight())
     if tag == "bat_pct":
@@ -401,6 +413,221 @@ def _wifi_saved_menu(board, ui, sb, lm, fb, cfg=None):
         gc.collect()
 
 
+def _step_from_tuple(opts, cur, step, wrap=False):
+    """Step through an ordered tuple of option values (clamped for L/R, wrapped for ENTER)."""
+    idx = opts.index(cur) if cur in opts else 0
+    nxt = idx + (1 if step >= 0 else -1)
+    if wrap:
+        nxt = nxt % len(opts)
+    else:
+        nxt = max(0, min(len(opts) - 1, nxt))
+    return opts[nxt]
+
+
+def step_menu_option(aid, step, board, ui, cfg=None, wrap=False):
+    """
+    Adjust a Settings option value by step (-1 LEFT / +1 RIGHT) in place (#91, #98).
+    Returns (status_msg, status_kind) if aid is an adjustable option, or None for action/submenu rows.
+    """
+    if aid == "set:mode":
+        ui.toggle_mode(persist=True)
+        return "UI Mode: " + ui.mode_badge, "ok"
+    if aid == "set:layout":
+        cur = str(cfg.get("launcher_layout", "grid") if cfg else "grid").lower()
+        nxt = _step_from_tuple(("grid", "list"), cur, step, wrap=True)
+        if cfg:
+            cfg.set("launcher_layout", nxt, save_now=True)
+        return "Layout: " + nxt.upper(), "ok"
+    if aid == "set:boot_scr":
+        cur = str(cfg.get("boot_screen", "desktop") if cfg else "desktop").lower()
+        nxt = _step_from_tuple(("desktop", "drawer"), cur, step, wrap=True)
+        if cfg:
+            cfg.set("boot_screen", nxt, save_now=True)
+        return "Boot Screen: " + ("HOME" if nxt == "desktop" else "DRAWER"), "ok"
+    if aid == "set:wifi_ind":
+        from net.wifi import WIFI_INDICATOR_MODES
+        cur = str(cfg.get("wifi_indicator", "bars") if cfg else "bars").lower()
+        nxt = _step_from_tuple(WIFI_INDICATOR_MODES, cur, step, wrap=True)
+        if cfg:
+            cfg.set("wifi_indicator", nxt, save_now=True)
+        return "Wi-Fi Bar: " + nxt.upper().replace("_", "+"), "ok"
+    if aid == "set:bat_ind":
+        cur = str(cfg.get("battery_indicator", "both") if cfg else "both").lower()
+        nxt = _step_from_tuple(("both", "icon", "pct", "off"), cur, step, wrap=True)
+        if cfg:
+            cfg.set("battery_indicator", nxt, save_now=True)
+        return "Battery Bar: " + nxt.upper(), "ok"
+    if aid == "set:sound":
+        nxt = not bool(cfg.get("sound", True) if cfg else True)
+        if cfg:
+            cfg.set("sound", nxt, save_now=True)
+        if hasattr(board, "config") and isinstance(board.config, dict):
+            board.config["sound"] = nxt
+        return "Key Sound: " + ("ON" if nxt else "OFF"), "ok"
+    if aid == "set:lcd_bl":
+        opts = (10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+        cur = max(10, min(100, ((int(board.get_backlight()) + 5) // 10) * 10))
+        nv = _step_from_tuple(opts, cur, step, wrap=wrap)
+        board.set_backlight(nv)
+        if cfg:
+            cfg.set("lcd_brightness", nv, save_now=True)
+        return "LCD Backlight: {}%".format(nv), "ok"
+    if aid == "set:kb_bl":
+        opts = (0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+        cur = max(0, min(100, ((int(board.get_kb_backlight()) + 5) // 10) * 10))
+        nv = _step_from_tuple(opts, cur, step, wrap=wrap)
+        board.set_kb_backlight(nv)
+        if cfg:
+            cfg.set("kb_brightness", nv, save_now=True)
+        return "KB Backlight: {}%".format(nv), "ok"
+    if aid == "set:ram_warn":
+        opts = (30, 35, 40, 45, 50, 60)
+        nv = _step_from_tuple(opts, int(cfg.get("ram_warn_pct", 40) if cfg else 40), step, wrap=wrap)
+        if cfg:
+            cfg.set("ram_warn_pct", nv, save_now=True)
+            if int(cfg.get("ram_crit_pct", 25)) >= nv:
+                cfg.set("ram_crit_pct", max(10, nv - 10), save_now=True)
+        return "RAM Warn: <{}% free".format(nv), "ok"
+    if aid == "set:ram_crit":
+        opts = (15, 20, 25, 30, 35)
+        nv = _step_from_tuple(opts, int(cfg.get("ram_crit_pct", 25) if cfg else 25), step, wrap=wrap)
+        if cfg:
+            if nv >= int(cfg.get("ram_warn_pct", 40)):
+                nv = opts[0]
+            cfg.set("ram_crit_pct", nv, save_now=True)
+        return "RAM Crit: <{}% free".format(nv), "ok"
+    if aid == "set:cpu_warn":
+        opts = (30, 40, 50, 60, 70)
+        nv = _step_from_tuple(opts, int(cfg.get("cpu_warn_pct", 50) if cfg else 50), step, wrap=wrap)
+        if cfg:
+            cfg.set("cpu_warn_pct", nv, save_now=True)
+            if int(cfg.get("cpu_crit_pct", 80)) <= nv:
+                cfg.set("cpu_crit_pct", min(95, nv + 15), save_now=True)
+        return "CPU Warn: >={}%".format(nv), "ok"
+    if aid == "set:cpu_crit":
+        opts = (60, 70, 80, 90)
+        nv = _step_from_tuple(opts, int(cfg.get("cpu_crit_pct", 80) if cfg else 80), step, wrap=wrap)
+        if cfg:
+            if nv <= int(cfg.get("cpu_warn_pct", 50)):
+                nv = opts[-1]
+            cfg.set("cpu_crit_pct", nv, save_now=True)
+        return "CPU Crit: >={}%".format(nv), "ok"
+    if aid == "set:bat_warn":
+        opts = (15, 20, 25, 30, 35, 40)
+        nv = _step_from_tuple(opts, int(cfg.get("bat_warn_pct", 25) if cfg else 25), step, wrap=wrap)
+        if cfg:
+            cfg.set("bat_warn_pct", nv, save_now=True)
+            if int(cfg.get("bat_crit_pct", 10)) >= nv:
+                cfg.set("bat_crit_pct", max(5, nv - 10), save_now=True)
+        return "BAT Warn: <={}%".format(nv), "ok"
+    if aid == "set:bat_crit":
+        opts = (5, 10, 15, 20)
+        nv = _step_from_tuple(opts, int(cfg.get("bat_crit_pct", 10) if cfg else 10), step, wrap=wrap)
+        if cfg:
+            if nv >= int(cfg.get("bat_warn_pct", 25)):
+                nv = opts[0]
+            cfg.set("bat_crit_pct", nv, save_now=True)
+        return "BAT Crit: <={}%".format(nv), "ok"
+    if aid == "set:time_fmt":
+        cur = str(cfg.get("time_format", "24h") if cfg else "24h").lower()
+        nxt = _step_from_tuple(("24h", "12h"), cur, step, wrap=True)
+        if cfg:
+            cfg.set("time_format", nxt, save_now=True)
+        return "Time Format: " + nxt.upper(), "ok"
+    if aid == "set:date_fmt":
+        cur = str(cfg.get("date_format", "YMD") if cfg else "YMD").upper()
+        nxt = _step_from_tuple(("YMD", "DMY", "MDY"), cur, step, wrap=True)
+        if cfg:
+            cfg.set("date_format", nxt, save_now=True)
+        lbl = {"DMY": "EU (DD/MM/YYYY)", "MDY": "US (MM/DD/YYYY)"}.get(nxt, "ISO (YYYY-MM-DD)")
+        return "Date Format: " + lbl, "ok"
+    if aid == "ntp:auto":
+        nxt = not bool(cfg.get("ntp_auto", True) if cfg else True)
+        if cfg:
+            cfg.set("ntp_auto", nxt, save_now=True)
+        return "Auto-NTP: " + ("ON" if nxt else "OFF"), "ok"
+    if aid == "ntp:resync":
+        opts = (0, 1800, 3600, 10800, 21600)
+        nxt = _step_from_tuple(opts, int(cfg.get("ntp_resync_s", 3600) if cfg else 3600), step, wrap=wrap)
+        if cfg:
+            cfg.set("ntp_resync_s", nxt, save_now=True)
+        lbl = "OFF" if nxt <= 0 else ("{}h".format(nxt // 3600) if nxt >= 3600 else "{}m".format(nxt // 60))
+        return "NTP Resync: " + lbl, "ok"
+    if aid == "ntp:tz":
+        opts = tuple(range(-12, 15))
+        nxt = _step_from_tuple(opts, int(cfg.get("tz_offset_h", 0) if cfg else 0), step, wrap=wrap)
+        if cfg:
+            cfg.set("tz_offset_h", nxt, save_now=True)
+        return "Timezone: UTC{}{}".format("+" if nxt >= 0 else "", nxt), "ok"
+    if aid == "set:idle_dim":
+        opts = (0, 30, 60, 120, 300, 600)
+        nxt = _step_from_tuple(opts, int(cfg.get("idle_dim_s", 120) if cfg else 120), step, wrap=wrap)
+        if cfg:
+            cfg.set("idle_dim_s", nxt, save_now=True)
+        if hasattr(board, "set_idle_dim_timeout"):
+            board.set_idle_dim_timeout(nxt)
+        lbl = "OFF" if nxt <= 0 else ("{}m".format(nxt // 60) if nxt >= 60 else "{}s".format(nxt))
+        return "Auto-Dim (10%): " + lbl, "ok"
+    if aid == "set:sleep_to":
+        opts = (0, 60, 120, 300, 600)
+        nxt = _step_from_tuple(opts, int(cfg.get("sleep_timeout_s", 300) if cfg else 300), step, wrap=wrap)
+        if cfg:
+            cfg.set("sleep_timeout_s", nxt, save_now=True)
+        lbl = "OFF" if nxt <= 0 else "{} min".format(nxt // 60)
+        return "Auto-Sleep: " + lbl, "ok"
+    if aid == "set:swap_kb":
+        opts = (0, 128, 256, 512, 1024, 2048, 4096)
+        nxt = _step_from_tuple(opts, int(cfg.get("swap_max_kb", 512) if cfg else 512), step, wrap=wrap)
+        if cfg:
+            cfg.set("swap_max_kb", nxt, save_now=True)
+            cfg.set("swap_enabled", nxt > 0, save_now=True)
+        try:
+            from core.swap import get_swap_manager
+            get_swap_manager().set_max_kb(nxt)
+        except Exception:
+            pass
+        lbl = "OFF" if nxt <= 0 else ("{} MB".format(nxt // 1024) if nxt >= 1024 else "{} KB".format(nxt))
+        return "SD Swap Quota: " + lbl, "ok"
+    if aid == "set:soft_wdt":
+        opts = (0, 15, 30, 60)
+        nxt = _step_from_tuple(opts, int(cfg.get("soft_wdt_s", 30) if cfg else 30), step, wrap=wrap)
+        if cfg:
+            cfg.set("soft_wdt_s", nxt, save_now=True)
+        try:
+            import sys as _sws
+            _w = _sws.modules.get("__pinhos_wdt__")
+            if _w is not None and hasattr(_w, "set_soft_timeout_s"):
+                _w.set_soft_timeout_s(nxt)
+        except Exception:
+            pass
+        lbl = "OFF" if nxt <= 0 else "{}s".format(nxt)
+        return "Soft Watchdog: " + lbl, ("warn" if nxt <= 0 else "ok")
+    if aid == "set:wdt_to":
+        opts = (0, 4000, 6000, 8000)
+        nxt = _step_from_tuple(opts, int(cfg.get("wdt_timeout_ms", 8000) if cfg else 8000), step, wrap=wrap)
+        if cfg:
+            cfg.set("wdt_timeout_ms", nxt, save_now=True)
+        lbl = "OFF" if nxt <= 0 else "{}s (max 8.3s)".format(nxt // 1000)
+        return "Watchdog: {} (next boot)".format(lbl), ("warn" if nxt <= 0 else "ok")
+    if aid == "wifi:auto":
+        from net.wifi import get_wifi_manager
+        wm = get_wifi_manager()
+        nxt = not wm.get_auto_connect()
+        wm.set_auto_connect(nxt)
+        return "Auto-Connect: " + ("ON" if nxt else "OFF"), "ok"
+    if aid == "wifi:softap_fb":
+        nxt = not bool(cfg.get("softap_fallback", True) if cfg else True)
+        if cfg:
+            cfg.set("softap_fallback", nxt, save_now=True)
+        return "SoftAP Auto-Fallback: " + ("ON" if nxt else "OFF"), "ok"
+    if aid == "web:auto":
+        nxt = not bool(cfg.get("webportal_autostart", False) if cfg else False)
+        if cfg:
+            cfg.set("webportal_autostart", nxt, save_now=True)
+        return "Auto-Start WebPortal: " + ("ON" if nxt else "OFF"), "ok"
+    return None
+
+
 def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_cat, run_tool_cb):
     """
     Android-style breadcrumb-backed hierarchical drill-down menu & Settings tree.
@@ -542,12 +769,64 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                 if ui.handle_key(ku, allow_hotkeys=False):
                     stack[-1][1] = lm.selected; board.beep(1100, 8); ui.render(force=False)
                 continue
+            if ku in ("LEFT", "RIGHT"):
+                it = lm.get_selected_item()
+                if isinstance(it, dict) and it.get("id"):
+                    _adj = step_menu_option(it["id"], (-1 if ku == "LEFT" else 1), board, ui, cfg=cfg, wrap=False)
+                    if _adj is not None:
+                        board.beep(1250 if ku == "RIGHT" else 1050, 8)
+                        status_msg, status_kind = _adj
+                        _sync(force=True)
+                continue
             if ku in ("ENTER", "SPACE", " "):
                 it = lm.get_selected_item()
                 if not isinstance(it, dict) or not it.get("id"):
                     continue
                 aid = it["id"]; stack[-1][1] = lm.selected; board.beep(1350, 12)
-                if aid.startswith("cat:"):
+                if aid == "set:idle_dim":
+                    _adj = step_menu_option(aid, 1, board, ui, cfg=cfg, wrap=True)
+                    if _adj is not None:
+                        status_msg, status_kind = _adj; _sync(force=True)
+                elif aid == "ota:repo":
+                    cur_r = str(cfg.get("ota_repo", "bpinh0/PinhOS") if cfg else "bpinh0/PinhOS")
+                    val = _prompt_line(board, ui, fb, "REPO(owner/repo)", cur_r, max_len=48)
+                    if val is not None:
+                        from core.ota import normalize_repo_spec
+                        norm = normalize_repo_spec(val)
+                        if norm and cfg:
+                            cfg.set("ota_repo", norm, save_now=True)
+                            status_msg, status_kind = "Repo: " + norm[:28], "ok"
+                        else:
+                            status_msg, status_kind = "Use owner/repo or GitHub URL", "err"
+                    _sync(force=True)
+                elif aid == "ota:repo_reset":
+                    if cfg:
+                        cfg.set("ota_repo", "bpinh0/PinhOS", save_now=True)
+                        cfg.set("ota_branch", "main", save_now=True)
+                    status_msg, status_kind = "Repo reset: bpinh0/PinhOS@main", "ok"; _sync(force=True)
+                elif aid == "act:sd_diag":
+                    from core.config import PINHOS_ROOT
+                    sd = board.get_sd_stats()
+                    sw_dir = PINHOS_ROOT + "/.swap"
+                    try:
+                        sw_files = [f for f in os.listdir(sw_dir) if not f.startswith(".")]
+                    except OSError:
+                        sw_files = []
+                    cr_txt = "none"
+                    try:
+                        with open(PINHOS_ROOT + "/last_crash.txt", "r") as _cf:
+                            cr_txt = _cf.readline().strip()[:28] or "none"
+                    except OSError:
+                        pass
+                    show_info_dialog(board, ui, "SD DIAG & CLEANER", [
+                        "SD Free : {}MB / {}MB".format(sd.get("free_kb", 0) // 1024, sd.get("total_kb", 0) // 1024),
+                        "AppSwap : {} saved state(s)".format(len(sw_files)),
+                        "Crash   : " + cr_txt,
+                        "Tip: Use 'Clear Swap Cache'",
+                        "to reset all saved app states.",
+                    ])
+                    _sync(force=True)
+                elif aid.startswith("cat:"):
                     stack.append([aid[4:], 0]); status_msg, status_kind = "", "info"; _sync(force=True)
                 elif aid.startswith("tool:") and aid[5:] in TOOL_MAP:
                     p, lbl, wt = TOOL_MAP[aid[5:]]
