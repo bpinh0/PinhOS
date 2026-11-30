@@ -14,7 +14,12 @@ DEFAULT_BRANCH = "main"
 
 
 def get_repo_info(config=None):
-    """Single source of truth for OTA repo/branch: version.json (#21)."""
+    """Single source of truth for OTA/Store repo: config.json override -> version.json (#21, #94)."""
+    try:
+        from core.ota import get_ota_repo
+        return get_ota_repo(config=config)
+    except Exception:
+        pass
     m = load_version_manifest()
     ota = m.get("ota", {}) if isinstance(m, dict) else {}
     repo = ota.get("repo") or DEFAULT_REPO

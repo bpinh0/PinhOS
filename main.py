@@ -1063,6 +1063,8 @@ def _enter_sleep_mode(board, ui, logger, countdown_s=5):
     if runtime_state.get("serial_link") or runtime_state.get("web_active"):
         bp("[POWER] Sleep suppressed while LNK or WebPortal is active.")
         return False
+    if hasattr(board, "wake_from_dim"):
+        board.wake_from_dim()
     from ui.widgets import Dialog
     dlg = Dialog(
         20, 82, 280, 144,
@@ -1252,8 +1254,20 @@ def ui_loop(sel_action=0):
 
     view = _mount_view(screen)
     prev_crash = runtime_state.get("prev_crash")
+    _last_cr_txt = ""
+    try:
+        from core.config import PINHOS_ROOT
+        _lcp = PINHOS_ROOT + "/last_crash.txt"
+        with open(_lcp, "r") as _lcf:
+            _last_cr_txt = _lcf.readline().strip()[:32]
+        os.remove(_lcp)
+    except Exception:
+        pass
     if prev_crash:
         status_msg = "Prev Crash ({})! Press [^L] Logs".format(prev_crash.get("op", "?"))
+        status_kind = "warn"
+    elif _last_cr_txt:
+        status_msg = "Recovered: " + _last_cr_txt
         status_kind = "warn"
     else:
         status_msg = ""
@@ -1296,6 +1310,13 @@ def ui_loop(sel_action=0):
                 else:
                     smsg = "{} OK (d={}B)".format(label[:16], res.get("sram_delta", 0))
                     skind = "ok" if res.get("ok") else "err"
+                    if not res.get("ok"):
+                        try:
+                            from core.config import PINHOS_ROOT
+                            with open(PINHOS_ROOT + "/last_crash.txt", "w") as _lcf:
+                                _lcf.write("{}: {}\n".format(label[:16], str(res.get("error", "err"))[:48]))
+                        except Exception:
+                            pass
                 if logger:
                     blk = 0
                     try:
@@ -1693,6 +1714,23 @@ def ui_loop(sel_action=0):
     theme_mgr._push_to_board(theme_mgr.active)
     view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind)
     view.render(force=True)
+    # First-boot onboarding wizard when setup_complete is unset/False (#95)
+    if runtime_state.get("_standalone_boot") and cfg is not None and not cfg.get("setup_complete", True):
+        try:
+            import ui._wizard as _wiz
+            _wiz.run_first_boot_wizard(
+                board, ui, cfg=cfg,
+                start_softap_cb=lambda: start_softap_portal(logger=logger, prescan=True),
+            )
+        except Exception:
+            pass
+        finally:
+            _wiz = None
+            from core.memutil import reclaim
+            reclaim(1, runtime_state)
+        view = _mount_view()
+        view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind)
+        view.render(force=True)
     if not runtime_state.get("_heap_idle_logged"):
         runtime_state["_heap_idle_logged"] = True
         _log_heap_stage(logger, "IDLE_DESKTOP")
@@ -2465,6 +2503,8 @@ def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_st
             runtime_state["board"] = board
         board.set_backlight(cfg.get("lcd_brightness", 80))
         board.set_kb_backlight(cfg.get("kb_brightness", 60))
+        if hasattr(board, "set_idle_dim_timeout"):
+            board.set_idle_dim_timeout(cfg.get("idle_dim_s", 120))
         if hasattr(board, "config") and isinstance(board.config, dict):
             board.config["sound"] = bool(cfg.get("sound", True))
         try:

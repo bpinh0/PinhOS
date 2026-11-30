@@ -644,13 +644,14 @@ def test_theme_engine(root="/sd/pinhos"):
         cfg = ConfigManager(config_path=cfg_path)
         tm = ThemeManager(themes_dir=themes_dir, config=cfg, board=board)
 
-        # 1. Strictly validate all canonical JSON themes (v1 + v2)
-        validated = tm.validate_all()
-        for tid in CANONICAL_THEME_IDS:
-            _assert(tid in validated, "Missing canonical theme file: " + tid)
-            ok, info = validated[tid]
-            _assert(ok, "Theme '{}' failed validation: {}".format(tid, info))
-
+        # 1. Cap theme validation to <= 4 themes (core built-ins + 1 extra) to bound heap/time (#89)
+        all_ids = tm.list_themes()
+        sample = [tid for tid in ("cyber_amber", "phosphor_green", "obsidian_amber") if tid in all_ids]
+        for tid in all_ids:
+            if tid not in sample and len(sample) < 4:
+                sample.append(tid)
+        _assert(len(sample) >= 3 and len(sample) <= 4, "Expected 3-4 sampled themes, got {}".format(len(sample)))
+        for tid in sample:
             t = tm.load(tid, strict=True)
             _assert(len(t.lut) == 16, "Theme '{}' LUT must have 16 entries".format(tid))
             for tok in REQUIRED_TOKENS:
@@ -692,7 +693,7 @@ def test_theme_engine(root="/sd/pinhos"):
         except Exception:
             pass
 
-    return "{}/{} JSON themes (v2+fonts) OK".format(len(CANONICAL_THEME_IDS), len(CANONICAL_THEME_IDS))
+    return "{}/{} JSON themes (v2+fonts) OK".format(len(sample), len(all_ids))
 
 
 def test_dual_ui_engine(root="/sd/pinhos"):

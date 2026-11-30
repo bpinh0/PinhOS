@@ -130,7 +130,8 @@ def install_store_item(item, root=PINHOS_ROOT, rs=None, theme_mgr=None, progress
         else:
             url = str(item.get("url", "") or "").strip()
             if not url:
-                repo, branch = _ota.get_ota_repo()
+                cfg = rs.get("config") if isinstance(rs, dict) else None
+                repo, branch = _ota.get_ota_repo(config=cfg)
                 url = "https://raw.githubusercontent.com/{}/{}/{}".format(repo, branch, rel_path)
             if progress_cb:
                 progress_cb("Downloading " + nm[:22])
@@ -172,7 +173,8 @@ def fetch_store_catalog(repo=None, branch=None, root=PINHOS_ROOT, rs=None):
     """
     import core.ota as _ota
     if not repo or not branch:
-        r0, b0 = _ota.get_ota_repo()
+        cfg = rs.get("config") if isinstance(rs, dict) else None
+        r0, b0 = _ota.get_ota_repo(config=cfg)
         repo = repo or r0
         branch = branch or b0
 
@@ -274,7 +276,7 @@ def open_store_ui(board, ui, theme_mgr=None, cfg=None, logger=None, rs=None):
         ui.render(force=True)
 
     try:
-        catalog = fetch_store_catalog(rs=rs)
+        catalog = fetch_store_catalog(rs=rs, repo=None, branch=None)
         status_msg = "Loaded {} item(s)".format(len(catalog)) if catalog else "Catalog empty or unreachable"
         status_kind = "ok" if catalog else "warn"
     except Exception as e:

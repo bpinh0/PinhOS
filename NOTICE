@@ -1,1 +1,11 @@
 Required Notice: Copyright (c) 2026 Bruno Pinho (bpinh0) (https://github.com/bpinh0/PinhOS)
+
+Third-Party Open-Source Attributions:
+- MicroPython (https://micropython.org) — MIT License, Copyright (c) Damien P. George & contributors.
+- Raspberry Pi Pico SDK & CYW43439 Driver — BSD-3-Clause License, Copyright (c) Raspberry Pi Ltd.
+- PicoCalc MicroPython Display & Terminal C Drivers (zenodante/PicoCalc-micropython-driver) — MIT License.
+- lwIP & mbedTLS — BSD / Apache-2.0 Licenses.
+
+Brand & Trademark Notice:
+"PinhOS" is the project name for official builds published at https://github.com/bpinh0/PinhOS.
+Community forks are welcome under the terms of LICENSE and should clearly indicate modified builds.

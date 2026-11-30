@@ -104,6 +104,23 @@ def _validate_meta_strict(meta):
     for m in meta.get("ui_modes", []):
         if m not in VALID_UI_MODES:
             raise SandboxPolicyError("Invalid ui_mode '{}'; use gui/tui/native".format(m))
+    # Optional SDK & min_os compatibility checks (#95)
+    if "sdk_version" in meta:
+        sv = meta["sdk_version"]
+        if not isinstance(sv, int) or isinstance(sv, bool) or sv < 1 or sv > 1:
+            raise SandboxPolicyError("Requires App SDK v{} (this OS supports v1)".format(sv))
+    if "min_os" in meta and meta["min_os"]:
+        try:
+            from core.config import load_version_manifest
+            from core.ota import is_newer_version
+            cur_v = str(load_version_manifest().get("version", "1.0.0"))
+            req_v = str(meta["min_os"]).strip()
+            if is_newer_version(req_v, cur_v):
+                raise SandboxPolicyError("Requires PinhOS >= v{} (installed v{})".format(req_v, cur_v))
+        except SandboxPolicyError:
+            raise
+        except Exception:
+            pass
 
 
 def _scan_policy_lines(lines_iter):

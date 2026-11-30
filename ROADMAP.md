@@ -194,16 +194,17 @@ def main(ctx):
 ---
 
 ### Phase 5.5: `v1.0.0` Pre-Release Polish, UX & UF2 Rebuild
-- [ ] **5.5.1 Boot & Recovery Hardening (`#95`):**
-  - [ ] Safe-Mode / Recovery boot combo (`ESC`/`F1` at splash bypasses custom themes/fonts and last app into minimal recovery & network menu).
-  - [ ] Persistent watchdog crash post-mortem (`last_crash.txt` with active `app_id` + dismissible one-line recovery banner on next boot).
-  - [ ] Transient First-Boot Onboarding Wizard (`setup_complete` flag in `config.json`: clock/date format, `PinhOS-Setup` SoftAP + QR pairing, WebPortal summary; unloaded via `MemGuard.reclaim()`).
-- [ ] **5.5.2 Settings UX, SDK Versioning & Store Catalog (`#91`, `#92`, `#94`, `#95`):**
-  - [ ] Left/Right arrow value adjustment in Settings menus (`#91`).
-  - [ ] Configurable GitHub repository URL in Settings (`#94`, defaulting to `bpinh0/PinhOS`) + curated `store_index.json` catalog (`#92`).
-  - [ ] Optional `min_os` / `sdk_version` compatibility gate in `SandboxRunner` (`APP_META`), minimal SD Diagnostic / App State Cleaner in Settings, 3rd reference Utility showcase app, and verified MicroPython + brand/trademark attribution in `LICENSE` / `NOTICE` (`#95`).
+- [x] **5.5.1 Boot & Recovery Hardening (`#95`, `#98`):**
+  - [x] Safe-Mode / Recovery boot combo (`ESC`/`F1` at splash bypasses custom themes/fonts and last app into minimal recovery & network menu).
+  - [x] Persistent crash post-mortem (`last_crash.txt` + dismissible one-line recovery banner on Desktop Home on next boot).
+  - [x] Transient First-Boot Onboarding Wizard (`ui/_wizard.py`, `setup_complete` flag in `config.json`: clock/date format, `PinhOS-Setup` SoftAP + QR pairing, WebPortal summary; unloaded via `MemGuard.reclaim()`).
+  - [x] Power Save Auto-Dim (`#98`): Automatically dim screen backlight to `10%` after configurable idle timeout (default `2 min` in `config.json`) and restore saved brightness on any key (swallowing the wake keypress uniformly in `BoardBase.read_key()`).
+- [x] **5.5.2 Settings UX, SDK Versioning & Store Catalog (`#91`, `#92`, `#94`, `#95`):**
+  - [x] Left/Right arrow value adjustment in Settings menus (`#91`, clamped for numeric/step options, cycling for enums/toggles, no-op on action/submenu rows).
+  - [x] Configurable GitHub repository URL in Settings (`#94`, defaulting to `bpinh0/PinhOS` with one-click reset) + curated `store_index.json` catalog (`#92`).
+  - [x] Optional `min_os` / `sdk_version` compatibility gate in `SandboxRunner` (`APP_META`), minimal SD Diagnostic / App State Cleaner in Settings, 3rd reference Utility showcase app (`apps/quick_calc.py`), and verified MicroPython + brand/trademark attribution in `NOTICE` (`#95`).
 - [ ] **5.5.3 Hardware Self-Test & RP2350 UF2 Rebuild (`#72`, `#89`, `#96`):**
-  - [ ] Cap Gate 7 theme self-test to 3–4 themes instead of all installed themes (`#89`).
+  - [x] Cap Gate 7 theme self-test to 3–4 themes instead of all installed themes (`#89`).
   - [ ] Rebuild & flash RP2350 UF2 with `PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=32` (`#72`, verifying `TwoStageWatchdog` `timer` mode) and optional frozen Blank-SD First-Time Network Installer (`#96`).
   - [ ] Full `v1.0.0` hardware gate sign-off (`.\picocalc.ps1 build`, `.\picocalc.ps1 lint`, `12/12` `.\picocalc.ps1 test`, `.\picocalc.ps1 stress`).
 
