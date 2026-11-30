@@ -122,7 +122,6 @@ def _parse_https_url(url):
 
 
 def _open_tls_socket(host, port=443, timeout_s=4):
-    import ssl
     s = socket.socket()
     s.settimeout(timeout_s)
     _feed_wdt()
@@ -131,13 +130,14 @@ def _open_tls_socket(host, port=443, timeout_s=4):
     s.connect(addr)
     _feed_wdt()
     try:
-        make_ctx = getattr(ssl, "create_default_context", None)
-        if make_ctx is not None:
-            ctx = make_ctx()
+        try:
+            # MicroPython RP2350 native mbedTLS module (TLS 1.2+ by default)
+            import tls
+            ctx = tls.SSLContext(tls.PROTOCOL_TLS_CLIENT)
+        except ImportError:
+            import ssl
+            ctx = ssl.create_default_context()
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        else:
-            # MicroPython RP2350 mbedTLS (v1.25.0): PROTOCOL_TLS_CLIENT uses TLS 1.2+
-            ctx = getattr(ssl, "SSLContext")(getattr(ssl, "PROTOCOL_TLS_CLIENT"))
         ss = ctx.wrap_socket(s, server_hostname=host)
     except Exception:
         try:
