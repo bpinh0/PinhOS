@@ -12,10 +12,31 @@ import time
 from core.config import PINHOS_ROOT, atomic_write_json
 
 WIFI_CFG_PATH = PINHOS_ROOT + "/wifi.json"
+SOFTAP_LOG_PATH = PINHOS_ROOT + "/logs/softap.log"
 SOFTAP_SSID = "PinhOS-Setup"
 SOFTAP_IP = "192.168.4.1"
 SOFTAP_MASK = "255.255.255.0"
 SOFTAP_QR = "WIFI:S:PinhOS-Setup;T:nopass;;"
+
+
+def softap_log(msg, path=SOFTAP_LOG_PATH):
+    """Append a compact timestamped line to /sd/pinhos/logs/softap.log (16 KB rotating cap)."""
+    try:
+        try:
+            st = os.stat(path)
+            if st[6] > 16384:
+                try:
+                    os.remove(path + ".1")
+                except OSError:
+                    pass
+                os.rename(path, path + ".1")
+        except OSError:
+            pass
+        ts = _ticks_ms() // 1000
+        with open(path, "a") as f:
+            f.write("[+{}s] {}\n".format(ts, str(msg)[:120]))
+    except Exception:
+        pass
 
 
 def _device_psk_key():
@@ -120,6 +141,7 @@ class WifiManager:
         self._ap_active = False
         self._ap_ssid = SOFTAP_SSID
         self._ap_ip = SOFTAP_IP
+        self._ap_clients = 0
         self._cached_scan = []
         self._ssid = ""
         self._state = "idle"
@@ -297,53 +319,106 @@ class WifiManager:
                     self._cached_scan = sorted(seen.values(), key=lambda x: x["rssi"], reverse=True)[:12]
             except Exception:
                 pass
-        # Deactivate STA_IF before activating AP_IF on CYW43439
+        # Deactivate STA_IF and let CYW43439 settle before activating AP_IF
         try:
             w = self._get_wlan()
             if w is not None and w.active():
                 if w.isconnected():
                     w.disconnect()
+                    _sleep_ms(100)
                 w.active(False)
-        except Exception:
-            pass
+                _sleep_ms(250)
+        except Exception as e:
+            softap_log("STA down err: " + str(e)[:48])
         ap = self._get_ap_wlan()
         self._ap_ssid = str(ssid or SOFTAP_SSID)
         self._ap_ip = str(ip or SOFTAP_IP)
+        self._ap_clients = 0
         if ap is None:
             # Allow graceful state tracking on host/mock environments without CYW43 hardware
             self._ap_active = True
             self._state = "softap"
+            softap_log("AP start [sim] ssid={} ip={}".format(self._ap_ssid, self._ap_ip))
             return True, "SoftAP {} ({}) [sim]".format(self._ap_ssid, self._ap_ip)
         try:
+            # Reset AP if previously active so lwIP DHCP server re-initializes cleanly
+            if ap.active():
+                ap.active(False)
+                _sleep_ms(200)
+            # Configure SSID + open/WPA2 security BEFORE activating AP_IF
             if password:
                 try:
-                    ap.config(essid=self._ap_ssid, password=str(password))
-                except Exception:
                     ap.config(ssid=self._ap_ssid, key=str(password))
+                except Exception:
+                    ap.config(essid=self._ap_ssid, password=str(password))
             else:
                 try:
-                    ap.config(essid=self._ap_ssid, security=0)
+                    ap.config(ssid=self._ap_ssid, security=0)
                 except Exception:
                     try:
-                        ap.config(ssid=self._ap_ssid, security=0)
+                        ap.config(essid=self._ap_ssid, security=0)
                     except Exception:
                         ap.config(essid=self._ap_ssid)
-            ap.active(True)
+            # Set static AP IP/subnet BEFORE ap.active(True) so lwIP dhcpserver binds to it
             try:
                 ap.ifconfig((self._ap_ip, SOFTAP_MASK, self._ap_ip, self._ap_ip))
+            except Exception as e:
+                softap_log("AP pre-ifconfig note: " + str(e)[:48])
+            ap.active(True)
+            t0 = _ticks_ms()
+            while (not ap.active()) and _ticks_diff(_ticks_ms(), t0) < 2000:
+                _sleep_ms(50)
+            _sleep_ms(300)
+            # Disable CYW43439 power-save so DHCP DISCOVER / ARP / DNS never drop
+            try:
+                ap.config(pm=getattr(ap, "PM_NONE", 0xA11140))
             except Exception:
                 pass
+            cfg_now = None
+            try:
+                cfg_now = ap.ifconfig()
+                if cfg_now and cfg_now[0] and cfg_now[0] != "0.0.0.0":
+                    self._ap_ip = str(cfg_now[0])
+                else:
+                    ap.ifconfig((self._ap_ip, SOFTAP_MASK, self._ap_ip, self._ap_ip))
+                    cfg_now = ap.ifconfig()
+            except Exception as e:
+                softap_log("AP ifconfig err: " + str(e)[:48])
             self._ap_active = True
             self._state = "softap"
             self._st_cache = None
+            softap_log("AP UP ssid={} ifconfig={} prescan={}".format(
+                self._ap_ssid, cfg_now, len(self._cached_scan)
+            ))
             return True, "SoftAP {} ({})".format(self._ap_ssid, self._ap_ip)
         except Exception as e:
             self._ap_active = False
             self._state = "idle"
+            softap_log("AP start ERR: " + str(e)[:64])
             return False, "SoftAP err: " + str(e)[:24]
+
+    def poll_ap_rx(self):
+        """Pump CYW43439 AP_IF RX FIFO and log client association changes."""
+        ap = self._ap_wlan
+        if (not self._ap_active) or ap is None:
+            return 0
+        try:
+            st = ap.status("stations") if hasattr(ap, "status") else ()
+            cnt = len(st) if isinstance(st, (list, tuple)) else (1 if ap.isconnected() else 0)
+            if cnt != self._ap_clients:
+                self._ap_clients = cnt
+                softap_log("AP stations={}".format(cnt))
+            return cnt
+        except Exception:
+            try:
+                ap.isconnected()
+            except Exception:
+                pass
+            return 0
 
     def stop_softap(self):
         """Shut down PinhOS-Setup SoftAP and release AP_IF resources."""
+        was_active = self._ap_active
         ap = self._ap_wlan
         if ap is not None:
             try:
@@ -352,9 +427,12 @@ class WifiManager:
                 pass
         self._ap_wlan = None
         self._ap_active = False
+        self._ap_clients = 0
         self._st_cache = None
         if self._state == "softap":
             self._state = "idle"
+        if was_active:
+            softap_log("AP DOWN")
         gc.collect()
         return True
 

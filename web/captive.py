@@ -119,6 +119,14 @@ def _html_esc(s):
     )
 
 
+def _ap_log(msg):
+    try:
+        from net.wifi import softap_log
+        softap_log(msg)
+    except Exception:
+        pass
+
+
 class CaptiveDNS:
     """Non-blocking UDP port 53 wildcard A-record responder for captive portal."""
 
@@ -126,6 +134,7 @@ class CaptiveDNS:
         self.ip = str(ip or "192.168.4.1")
         self.port = int(port)
         self._sock = None
+        self.queries = 0
 
     @property
     def active(self):
@@ -142,8 +151,10 @@ class CaptiveDNS:
             s.bind((self.ip, self.port))
             s.setblocking(False)
             self._sock = s
+            _ap_log("DNS listening {}:{}".format(self.ip, self.port))
             return True
-        except Exception:
+        except Exception as e:
+            _ap_log("DNS bind ERR ({}:{}): {}".format(self.ip, self.port, str(e)[:48]))
             self.stop()
             return False
 
@@ -164,6 +175,9 @@ class CaptiveDNS:
                 try:
                     s.sendto(rep, addr)
                     handled += 1
+                    self.queries += 1
+                    if self.queries <= 5 or (self.queries % 20) == 0:
+                        _ap_log("DNS reply #{} -> {}".format(self.queries, addr[0] if addr else "?"))
                 except OSError:
                     pass
         return handled
@@ -207,6 +221,7 @@ class CaptivePortal:
         s.listen(2)
         s.setblocking(False)
         self._srv = s
+        _ap_log("HTTP listening {}:{}".format(self.ip, self.http_port))
         if self.dns is not None:
             self.dns.start()
         self.running = True
@@ -226,21 +241,39 @@ class CaptivePortal:
             self._srv = None
         gc.collect()
 
+    def _pump(self):
+        if self.wifi_mgr is not None and hasattr(self.wifi_mgr, "poll_ap_rx"):
+            try:
+                self.wifi_mgr.poll_ap_rx()
+            except Exception:
+                pass
+        try:
+            _w = sys.modules.get("__pinhos_wdt__")
+            if _w is not None:
+                _w.feed()
+        except Exception:
+            pass
+
     def _send_all(self, conn, data):
         if isinstance(data, str):
             data = data.encode("utf-8")
-        mv = memoryview(data)
         sent = 0
-        total = len(mv)
+        total = len(data)
         t0 = _ticks_ms()
-        while sent < total and _ticks_diff(_ticks_ms(), t0) < 400:
+        while sent < total and _ticks_diff(_ticks_ms(), t0) < 2000:
             try:
-                n = conn.send(mv[sent:sent + 512])
-                if not n:
+                n = conn.send(data[sent:sent + 512])
+                if n is None:
+                    self._pump()
+                    time.sleep_ms(10) if hasattr(time, "sleep_ms") else time.sleep(0.01)
+                    continue
+                if n == 0:
                     break
                 sent += n
             except OSError:
-                break
+                self._pump()
+                time.sleep_ms(10) if hasattr(time, "sleep_ms") else time.sleep(0.01)
+        return sent == total
 
     def _render_setup_html(self, notice=""):
         nets = self.wifi_mgr.get_cached_scan() if self.wifi_mgr is not None else []
@@ -303,6 +336,7 @@ class CaptivePortal:
             return False, "Save failed (>1KB or SD err)"
         self.pending_sta = (ssid, password)
         self.last_msg = "Saved: " + ssid[:18]
+        _ap_log("SAVED ssid={} -> STA".format(ssid[:24]))
         if self.logger:
             try:
                 self.logger.info("SOFTAP: Saved credentials for '{}', switching to STA".format(ssid[:24]))
@@ -312,10 +346,13 @@ class CaptivePortal:
 
     def _handle_conn(self, conn):
         try:
-            conn.setblocking(False)
+            try:
+                conn.settimeout(0.05)
+            except Exception:
+                conn.setblocking(False)
             buf = b""
             t0 = _ticks_ms()
-            while len(buf) < 2048 and _ticks_diff(_ticks_ms(), t0) < 250:
+            while len(buf) < 2048 and _ticks_diff(_ticks_ms(), t0) < 1200:
                 try:
                     ch = conn.recv(512)
                     if not ch:
@@ -335,8 +372,14 @@ class CaptivePortal:
                             break
                 except OSError:
                     if b"\r\n\r\n" in buf:
-                        break
+                        hdr_end = buf.find(b"\r\n\r\n")
+                        hdr_txt = buf[:hdr_end].decode("utf-8", "ignore")
+                        if "content-length:" not in hdr_txt.lower():
+                            break
+                    self._pump()
+                    time.sleep_ms(10) if hasattr(time, "sleep_ms") else time.sleep(0.01)
             if not buf:
+                _ap_log("HTTP empty req (timeout)")
                 return
             sep = buf.find(b"\r\n\r\n")
             head = (buf[:sep] if sep >= 0 else buf).decode("utf-8", "ignore")
@@ -344,6 +387,7 @@ class CaptivePortal:
             req_line = head.split("\r\n", 1)[0].split(" ")
             method = req_line[0].upper() if len(req_line) >= 1 else "GET"
             path = (req_line[1] if len(req_line) >= 2 else "/").split("?", 1)[0]
+            _ap_log("HTTP {} {}".format(method, path[:40]))
 
             if path in _CAPTIVE_PROBES:
                 resp = "HTTP/1.1 302 Found\r\nLocation: http://{}/\r\nConnection: close\r\n\r\n".format(self.ip)
@@ -392,18 +436,22 @@ class CaptivePortal:
 
             resp = "HTTP/1.1 302 Found\r\nLocation: http://{}/\r\nConnection: close\r\n\r\n".format(self.ip)
             self._send_all(conn, resp)
-        except Exception:
-            pass
+        except Exception as e:
+            _ap_log("HTTP ERR: " + str(e)[:48])
         finally:
+            self._pump()
+            time.sleep_ms(20) if hasattr(time, "sleep_ms") else time.sleep(0.02)
             try:
                 conn.close()
             except Exception:
                 pass
 
     def step(self):
-        """Non-blocking single tick for DNS + HTTP captive portal."""
+        """Non-blocking single tick for AP RX pump + DNS + HTTP captive portal."""
         if not self.running:
             return False
+        if self.wifi_mgr is not None and hasattr(self.wifi_mgr, "poll_ap_rx"):
+            self.wifi_mgr.poll_ap_rx()
         if self.dns is not None:
             self.dns.step(max_pkts=4)
         if self._srv is not None:

@@ -296,7 +296,7 @@ def test_desktop_home(root="/sd/pinhos"):
 
     import ui._log_view as _lv
     log_names = [it.get("name") for it in _lv._list_logs(root.rstrip("/") + "/logs")]
-    _assert("wdt.log" in log_names, "wdt.log missing from _log_view._list_logs")
+    _assert("wdt.log" in log_names and "softap.log" in log_names, "wdt.log or softap.log missing from _log_view._list_logs")
     _lv = None
     sys.modules.pop("ui._log_view", None)
     gc.collect(); gc.collect()
