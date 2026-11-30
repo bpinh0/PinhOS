@@ -78,13 +78,16 @@ fi
 echo "[PinhOS UF2] USER_C_MODULES=${USER_C_MODS}"
 
 # 7. Configure and compile with CMake + Ninja
+# Bump RP2350 hardware alarm pool slots so TwoStageWatchdog runs in timer mode (Refs #72)
+ALARM_POOL_SLOTS="${PICO_ALARM_POOL_MAX_TIMERS:-32}"
 BUILD_DIR="${BUILD_ROOT}/micropython/ports/rp2/build-${BOARD}-pinhos"
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}"
 
 cmake -S "${BUILD_ROOT}/micropython/ports/rp2" -B "${BUILD_DIR}" -G Ninja \
     -DMICROPY_BOARD="${BOARD}" \
-    -DUSER_C_MODULES="${USER_C_MODS}"
+    -DUSER_C_MODULES="${USER_C_MODS}" \
+    -DCMAKE_C_FLAGS="-DPICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=${ALARM_POOL_SLOTS}"
 
 cmake --build "${BUILD_DIR}" -j"$(nproc)"
 

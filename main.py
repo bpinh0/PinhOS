@@ -1466,6 +1466,107 @@ def ui_loop(sel_action=0):
             elif res == "STOP_SOFTAP":
                 stop_softap_portal(logger=logger)
                 status_msg, status_kind = "SoftAP stopped", "info"
+            elif res == "OPEN_OTA":
+                from core.memutil import reclaim
+                reclaim(1, runtime_state)
+                from ui.widgets import Dialog
+                _odlg = Dialog(
+                    16, 76, 288, 152,
+                    title="SYSTEM UPDATE (OTA)",
+                    lines=["Checking GitHub release...", "Streaming <= 1 KB + SHA-256", "", "Please wait..."],
+                    footer="Do not power off",
+                    kind="info",
+                )
+                ui.add_widget(_odlg)
+                ui.render(force=True)
+                import core.ota as _ota
+                try:
+                    def _ota_prog(m):
+                        _odlg.set_content(lines=["Checking GitHub release...", str(m)[:34], "", "Please wait..."], kind="warn")
+                        ui.render(force=False)
+                    _ores = _ota.run_ota_update(rs=runtime_state, progress_cb=_ota_prog, logger=logger)
+                    _omsg = str(_ores.get("message", "Done"))
+                    _odlg.set_content(
+                        lines=[
+                            "Result : " + ("OK" if _ores.get("ok") else "FAILED"),
+                            "Detail : " + _omsg[:28],
+                            "Version: v" + str(_ores.get("version", "?")),
+                            "Reboot to apply if updated.",
+                        ],
+                        footer="[ENT / ESC] Close",
+                        kind="ok" if _ores.get("ok") else "err",
+                    )
+                    ui.render(force=False)
+                    board.beep(1500 if _ores.get("ok") else 700, 15)
+                    board.clear_input()
+                    _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+                    while True:
+                        feed_wdt()
+                        _k = _pf() if _pf else None
+                        if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
+                            break
+                        _sleep_ms(30)
+                    status_msg, status_kind = _omsg[:38], ("ok" if _ores.get("ok") else "err")
+                except Exception as _oe:
+                    status_msg, status_kind = "OTA err: " + str(_oe)[:28], "err"
+                finally:
+                    ui.remove_widget(_odlg)
+                    _odlg = None
+                    _ota = None
+                    reclaim(1, runtime_state)
+            elif res == "RUN_TLS_BENCH":
+                from core.memutil import reclaim
+                reclaim(1, runtime_state)
+                from ui.widgets import Dialog
+                _tdlg = Dialog(
+                    16, 76, 288, 152,
+                    title="TLS HEADROOM BENCH",
+                    lines=["Opening mbedTLS socket...", "Host: raw.githubusercontent", "", "Measuring SRAM..."],
+                    footer="Please wait...",
+                    kind="info",
+                )
+                ui.add_widget(_tdlg)
+                ui.render(force=True)
+                import core.ota as _ota
+                try:
+                    _tr = _ota.benchmark_tls_headroom(rs=runtime_state, logger=logger)
+                    _tdlg.set_content(
+                        lines=[
+                            "HTTPS  : {} (HTTP {})".format("OK" if _tr["ok"] else "ERR", _tr["status"]),
+                            "PreTLS : {}K free / {}K blk".format(_tr["pre_free"] // 1024, _tr["pre_blk"] // 1024),
+                            "In-TLS : {}K free / {}K blk".format(_tr["in_free"] // 1024, _tr["in_blk"] // 1024),
+                            "PostTLS: {}K free (cost {}K)".format(_tr["post_free"] // 1024, _tr["tls_cost"] // 1024),
+                        ],
+                        footer="[ENT / ESC] Close",
+                        kind="ok" if _tr["ok"] else "err",
+                    )
+                    ui.render(force=False)
+                    board.clear_input()
+                    _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+                    while True:
+                        feed_wdt()
+                        _k = _pf() if _pf else None
+                        if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
+                            break
+                        _sleep_ms(30)
+                    status_msg = "TLS: in={}K cost={}K".format(_tr["in_free"] // 1024, _tr["tls_cost"] // 1024)
+                    status_kind = "ok" if _tr["ok"] else "err"
+                finally:
+                    ui.remove_widget(_tdlg)
+                    _tdlg = None
+                    _ota = None
+                    reclaim(1, runtime_state)
+            elif res == "OPEN_STORE":
+                from core.memutil import reclaim
+                reclaim(1, runtime_state)
+                import ui._store as _st_ui
+                try:
+                    status_msg, status_kind = _st_ui.open_store_ui(
+                        board, ui, theme_mgr=theme_mgr, cfg=cfg, logger=logger, rs=runtime_state
+                    )
+                finally:
+                    _st_ui = None
+                    reclaim(1, runtime_state)
             elif isinstance(res, tuple) and len(res) >= 4 and res[0] == "RUN_SANDBOX":
                 # ui.menu has already been purged & GC'd -> ~35 KB extra contiguous SRAM for apps/tools!
                 from core.memutil import ensure_heap

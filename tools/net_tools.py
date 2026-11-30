@@ -18,7 +18,18 @@ APP_META = {
 
 import gc
 import socket
+import sys
 import time
+
+
+def _feed_wdt():
+    """Feed cooperative RP2350 watchdog during blocking socket calls (Refs #72)."""
+    try:
+        w = sys.modules.get("__pinhos_wdt__")
+        if w is not None:
+            w.feed()
+    except Exception:
+        pass
 
 
 def _ticks_ms():
@@ -76,8 +87,10 @@ def send_wol(mac_str, bcast="255.255.255.255", port=9):
 
 
 def dns_lookup(host):
+    _feed_wdt()
     t0 = _ticks_ms()
     info = socket.getaddrinfo(host, 80)
+    _feed_wdt()
     dt = _ticks_diff(_ticks_ms(), t0)
     ips = []
     for item in info:
@@ -89,15 +102,19 @@ def dns_lookup(host):
 
 def tcp_probe(host, port, timeout_s=0.6):
     """Measure TCP connect RTT in ms. Returns (open_bool, rtt_ms, err_str)."""
+    _feed_wdt()
     s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
         s.settimeout(timeout_s)
         t0 = _ticks_ms()
         addr = socket.getaddrinfo(host, int(port))[0][-1]
+        _feed_wdt()
         s.connect(addr)
+        _feed_wdt()
         dt = _ticks_diff(_ticks_ms(), t0)
         return True, dt, ""
     except Exception as e:
+        _feed_wdt()
         return False, 0, str(e)
     finally:
         try:
@@ -227,6 +244,7 @@ def main(ctx):
                     if host:
                         out, rtts = [], []
                         for seq in range(1, 5):
+                            _feed_wdt()
                             ok, dt, err = tcp_probe(host, 80, 0.8)
                             if ok:
                                 rtts.append(dt)
@@ -246,6 +264,7 @@ def main(ctx):
                         common = (22, 53, 80, 443, 8080, 1883, 3389)
                         out = []
                         for p in common:
+                            _feed_wdt()
                             if hasattr(ctx, "yield_"):
                                 ctx.yield_()
                             ok, dt, _e = tcp_probe(host, p, 0.35)
@@ -261,6 +280,7 @@ def main(ctx):
                         base = ".".join(st["ip"].split(".")[:3]) + "."
                         out = ["Scanning {}1..16 (port 80/22)...".format(base)]
                         for last in range(1, 17):
+                            _feed_wdt()
                             if hasattr(ctx, "yield_"):
                                 ctx.yield_()
                             ip = base + str(last)

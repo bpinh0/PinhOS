@@ -287,6 +287,8 @@ def test_desktop_home(root="/sd/pinhos"):
     conn_items = MENU_TREE.get("set_conn", ("", ()))[1]
     _assert(any(it.get("id") == "wifi:softap" for it in conn_items), "Missing wifi:softap in set_conn")
     _assert(any(it.get("id") == "wifi:softap_fb" for it in conn_items), "Missing wifi:softap_fb in set_conn")
+    _assert(any(it.get("id") == "ota:update" for it in conn_items), "Missing ota:update in set_conn")
+    _assert(any(it.get("id") == "store:open" for it in conn_items), "Missing store:open in set_conn")
     MENU_TREE = None
     set_items = None
     time_items = None
@@ -417,7 +419,8 @@ def test_desktop_home(root="/sd/pinhos"):
         board.ensure_serial_repl()
 
     p51_res = test_softap_and_qr(root=root)
-    return "Home+SchemaV2+{} (d={}B)".format(p51_res, delta)
+    p52_res = test_ota_and_store(root=root)
+    return "Home+{}+{} (d={}B)".format(p51_res, p52_res, delta)
 
 
 def test_softap_and_qr(root="/sd/pinhos"):
@@ -553,3 +556,186 @@ def test_softap_and_qr(root="/sd/pinhos"):
         gc.collect()
 
     return "QR+SoftAP(d={}B)".format(delta)
+
+
+def test_ota_and_store(root="/sd/pinhos"):
+    """
+    Phase 5.2 + 5.3 Self-Test:
+    - TLS headroom benchmark with MemGuard.reclaim() + mock WebPortal pause/resume
+    - Semver comparison, <= 1 KB streaming SHA-256 verification, atomic .bak swap & rollback
+    - Store installer: valid app passes SandboxRunner strict policy, forbidden-API app rejected,
+      Theme Schema v2 JSON & 570 B font validated, and MemGuard.reclaim(1) frees module SRAM.
+    """
+    from core.memutil import reclaim
+
+    r = root.rstrip("/")
+    work = r + "/logs/_p52_work"
+
+    def _rm_tree(base):
+        for sub in ("apps", "themes", "fonts", ""):
+            d = (base + "/" + sub) if sub else base
+            try:
+                for fn in os.listdir(d):
+                    try:
+                        os.remove(d + "/" + fn)
+                    except OSError:
+                        pass
+                if sub:
+                    os.rmdir(d)
+            except OSError:
+                pass
+        try:
+            os.rmdir(base)
+        except OSError:
+            pass
+
+    class _MockWeb:
+        def __init__(self):
+            self.paused = 0
+            self.resumed = 0
+
+        def pause(self):
+            self.paused += 1
+            return True
+
+        def resume(self):
+            self.resumed += 1
+            return True
+
+    class _MockTlsSock:
+        def write(self, _b):
+            return len(_b)
+
+        def read(self, _n=64):
+            return b"HTTP/1.0 200 OK\r\nContent-Length: 0\r\n\r\n"
+
+        def close(self):
+            pass
+
+    def _run_once():
+        import core.ota as _ota
+        import ui._store as _st
+
+        _rm_tree(work)
+        for sub in ("", "/apps", "/themes", "/fonts"):
+            try:
+                os.mkdir(work + sub)
+            except OSError:
+                pass
+
+        # 1. TLS headroom benchmark + MemGuard WebPortal pause/resume
+        mw = _MockWeb()
+        fake_rs = {"web_active": True, "web_server": mw}
+        tb = _ota.benchmark_tls_headroom(
+            rs=fake_rs,
+            socket_factory=lambda _h, _p: (_MockTlsSock(), _MockTlsSock()),
+        )
+        _assert(tb["ok"] and tb["status"] == 200 and tb["pre_free"] > 0 and tb["post_free"] > 0, "TLS bench failed")
+        _assert(mw.paused == 1 and mw.resumed == 1, "MemGuard did not pause/resume WebPortal around TLS")
+
+        # 2. Semver & manifest integrity checks
+        _assert(_ota.is_newer_version("1.0.0-alpha.5.2.0", "1.0.0-alpha.5.1.3"), "Semver alpha compare failed")
+        _assert(_ota.is_newer_version("1.0.0", "1.0.0-alpha.5.2.0"), "Semver final > alpha failed")
+        _assert(not _ota.is_newer_version("1.0.0-alpha.5.1.0", "1.0.0-alpha.5.1.3"), "Anti-downgrade failed")
+        ok_m, _ = _ota.verify_manifest_integrity({"version": "1.0.0-alpha.5.2.0", "files": []}, current_version="1.0.0-alpha.5.1.3")
+        _assert(ok_m, "Valid manifest rejected")
+
+        # 3. Atomic SHA-256 swap + automatic .bak rollback on mid-swap failure
+        orig_a = work + "/a.txt"
+        orig_v = work + "/version.json"
+        with open(orig_a, "w") as f:
+            f.write("OLD_A")
+        with open(orig_v, "w") as f:
+            f.write('{"version":"1.0.0-alpha.5.1.3"}')
+
+        tmp_a = work + "/a.txt.tmp"
+        tmp_v = work + "/version.json.tmp"
+        with open(tmp_a, "w") as f:
+            f.write("NEW_A")
+        with open(tmp_v, "w") as f:
+            f.write('{"version":"1.0.0-alpha.5.2.0"}')
+        sha_a = _ota.sha256_file(tmp_a)
+        sha_v = _ota.sha256_file(tmp_v)
+
+        # Bad SHA-256 must abort BEFORE touching live files
+        ok_bad, _ = _ota.apply_atomic_swap([("a.txt", tmp_a, "0" * 64)], root=work)
+        _assert(not ok_bad, "Bad SHA-256 should fail")
+        with open(orig_a, "r") as f:
+            _assert(f.read() == "OLD_A", "Live file modified on bad SHA-256")
+
+        # Simulated fault at idx=1 (version.json) must roll back a.txt from .bak!
+        ok_rb, _ = _ota.apply_atomic_swap([("a.txt", tmp_a, sha_a), ("version.json", tmp_v, sha_v)], root=work, fail_at_idx=1)
+        _assert(not ok_rb, "Simulated swap fault should fail")
+        with open(orig_a, "r") as f:
+            _assert(f.read() == "OLD_A", "Atomic rollback did not restore a.txt from .bak")
+        with open(orig_v, "r") as f:
+            _assert("5.1.3" in f.read(), "version.json changed during rolled-back swap")
+
+        # Clean swap must succeed & remove .bak files
+        with open(tmp_a, "w") as f:
+            f.write("NEW_A")
+        with open(tmp_v, "w") as f:
+            f.write('{"version":"1.0.0-alpha.5.2.0"}')
+        ok_sw, _ = _ota.apply_atomic_swap([("a.txt", tmp_a, sha_a), ("version.json", tmp_v, sha_v)], root=work)
+        _assert(ok_sw, "Clean atomic swap failed")
+        with open(orig_a, "r") as f:
+            _assert(f.read() == "NEW_A", "Swapped a.txt mismatch")
+
+        # 4. Store installer: valid app, forbidden-API app, Theme Schema v2, and 570 B font
+        src_good_app = work + "/good_app.src"
+        with open(src_good_app, "w") as f:
+            f.write('APP_META = {"id":"good","name":"Good","version":"1.0.0","category":"System","entry":"main","min_sram":16384,"ui_modes":["gui","tui"]}\ndef main(ctx):\n return {"ok":True}\n')
+        ok_ga, _mga = _st.install_store_item(
+            {"type": "app", "filename": "good_app.py", "sha256": _ota.sha256_file(src_good_app)},
+            root=work, local_src=src_good_app,
+        )
+        _assert(ok_ga, "Store valid app install failed: " + str(_mga))
+
+        src_bad_app = work + "/bad_app.src"
+        with open(src_bad_app, "w") as f:
+            f.write('APP_META = {"id":"bad","name":"Bad","version":"1.0.0","entry":"main","min_sram":16384}\nimport machine\ndef main(ctx):\n p = machine.Pin(1)\n')
+        ok_ba, _ = _st.install_store_item(
+            {"type": "app", "filename": "bad_app.py"},
+            root=work, local_src=src_bad_app,
+        )
+        _assert(not ok_ba, "Store failed to reject forbidden-API app")
+
+        src_thm = work + "/v2_thm.src"
+        with open(src_thm, "w") as f:
+            f.write('{"id":"store_v2","name":"Store V2","version":2,"font":"default","colors":{"bg":"#0A0A0C","surface":"#141619","border":"#4D3500","text":"#FFB000","text_muted":"#996A00","accent":"#FFB000","accent_fg":"#0A0A0C","ok":"#39FF14","warn":"#FF9500","err":"#FF2A55"}}')
+        ok_th, _ = _st.install_store_item({"type": "theme", "filename": "store_v2.json"}, root=work, local_src=src_thm)
+        _assert(ok_th, "Store Theme Schema v2 install failed")
+
+        src_fnt = work + "/good_fnt.src"
+        with open(src_fnt, "wb") as f:
+            f.write(b"\x00" * 570)
+        ok_fn, _ = _st.install_store_item({"type": "font", "filename": "test_6x8.bin"}, root=work, local_src=src_fnt)
+        _assert(ok_fn, "Store 570B font install failed")
+
+        src_bfnt = work + "/bad_fnt.src"
+        with open(src_bfnt, "wb") as f:
+            f.write(b"\x00" * 128)
+        ok_bf, _ = _st.install_store_item({"type": "font", "filename": "bad_6x8.bin"}, root=work, local_src=src_bfnt)
+        _assert(not ok_bf, "Store accepted invalid font size")
+
+        _ota = _st = None
+        reclaim(1)
+        _assert("core.ota" not in sys.modules and "ui._store" not in sys.modules, "OTA/Store modules not unloaded by MemGuard")
+        _rm_tree(work)
+
+    delta = 0
+    try:
+        _run_once()
+        gc.collect(); gc.collect()
+        m0 = gc.mem_free() if hasattr(gc, "mem_free") else 262144
+        _run_once()
+        gc.collect(); gc.collect()
+        m1 = gc.mem_free() if hasattr(gc, "mem_free") else 262144
+        delta = max(0, m0 - m1)
+        _assert(delta < 2048, "Phase 5.2/5.3 OTA+Store SRAM leak {}B >= 2048B".format(delta))
+    finally:
+        _rm_tree(work)
+        reclaim(1)
+        gc.collect()
+
+    return "OTA+Store(d={}B)".format(delta)
