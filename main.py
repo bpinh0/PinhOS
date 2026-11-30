@@ -52,6 +52,8 @@ runtime_state = {
     "serial_link": False,
     "web_server": None,
     "web_active": False,
+    "captive_portal": None,
+    "softap_active": False,
     "ntp_pending": False,
 }
 
@@ -968,6 +970,87 @@ def step_webportal(slice_ms=15):
     return False
 
 
+def start_softap_portal(logger=None, prescan=True):
+    """Start PinhOS-Setup SoftAP + transient CaptivePortal (stops WebPortal if active)."""
+    if runtime_state.get("web_active"):
+        try:
+            stop_webportal(logger=logger)
+        except Exception:
+            pass
+    gc.collect()
+    import web.captive as _cap
+    ok, msg = _cap.start_captive_portal(
+        runtime_state,
+        cfg=runtime_state.get("config"),
+        logger=logger or runtime_state.get("logger"),
+        prescan=prescan,
+    )
+    if not ok:
+        _cap = None
+        sys.modules.pop("web.captive", None)
+        gc.collect()
+    return ok, msg
+
+
+def stop_softap_portal(logger=None):
+    """Stop transient CaptivePortal + SoftAP and reclaim module SRAM."""
+    _cap = sys.modules.get("web.captive")
+    if _cap is not None and hasattr(_cap, "stop_captive_portal"):
+        try:
+            _cap.stop_captive_portal(runtime_state)
+        except Exception:
+            pass
+    else:
+        cp = runtime_state.get("captive_portal")
+        if cp is not None:
+            try:
+                cp.stop()
+            except Exception:
+                pass
+        runtime_state["captive_portal"] = None
+        runtime_state["softap_active"] = False
+        try:
+            from net.wifi import get_wifi_manager
+            get_wifi_manager().stop_softap()
+        except Exception:
+            pass
+    _cap = None
+    sys.modules.pop("web.captive", None)
+    gc.collect()
+    return True, "SoftAP stopped"
+
+
+def step_softap_portal():
+    """Step active SoftAP captive portal non-blockingly; returns pending_sta tuple or None."""
+    feed_wdt()
+    cp = runtime_state.get("captive_portal")
+    if cp is not None and getattr(cp, "running", False):
+        try:
+            cp.step()
+            return getattr(cp, "pending_sta", None)
+        except Exception as e:
+            bp("[SOFTAP_STEP_ERR]", repr(e))
+    return None
+
+
+def _show_qr_transient(board, ui, text, title="SCAN QR", subtitle="", footer="[ENT/ESC] Back", idle_cb=None):
+    """Load ui.qr transiently, display centered QR modal, then unload module to free SRAM."""
+    gc.collect()
+    import ui.qr as _qr
+    try:
+        return _qr.show_qr_modal(
+            board, ui, text,
+            title=title,
+            subtitle=subtitle,
+            footer=footer,
+            idle_cb=idle_cb,
+        )
+    finally:
+        _qr = None
+        sys.modules.pop("ui.qr", None)
+        gc.collect()
+
+
 def _enter_sleep_mode(board, ui, logger, countdown_s=5):
     """
     Android-style Sleep Mode with 5-second countdown Dialog:
@@ -1284,23 +1367,39 @@ def ui_loop(sel_action=0):
                     " " + _tok,
                     "Toggle anytime: [Shift+F6]",
                 ],
-                footer="[ENT / ESC] Continue",
+                footer="[Q] QR Code  [ENT/ESC] OK",
                 kind="ok",
             )
             ui.add_widget(_dlg)
             ui.render(force=True)
             board.clear_input()
             _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+            _want_qr = False
             while True:
                 feed_wdt()
                 _k = _pf() if _pf else None
-                if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "Q", "BACKSPACE"):
-                    board.beep(1100, 10)
-                    break
+                if _k:
+                    _ku = str(_k).upper()
+                    if _ku == "Q":
+                        board.beep(1300, 10)
+                        _want_qr = True
+                        break
+                    if _ku in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
+                        board.beep(1100, 10)
+                        break
                 step_webportal(20)
             ui.remove_widget(_dlg)
             _dlg = None
             gc.collect()
+            if _want_qr:
+                _qr_url = "{}/?token={}".format(str(_url).rstrip("/"), _tok)
+                _show_qr_transient(
+                    board, ui, _qr_url,
+                    title="WEBPORTAL QR",
+                    subtitle=str(_url),
+                    footer="[ENT/ESC] Close QR",
+                    idle_cb=lambda: (step_webportal(20), False)[1],
+                )
         return active
 
     def _run_action(act_id):
@@ -1330,6 +1429,43 @@ def ui_loop(sel_action=0):
             if res == "TOGGLE_WEBPORTAL":
                 # ui.menu has already been purged & GC'd -> ~35 KB extra contiguous SRAM for uasyncio + lwIP!
                 _toggle_webportal_ui()
+            elif res == "OPEN_SOFTAP":
+                # ui.menu has already been purged & GC'd -> launch SoftAP + transient QR modal cleanly!
+                if not runtime_state.get("softap_active"):
+                    _sok, _smsg = start_softap_portal(logger=logger, prescan=True)
+                    status_msg, status_kind = _smsg, ("warn" if _sok else "err")
+                else:
+                    _sok = True
+                    status_msg, status_kind = "SoftAP PinhOS-Setup (192.168.4.1)", "warn"
+                if _sok:
+                    _ap_qr = "WIFI:S:PinhOS-Setup;T:nopass;;"
+                    try:
+                        from net.wifi import get_wifi_manager
+                        _ap_qr = get_wifi_manager().softap_info().get("wifi_qr", _ap_qr)
+                    except Exception:
+                        pass
+                    _sta_got = [None]
+                    def _ap_idle():
+                        _p = step_softap_portal()
+                        if _p:
+                            _sta_got[0] = _p
+                            return True
+                        return False
+                    _show_qr_transient(
+                        board, ui, _ap_qr,
+                        title="PINHOS-SETUP SOFTAP",
+                        subtitle="http://192.168.4.1 | Scan to Join",
+                        footer="[ENT/ESC] Hide QR (AP ON)",
+                        idle_cb=_ap_idle,
+                    )
+                    if _sta_got[0]:
+                        stop_softap_portal(logger=logger)
+                        runtime_state["wifi_bg_pending"] = True
+                        status_msg = "Saved {} -> Joining STA...".format(str(_sta_got[0][0])[:16])
+                        status_kind = "ok"
+            elif res == "STOP_SOFTAP":
+                stop_softap_portal(logger=logger)
+                status_msg, status_kind = "SoftAP stopped", "info"
             elif isinstance(res, tuple) and len(res) >= 4 and res[0] == "RUN_SANDBOX":
                 # ui.menu has already been purged & GC'd -> ~35 KB extra contiguous SRAM for apps/tools!
                 from core.memutil import ensure_heap
@@ -1833,19 +1969,29 @@ def ui_loop(sel_action=0):
                 elif _mf > 120000:
                     mg_level = 0
                     runtime_state["_mem_retry"] = False
-                # Non-blocking background Wi-Fi auto-connect state machine (#8, #24, #47, #55)
+                # Non-blocking background Wi-Fi auto-connect + SoftAP fallback state machine (#8, #24, #47, #55)
+                _ap_fb = bool(cfg.get("softap_fallback", True) if cfg else True)
                 if runtime_state.get("wifi_bg_pending"):
                     runtime_state["wifi_bg_pending"] = False
                     try:
                         from net.wifi import get_wifi_manager
                         _wbg = get_wifi_manager()
-                        _bok, _bmsg = _wbg.start_bg_connect(country=str(cfg.get("wifi_country", "XX") if cfg else "XX"), timeout_s=24)
+                        _bok, _bmsg = _wbg.start_bg_connect(
+                            country=str(cfg.get("wifi_country", "XX") if cfg else "XX"),
+                            timeout_s=24,
+                            fallback_ap=_ap_fb,
+                            max_retries=2,
+                        )
                         if logger:
                             logger.info("WIFI BG: " + str(_bmsg))
                         if _bok and not _wbg.bg_active and (cfg is None or cfg.get("ntp_auto", True)):
                             runtime_state["ntp_pending"] = True
                             ntp_retries = 0
                             ntp_retry_at_ms = 0
+                        elif (not _bok) and _wbg.state == "fallback_ap" and _ap_fb and not runtime_state.get("softap_active"):
+                            _sok, _smsg = start_softap_portal(logger=logger, prescan=True)
+                            if _sok:
+                                status_msg, status_kind = "SoftAP: PinhOS-Setup (192.168.4.1)", "warn"
                     except Exception as _we:
                         if logger:
                             logger.warn("WIFI BG: Start err: " + str(_we)[:48])
@@ -1863,6 +2009,13 @@ def ui_loop(sel_action=0):
                                         runtime_state["ntp_pending"] = True
                                         ntp_retries = 0
                                         ntp_retry_at_ms = 0
+                                elif _bst == "fallback_ap":
+                                    if logger:
+                                        logger.warn("WIFI BG: " + str(_bmsg) + " -> starting SoftAP")
+                                    if _ap_fb and not runtime_state.get("softap_active"):
+                                        _sok, _smsg = start_softap_portal(logger=logger, prescan=True)
+                                        if _sok:
+                                            status_msg, status_kind = "SoftAP: PinhOS-Setup (192.168.4.1)", "warn"
                                 elif _bst in ("timeout", "error"):
                                     if logger:
                                         logger.warn("WIFI BG: " + str(_bmsg))
@@ -1938,9 +2091,9 @@ def ui_loop(sel_action=0):
                     chg_phase=chg_phase, hints=_SHIFT_HINTS if last_shift_bar else _DESKTOP_HINTS,
                 )
                 view.render(force=False)
-                # Check configurable auto-sleep timeout (suppressed when LNK or WebPortal WEB is active)
+                # Check configurable auto-sleep timeout (suppressed when LNK, WEB, or SoftAP is active)
                 st_s = int(cfg.get("sleep_timeout_s", 300) if cfg else 300)
-                if runtime_state.get("serial_link") or runtime_state.get("web_active"):
+                if runtime_state.get("serial_link") or runtime_state.get("web_active") or runtime_state.get("softap_active"):
                     last_act_ms = _ticks_ms()
                 elif st_s > 0 and _ticks_diff(_ticks_ms(), last_act_ms) >= (st_s * 1000):
                     try:
@@ -1953,6 +2106,15 @@ def ui_loop(sel_action=0):
                     view.sync(board, boot_state, BOOT_STABLE_MS, True, "Woke from Sleep" if slept else "Sleep Cancelled", "ok", chg_phase=chg_phase)
                     view.render(force=True)
             feed_wdt()
+            if runtime_state.get("softap_active"):
+                _sta_req = step_softap_portal()
+                if _sta_req:
+                    stop_softap_portal(logger=logger)
+                    runtime_state["wifi_bg_pending"] = True
+                    status_msg = "Saved {} -> Joining STA...".format(str(_sta_req[0])[:16])
+                    status_kind = "ok"
+                    view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind, chg_phase=chg_phase)
+                    view.render(force=False)
             if runtime_state.get("web_active"):
                 _tw0 = _ticks_ms()
                 step_webportal(20)
@@ -2022,6 +2184,8 @@ def ui_loop(sel_action=0):
     except KeyboardInterrupt:
         _stop_repl_watcher()
         stop_webportal(logger=logger)
+        if runtime_state.get("softap_active"):
+            stop_softap_portal(logger=logger)
         _start_repl_keepalive()
         runtime_state["serial_link"] = True
         if logger:

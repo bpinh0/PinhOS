@@ -26,6 +26,7 @@ def _list_logs(log_dir):
         ("crash.log", "crash.log"),
         ("wdt.log", "wdt.log (Watchdog)"),
         ("web.log", "web.log"),
+        ("softap.log", "softap.log (SoftAP)"),
     ]
     known_names = [k[0] for k in known]
     extra = []

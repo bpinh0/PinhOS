@@ -29,6 +29,15 @@
   }
   document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
+  // Auto-authenticate when opened via on-device WebPortal QR code (?token=...)
+  try {
+    const _qTok = new URLSearchParams(location.search).get("token");
+    if (_qTok && _qTok.trim()) {
+      sessionStorage.setItem("pinhos_token", _qTok.trim());
+      history.replaceState(null, "", location.pathname);
+    }
+  } catch (_) {}
+
   function getToken(forcePrompt = false) {
     let t = forcePrompt ? "" : (sessionStorage.getItem("pinhos_token") || "");
     if (!t) {
@@ -72,7 +81,7 @@
     if (!force && state.busy > 0) return;
     try {
       const d = await apiJson("/api/status");
-      $("ver-badge").textContent = "v" + (d.version || "1.0.0-alpha.5.1.2");
+      $("ver-badge").textContent = "v" + (d.version || "1.0.0-alpha.5.1.3");
       const fk = Math.round((d.sram_free || 0) / 1024);
       const tk = Math.round((d.sram_total || 532480) / 1024);
       const usedPct = Math.max(0, Math.min(100, Math.round(((tk - fk) / tk) * 100)));

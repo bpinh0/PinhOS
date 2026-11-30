@@ -82,12 +82,14 @@ $DeployManifest = @(
     @{ Local = "ui\_menu_net.py";       Remote = "/sd/pinhos/ui/_menu_net.py";      Mpy = $true },
     @{ Local = "ui\_log_view.py";       Remote = "/sd/pinhos/ui/_log_view.py";      Mpy = $true },
     @{ Local = "ui\_legal_view.py";     Remote = "/sd/pinhos/ui/_legal_view.py";    Mpy = $true },
+    @{ Local = "ui\qr.py";              Remote = "/sd/pinhos/ui/qr.py";             Mpy = $true },
     @{ Local = "ui\desktop.py";         Remote = "/sd/pinhos/ui/desktop.py";        Mpy = $true },
     @{ Local = "net\__init__.py";       Remote = "/sd/pinhos/net/__init__.py";      Mpy = $true },
     @{ Local = "net\wifi.py";           Remote = "/sd/pinhos/net/wifi.py";          Mpy = $true },
     @{ Local = "net\sync.py";           Remote = "/sd/pinhos/net/sync.py";          Mpy = $true },
     @{ Local = "web\__init__.py";       Remote = "/sd/pinhos/web/__init__.py";      Mpy = $true },
     @{ Local = "web\server.py";         Remote = "/sd/pinhos/web/server.py";        Mpy = $true },
+    @{ Local = "web\captive.py";        Remote = "/sd/pinhos/web/captive.py";       Mpy = $true },
     @{ Local = "web\static\index.html"; Remote = "/sd/pinhos/web/static/index.html" },
     @{ Local = "web\static\style.css";  Remote = "/sd/pinhos/web/static/style.css" },
     @{ Local = "web\static\app.js";     Remote = "/sd/pinhos/web/static/app.js" },
@@ -940,7 +942,7 @@ if picocalc and hasattr(picocalc, 'display'):
         _d = picocalc.display
         _d.fill(0)
         _d.rect(18, 118, 284, 64, 15)
-        _d.text('DEPLOYING PinhOS v1.0.0-alpha.5.1.2', 28, 134, 15)
+        _d.text('DEPLOYING PinhOS v1.0.0-alpha.5.1.3', 28, 134, 15)
         _d.rect(40, 154, 240, 12, 15)
         _d.show()
     except Exception:

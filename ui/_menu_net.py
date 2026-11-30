@@ -248,7 +248,7 @@ def wifi_saved_menu(board, ui, sb, lm, fb, cfg=None):
     nets = wm.list_saved()
     if not nets:
         return "No saved Wi-Fi networks", "info"
-    items = [{"id": n["ssid"], "pw": n.get("password", ""), "label": n["ssid"][:26], "badge": "[SAVED]"} for n in nets]
+    items = [{"id": n["ssid"], "pw": wm.get_saved_password(n["ssid"]), "label": n["ssid"][:26], "badge": "[SAVED]"} for n in nets]
     sb.update(title="Settings > Wi-Fi > Saved", mode_label=ui.mode_badge)
     lm.title = "SAVED NETWORKS"
     lm.set_items(items, selected=0)
