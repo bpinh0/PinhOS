@@ -51,6 +51,12 @@ def stop_portal(rs):
             pass
         ws = None
     sys.modules.pop("web.server", None)
+    _w = sys.modules.get("web")
+    if _w is not None:
+        try:
+            delattr(_w, "server")
+        except Exception:
+            pass
     gc.collect()
     return True, "WebPortal IDE stopped"
 

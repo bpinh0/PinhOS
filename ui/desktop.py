@@ -235,6 +235,7 @@ class DesktopHome(Widget):
         self.max_samples = 22
         self.free_kb = 256
         self.used_kb = 64
+        self.blk_kb = 64
         self.cpu_mhz = 150
         self.cpu_temp = 28.0
         self.cpu_pct = 0
@@ -339,6 +340,11 @@ class DesktopHome(Widget):
         fk, uk = free_b // 1024, used_b // 1024
         self.free_kb = fk
         self.used_kb = uk
+        try:
+            from core.memutil import largest_free
+            self.blk_kb = largest_free(cap=98304, step=2048) // 1024
+        except Exception:
+            self.blk_kb = fk
         if cfg is not None:
             try:
                 rw = max(10, min(90, int(cfg.get("ram_warn_pct", 40))))
@@ -352,9 +358,9 @@ class DesktopHome(Widget):
                 self.bat_warn_pct, self.bat_crit_pct = bw, bc
             except Exception:
                 pass
-        # Store fine-grained free RAM (0.1% of total heap, portable across boards) & CPU usage (0.1%)
-        ram_free_x10 = (free_b * 1000) // max(1, free_b + used_b)
-        self.ram_hist.append(ram_free_x10)
+        # Store fine-grained used RAM (0.1% of total heap, portable across boards) & CPU usage (0.1%)
+        ram_used_x10 = (used_b * 1000) // max(1, free_b + used_b)
+        self.ram_hist.append(ram_used_x10)
         if len(self.ram_hist) > self.max_samples:
             self.ram_hist.pop(0)
 
@@ -551,12 +557,12 @@ class DesktopHome(Widget):
                         col = c_err if v >= err_th else (c_wrn if v >= warn_th else c_ok)
                     b.fill_rect(bx, y + h - 2 - bh, max(1, bw - 1), bh, col)
 
-        # SRAM text + dynamic Y-axis 20px sparkline (configurable free % thresholds)
+        # SRAM text + dynamic Y-axis 20px sparkline (used % with configurable thresholds)
         y0 = cy + 18
-        _rfp = (self.ram_hist[-1] // 10) if self.ram_hist else 0
-        self._draw_telem_row(b, "sram", "SRAM {}K/{}K {}%".format(self.free_kb, self.used_kb, _rfp)[:23], lx + 6, y0, row_w, c_inf, c_surf, full)
+        _rup = (self.ram_hist[-1] // 10) if self.ram_hist else 0
+        self._draw_telem_row(b, "sram", "SRAM {}K/{}K {}%".format(self.used_kb, self.free_kb + self.used_kb, _rup)[:23], lx + 6, y0, row_w, c_inf, c_surf, full)
         sp_x, sp_y, sp_w, sp_h = lx + 6, y0 + 9, lw - 12, 20
-        _draw_dyn_spark(self.ram_hist, sp_x, sp_y, sp_w, sp_h, self.ram_warn_pct * 10, self.ram_crit_pct * 10, 30, low_is_bad=True)
+        _draw_dyn_spark(self.ram_hist, sp_x, sp_y, sp_w, sp_h, (100 - self.ram_warn_pct) * 10, (100 - self.ram_crit_pct) * 10, 30, low_is_bad=False)
 
         # CPU MHz + Temp + Usage % + dynamic Y-axis 20px sparkline (configurable CPU % thresholds)
         y1 = sp_y + sp_h + 3
@@ -591,17 +597,21 @@ class DesktopHome(Widget):
         wf_lbl = "IP: {}".format(self.wifi_ip) if self.wifi_ok else "Offline"
         self._draw_telem_row(b, "ip", wf_lbl[:23], lx + 6, y3, row_w, c_ok if self.wifi_ok else c_mut, c_surf, full)
 
-        y4 = y3 + 12
+        y4 = y3 + 11
         if self.wifi_ok and self.wifi_rssi:
             sig_lbl = "SIG {}dBm | {}".format(self.wifi_rssi, self.ui_mode)
         else:
             sig_lbl = "GUARD {} | {}".format("OK" if self.stabilized else "ARM", self.ui_mode)
         self._draw_telem_row(b, "sig", sig_lbl[:23], lx + 6, y4, row_w, c_mut, c_surf, full)
 
-        y5 = y4 + 12
+        y_blk = y4 + 11
+        blk_col = c_ok if self.blk_kb >= 32 else (c_wrn if self.blk_kb >= 16 else c_err)
+        self._draw_telem_row(b, "blk", "BLK: {}K contig".format(self.blk_kb)[:23], lx + 6, y_blk, row_w, blk_col, c_surf, full)
+
+        y5 = y_blk + 11
         self._draw_telem_row(b, "web", "WEB ON [S-F6]" if self.web_on else "WEB OFF [S-F6]", lx + 6, y5, row_w, c_ok if self.web_on else c_mut, c_surf, full)
 
-        y6 = y5 + 12
+        y6 = y5 + 11
         if y6 + 10 <= cy + ch:
             bl_sd = "BL:{}% | SD:{}".format(self.lcd_bl, self.sd_free_lbl)
             self._draw_telem_row(b, "bl_sd", bl_sd[:23], lx + 6, y6, row_w, c_mut, c_surf, full)

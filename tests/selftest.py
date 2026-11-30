@@ -58,17 +58,50 @@ _KEEP_MODS = (
 )
 
 
+def _unload_mod(name):
+    sys.modules.pop(name, None)
+    dot = name.rfind(".")
+    if dot > 0:
+        parent = sys.modules.get(name[:dot])
+        if parent is not None:
+            try:
+                delattr(parent, name[dot + 1:])
+            except Exception:
+                pass
+
+
 def _purge_noncore():
     _clear_main_refs()
     for _m in list(sys.modules.keys()):
         if _m not in _KEEP_MODS and (
             _m.startswith("ui.") or _m.startswith("tools.") or _m.startswith("core.")
             or _m.startswith("net.") or _m.startswith("web") or _m.startswith("tests.selftest_")
+            or _m == "boards.generic_spi"
             or _m in ("ui", "tools", "net", "uasyncio", "asyncio", "asyncio.core", "asyncio.stream", "asyncio.funcs", "asyncio.event", "asyncio.lock")
         ):
-            sys.modules.pop(_m, None)
+            _unload_mod(_m)
     gc.collect()
     gc.collect()
+
+
+def _blk_kb():
+    if not hasattr(gc, "mem_free"):
+        return 64
+    gc.collect()
+    lo, hi, best = 0, min(65536, gc.mem_free()), 0
+    while hi - lo >= 2048:
+        mid = ((lo + hi) // 4096) * 2048
+        if mid <= lo:
+            break
+        try:
+            _b = bytearray(mid)
+            _b = None
+            best = mid
+            lo = mid + 2048
+        except MemoryError:
+            hi = mid - 2048
+        gc.collect()
+    return best // 1024
 
 
 def _assert(cond, msg):
@@ -834,10 +867,17 @@ def test_desktop_home(root="/sd/pinhos"):
     _purge_noncore()
     import tests.selftest_p3 as _p3
     try:
-        return _p3.test_desktop_home(root=root)
+        r_home = _p3.test_desktop_home(root=root)
     finally:
         _p3 = None
         _purge_noncore()
+    import tests.selftest_p5 as _p5
+    try:
+        r_p5 = _p5.run_phase5_gates(root=root)
+    finally:
+        _p5 = None
+        _purge_noncore()
+    return "{}+{}".format(r_home, r_p5)
 
 
 def test_webportal_loopback(root="/sd/pinhos"):
@@ -903,17 +943,20 @@ def run_all(root="/sd/pinhos", interactive_wait=False):
             except Exception:
                 pass
             _draw_progress(idx, total_n, label, results)
-            gc.collect()
+            if idx > 1:
+                _purge_noncore()
+            else:
+                gc.collect()
             try:
                 detail = fn(root=root)
                 passed += 1
                 results.append((label, True, detail))
                 board.ensure_serial_repl()
-                _bp("[PASS] {} -> {}".format(label, detail))
+                _bp("[PASS] {} -> {} (free={}K,blk={}K)".format(label, detail, (gc.mem_free() // 1024) if hasattr(gc, "mem_free") else 0, _blk_kb()))
             except Exception as exc:
                 results.append((label, False, repr(exc)))
                 board.ensure_serial_repl()
-                _bp("[FAIL] {} -> {}".format(label, repr(exc)))
+                _bp("[FAIL] {} -> {} (free={}K,blk={}K)".format(label, repr(exc), (gc.mem_free() // 1024) if hasattr(gc, "mem_free") else 0, _blk_kb()))
 
         total = len(suites)
         all_ok = (passed == total)

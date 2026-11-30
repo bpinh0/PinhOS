@@ -81,6 +81,7 @@ $DeployManifest = @(
     @{ Local = "ui\engine.py";          Remote = "/sd/pinhos/ui/engine.py";         Mpy = $true },
     @{ Local = "ui\menu.py";            Remote = "/sd/pinhos/ui/menu.py";           Mpy = $true },
     @{ Local = "ui\_menu_net.py";       Remote = "/sd/pinhos/ui/_menu_net.py";      Mpy = $true },
+    @{ Local = "ui\_menu_adj.py";       Remote = "/sd/pinhos/ui/_menu_adj.py";      Mpy = $true },
     @{ Local = "ui\_log_view.py";       Remote = "/sd/pinhos/ui/_log_view.py";      Mpy = $true },
     @{ Local = "ui\_legal_view.py";     Remote = "/sd/pinhos/ui/_legal_view.py";    Mpy = $true },
     @{ Local = "ui\qr.py";              Remote = "/sd/pinhos/ui/qr.py";             Mpy = $true },
@@ -112,6 +113,7 @@ $DeployManifest = @(
     @{ Local = "tests\selftest.py";     Remote = "/sd/pinhos/tests/selftest.py";    Mpy = $true },
     @{ Local = "tests\selftest_p3.py";  Remote = "/sd/pinhos/tests/selftest_p3.py"; Mpy = $true },
     @{ Local = "tests\selftest_p4.py";  Remote = "/sd/pinhos/tests/selftest_p4.py"; Mpy = $true },
+    @{ Local = "tests\selftest_p5.py";  Remote = "/sd/pinhos/tests/selftest_p5.py"; Mpy = $true },
     @{ Local = "tests\selftest_stress.py"; Remote = "/sd/pinhos/tests/selftest_stress.py"; Mpy = $true }
 )
 
@@ -1009,13 +1011,23 @@ try:
   try: _osrv.close()
   except Exception: pass
   setattr(_bi, '_pinhos_web_srv', None)
+ try:
+  _wdt_b = sys.modules.get('__pinhos_wdt__') or getattr(_bi, '_pinhos_wdt', None)
+  if _wdt_b is not None and hasattr(_wdt_b, 'attach'): _wdt_b.attach(board=None, ui=None, logger=None)
+ except Exception: pass
  for _bk in ('recovery_status','recovery_reset_strikes','recovery_reset_config','recovery_clear_swap','recovery_reboot','ui'):
   if hasattr(_bi,_bk):delattr(_bi,_bk)
 except Exception:pass
+for _mk in ('main','_pinhos_main'):
+ _mm = sys.modules.get(_mk)
+ if _mm is not None and hasattr(_mm, 'runtime_state'):
+  try: _mm.runtime_state.clear()
+  except Exception: pass
 for _m in list(sys.modules.keys()):
- if _m not in ('picocalc','picocalcdisplay','vtterminal','os','sys','gc','io','json','time','binascii','machine','rp2','network','socket','struct','array','framebuf','builtins'):
+ if _m not in ('picocalc','picocalcdisplay','vtterminal','os','sys','gc','io','json','time','binascii','machine','rp2','network','socket','struct','array','framebuf','builtins','__pinhos_wdt__'):
   del sys.modules[_m]
 gc.collect(); gc.collect()
+_bp('PRE_TEST_FREE:' + str(gc.mem_free()))
 if '/sd/pinhos' not in sys.path:sys.path.insert(0,'/sd/pinhos')
 try:
  import main as _pm
@@ -1094,20 +1106,30 @@ try:
   try: _osrv.close()
   except Exception: pass
   setattr(_bi, '_pinhos_web_srv', None)
+ try:
+  _wdt_b = sys.modules.get('__pinhos_wdt__') or getattr(_bi, '_pinhos_wdt', None)
+  if _wdt_b is not None and hasattr(_wdt_b, 'attach'): _wdt_b.attach(board=None, ui=None, logger=None)
+ except Exception: pass
  for _bk in ('recovery_status','recovery_reset_strikes','recovery_reset_config','recovery_clear_swap','recovery_reboot','ui'):
   if hasattr(_bi,_bk):delattr(_bi,_bk)
 except Exception:pass
+for _mk in ('main','_pinhos_main'):
+ _mm = sys.modules.get(_mk)
+ if _mm is not None and hasattr(_mm, 'runtime_state'):
+  try: _mm.runtime_state.clear()
+  except Exception: pass
 for _m in list(sys.modules.keys()):
- if _m not in ('picocalc','picocalcdisplay','vtterminal','os','sys','gc','io','json','time','binascii','machine','rp2','network','socket','struct','array','framebuf','builtins'):
+ if _m not in ('picocalc','picocalcdisplay','vtterminal','os','sys','gc','io','json','time','binascii','machine','rp2','network','socket','struct','array','framebuf','builtins','__pinhos_wdt__'):
   del sys.modules[_m]
 gc.collect(); gc.collect()
+_bp('PRE_TEST_FREE:' + str(gc.mem_free()))
 try:
  import tests.selftest as _st
  _st.run_all(interactive_wait=False)
 except Exception as _e:
  _buf=io.StringIO();sys.print_exception(_e,_buf);_bp('<<PINHOS:SELFTEST:FAIL:0/12>>\r\n'+_buf.getvalue())
 "@
-        $testOut = Stream-RawReplCommand $sp $runTestCmd "<<PINHOS:SELFTEST:" 150000
+        $testOut = Stream-RawReplCommand $sp $runTestCmd "<<PINHOS:SELFTEST:" 240000
         # Purge selftest modules/globals cleanly in Raw REPL before relaunching interactive UI
         $relaunchPrep = @"
 import sys, gc

@@ -84,6 +84,7 @@ DEFAULT_CONFIG = {
     "soft_wdt_s": 30,
     "webportal_autostart": False,
     "webportal_port": 8080,
+    "serial_link_autostart": False,
 }
 
 SNAPSHOT_PATH = PINHOS_ROOT + "/config.snap.json"
