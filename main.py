@@ -733,8 +733,12 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         return _um.open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_cat, run_tool_cb)
     finally:
         _um = None
-        for _m in ("ui.menu", "ui._menu_net", "ui._log_view", "net.sync"):
-            sys.modules.pop(_m, None)
+        try:
+            from core.memutil import reclaim
+            reclaim(1)
+        except Exception:
+            for _m in ("ui.menu", "ui._menu_net", "ui._menu_adj", "ui._log_view", "net.sync"):
+                sys.modules.pop(_m, None)
         gc.collect()
 
 
@@ -1170,6 +1174,8 @@ def _init_interactive_services(board, cfg, logger):
         return False
     runtime_state["_interactive_init_done"] = True
     runtime_state["wifi_bg_pending"] = True
+    if cfg and cfg.get("serial_link_autostart", False) and not runtime_state.get("serial_link"):
+        toggle_serial_link(board=board, logger=logger, enable=True)
     if runtime_state.get("_standalone_boot") and runtime_state.get("stabilized") and not runtime_state.get("serial_link"):
         try:
             enable_wdt(
@@ -1587,6 +1593,27 @@ def ui_loop(sel_action=0):
                     )
                 finally:
                     _st_ui = None
+                    reclaim(1, runtime_state)
+            elif res in ("SYNC_THEMES", "SYNC_APPS", "SYNC_CHECK"):
+                from core.memutil import prepare_for_tls, release_after_tls, reclaim
+                _pw = prepare_for_tls(runtime_state)
+                try:
+                    import net.sync as _ns
+                    if res == "SYNC_THEMES":
+                        ok_n, sk_n = _ns.sync_themes(config=cfg, theme_mgr=theme_mgr)
+                        status_msg, status_kind = "Themes synced: {} OK ({} skip)".format(ok_n, sk_n), "ok"
+                    elif res == "SYNC_APPS":
+                        ok_n, sk_n = _ns.sync_apps(config=cfg)
+                        status_msg, status_kind = "Apps synced: {} OK ({} skip)".format(ok_n, sk_n), "ok"
+                    else:
+                        lv, rv, _rp = _ns.check_remote_version(config=cfg)
+                        status_msg = "GitHub v{} (local v{})".format(rv, lv)
+                        status_kind = "ok"
+                except Exception as _se:
+                    status_msg, status_kind = "Sync err: " + str(_se)[:28], "err"
+                finally:
+                    _ns = None
+                    release_after_tls(runtime_state, _pw)
                     reclaim(1, runtime_state)
             elif isinstance(res, tuple) and len(res) >= 4 and res[0] == "RUN_SANDBOX":
                 # ui.menu has already been purged & GC'd -> ~35 KB extra contiguous SRAM for apps/tools!

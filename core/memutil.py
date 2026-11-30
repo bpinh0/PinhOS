@@ -42,10 +42,24 @@ def largest_free(cap=98304, step=1024):
 
 
 _TRANSIENT_MODS = (
-    "ui.menu", "ui._menu_net", "ui._log_view", "ui._legal_view", "ui.qr",
+    "ui.menu", "ui._menu_net", "ui._menu_adj", "ui._log_view", "ui._legal_view", "ui.qr",
     "ui._store", "ui._wizard", "core.ota", "net.sync", "web.captive",
     "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
 )
+
+
+def unload_module(name):
+    """Unload a module from sys.modules AND detach it from its parent package."""
+    import sys
+    sys.modules.pop(name, None)
+    dot = name.rfind(".")
+    if dot > 0:
+        parent = sys.modules.get(name[:dot])
+        if parent is not None:
+            try:
+                delattr(parent, name[dot + 1:])
+            except Exception:
+                pass
 
 
 def reclaim(level=1, rs=None, keep=()):
@@ -63,7 +77,7 @@ def reclaim(level=1, rs=None, keep=()):
             if m in keep:
                 continue
             if m in _TRANSIENT_MODS or m == "tests" or m.startswith("tests."):
-                sys.modules.pop(m, None)
+                unload_module(m)
         gc.collect()
     if level >= 2 and rs is not None:
         if rs.get("web_active"):
@@ -83,7 +97,7 @@ def reclaim(level=1, rs=None, keep=()):
                 pass
             rs["captive_portal"] = None
             rs["softap_active"] = False
-            sys.modules.pop("web.captive", None)
+            unload_module("web.captive")
         gc.collect()
     return max(0, (gc.mem_free() if hasattr(gc, "mem_free") else 0) - b0)
 
