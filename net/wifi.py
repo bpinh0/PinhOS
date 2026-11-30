@@ -9,6 +9,10 @@ import time
 from core.config import PINHOS_ROOT, atomic_write_json
 
 WIFI_CFG_PATH = PINHOS_ROOT + "/wifi.json"
+SOFTAP_SSID = "PinhOS-Setup"
+SOFTAP_IP = "192.168.4.1"
+SOFTAP_MASK = "255.255.255.0"
+SOFTAP_QR = "WIFI:S:PinhOS-Setup;T:nopass;;"
 
 
 def _sleep_ms(ms):
@@ -39,7 +43,13 @@ class WifiManager:
     def __init__(self, cfg_path=WIFI_CFG_PATH):
         self.cfg_path = cfg_path
         self._wlan = None
+        self._ap_wlan = None
+        self._ap_active = False
+        self._ap_ssid = SOFTAP_SSID
+        self._ap_ip = SOFTAP_IP
+        self._cached_scan = []
         self._ssid = ""
+        self._state = "idle"
         self._st_cache = None
         self._st_ms = 0
         self._bg = None
@@ -47,6 +57,25 @@ class WifiManager:
     @property
     def bg_active(self):
         return self._bg is not None
+
+    @property
+    def softap_active(self):
+        return bool(self._ap_active)
+
+    @property
+    def state(self):
+        return self._state
+
+    def softap_info(self):
+        return {
+            "active": bool(self._ap_active),
+            "ssid": self._ap_ssid,
+            "ip": self._ap_ip,
+            "wifi_qr": "WIFI:S:{};T:nopass;;".format(self._ap_ssid),
+        }
+
+    def get_cached_scan(self):
+        return list(self._cached_scan)
 
     def _apply_region_and_host(self, country="XX", hostname="pinhos"):
         try:
@@ -59,26 +88,33 @@ class WifiManager:
         except Exception:
             pass
 
-    def start_bg_connect(self, country="XX", timeout_s=24):
+    def start_bg_connect(self, country="XX", timeout_s=24, fallback_ap=False, max_retries=2):
         """Start a non-blocking Wi-Fi STA association to the top saved network (0ms boot stall)."""
         self._bg = None
+        if self._ap_active:
+            self.stop_softap()
         st = self.load_store()
         if not st.get("auto_connect", True):
+            self._state = "idle"
             return False, "Auto-connect disabled"
         nets = st.get("networks", [])
         if not nets:
+            self._state = "fallback_ap" if fallback_ap else "idle"
             return False, "No saved networks"
         w = self._get_wlan()
         if w is None:
+            self._state = "fallback_ap" if fallback_ap else "idle"
             return False, "No Wi-Fi hardware"
         top = nets[0]
         ssid = str(top.get("ssid", ""))
         pw = str(top.get("password", ""))
         if not ssid:
+            self._state = "fallback_ap" if fallback_ap else "idle"
             return False, "Empty SSID"
         ok_ip, ip = self._has_valid_ip(w)
         if ok_ip:
             self._ssid = ssid
+            self._state = "connected"
             return True, "Connected: {} (0ms)".format(ip)
         self._apply_region_and_host(country=country)
         try:
@@ -89,15 +125,20 @@ class WifiManager:
             except Exception:
                 pass
             w.connect(ssid, pw)
+            self._state = "connecting"
             self._bg = {
                 "ssid": ssid,
                 "pw": pw,
                 "t0": _ticks_ms(),
-                "limit_ms": max(15000, int(timeout_s) * 1000),
-                "retried": False,
+                "last_try": _ticks_ms(),
+                "limit_ms": max(12000, int(timeout_s) * 1000),
+                "retries": 0,
+                "max_retries": max(0, int(max_retries)),
+                "fallback_ap": bool(fallback_ap),
             }
             return True, "Associating " + ssid
         except Exception as e:
+            self._state = "fallback_ap" if fallback_ap else "idle"
             return False, "BG err: " + str(e)[:24]
 
     def step_bg_connect(self):
@@ -107,15 +148,19 @@ class WifiManager:
             return None, ""
         w = self._get_wlan()
         if w is None:
+            fb = bg.get("fallback_ap", False)
             self._bg = None
-            return "error", "No Wi-Fi hardware"
+            self._state = "fallback_ap" if fb else "idle"
+            return ("fallback_ap" if fb else "error"), "No Wi-Fi hardware"
         now = _ticks_ms()
         el = _ticks_diff(now, bg["t0"])
+        el_try = _ticks_diff(now, bg.get("last_try", bg["t0"]))
         ok_ip, ip = self._has_valid_ip(w)
         if ok_ip:
             self._ssid = bg["ssid"]
             self._st_cache = None
             self._bg = None
+            self._state = "connected"
             return "connected", "Connected: {} ({}ms)".format(ip, el)
         st = 0
         try:
@@ -123,18 +168,122 @@ class WifiManager:
         except Exception:
             st = 0
         # Only retry/bounce on definite failure codes (-1/-2/-3), NEVER while JOINING (st=1) or NOIP (st=2)
-        if el >= 4000 and st in (-1, -2, -3) and not bg["retried"]:
-            bg["retried"] = True
+        if el_try >= 4000 and st in (-1, -2, -3):
+            if bg["retries"] < bg["max_retries"]:
+                bg["retries"] += 1
+                bg["last_try"] = now
+                try:
+                    w.disconnect()
+                    w.connect(bg["ssid"], bg["pw"])
+                except Exception:
+                    pass
+                return "connecting", "Retry {}/{} (st={}, {}ms)".format(bg["retries"], bg["max_retries"], st, el)
+            fb = bg.get("fallback_ap", False)
+            self._bg = None
+            self._state = "fallback_ap" if fb else "idle"
+            return ("fallback_ap" if fb else "timeout"), "STA failed (st={}, {}ms)".format(st, el)
+        if el >= bg["limit_ms"]:
+            fb = bg.get("fallback_ap", False)
+            self._bg = None
+            self._state = "fallback_ap" if fb else "idle"
+            return ("fallback_ap" if fb else "timeout"), "Timeout (st={}, {}ms)".format(st, el)
+        return "connecting", "st={}".format(st)
+
+    def _get_ap_wlan(self):
+        if self._ap_wlan is None:
             try:
-                w.disconnect()
-                w.connect(bg["ssid"], bg["pw"])
+                import network
+                self._ap_wlan = network.WLAN(network.AP_IF)
+            except Exception:
+                self._ap_wlan = None
+        return self._ap_wlan
+
+    def start_softap(self, ssid=SOFTAP_SSID, password="", ip=SOFTAP_IP, prescan=True):
+        """
+        Bring up PinhOS-Setup SoftAP (192.168.4.1) cleanly for captive-portal Wi-Fi setup.
+        Optionally caches a quick STA scan before switching radio to AP_IF.
+        """
+        self._bg = None
+        self._st_cache = None
+        if prescan:
+            try:
+                w = self._get_wlan()
+                if w is not None:
+                    if not w.active():
+                        w.active(True)
+                    raw = w.scan()
+                    seen = {}
+                    for item in raw or ():
+                        try:
+                            s = item[0].decode("utf-8", "ignore") if isinstance(item[0], (bytes, bytearray)) else str(item[0])
+                            s = s.strip()
+                            if s and (s not in seen or int(item[3]) > seen[s]["rssi"]):
+                                seen[s] = {"ssid": s, "rssi": int(item[3]), "sec": int(item[4]) if len(item) > 4 else 0}
+                        except Exception:
+                            pass
+                    self._cached_scan = sorted(seen.values(), key=lambda x: x["rssi"], reverse=True)[:12]
             except Exception:
                 pass
-            return "connecting", "Retry (st={}, {}ms)".format(st, el)
-        if el >= bg["limit_ms"]:
-            self._bg = None
-            return "timeout", "Timeout (st={}, {}ms)".format(st, el)
-        return "connecting", "st={}".format(st)
+        # Deactivate STA_IF before activating AP_IF on CYW43439
+        try:
+            w = self._get_wlan()
+            if w is not None and w.active():
+                if w.isconnected():
+                    w.disconnect()
+                w.active(False)
+        except Exception:
+            pass
+        ap = self._get_ap_wlan()
+        self._ap_ssid = str(ssid or SOFTAP_SSID)
+        self._ap_ip = str(ip or SOFTAP_IP)
+        if ap is None:
+            # Allow graceful state tracking on host/mock environments without CYW43 hardware
+            self._ap_active = True
+            self._state = "softap"
+            return True, "SoftAP {} ({}) [sim]".format(self._ap_ssid, self._ap_ip)
+        try:
+            if password:
+                try:
+                    ap.config(essid=self._ap_ssid, password=str(password))
+                except Exception:
+                    ap.config(ssid=self._ap_ssid, key=str(password))
+            else:
+                try:
+                    ap.config(essid=self._ap_ssid, security=0)
+                except Exception:
+                    try:
+                        ap.config(ssid=self._ap_ssid, security=0)
+                    except Exception:
+                        ap.config(essid=self._ap_ssid)
+            ap.active(True)
+            try:
+                ap.ifconfig((self._ap_ip, SOFTAP_MASK, self._ap_ip, self._ap_ip))
+            except Exception:
+                pass
+            self._ap_active = True
+            self._state = "softap"
+            self._st_cache = None
+            return True, "SoftAP {} ({})".format(self._ap_ssid, self._ap_ip)
+        except Exception as e:
+            self._ap_active = False
+            self._state = "idle"
+            return False, "SoftAP err: " + str(e)[:24]
+
+    def stop_softap(self):
+        """Shut down PinhOS-Setup SoftAP and release AP_IF resources."""
+        ap = self._ap_wlan
+        if ap is not None:
+            try:
+                ap.active(False)
+            except Exception:
+                pass
+        self._ap_wlan = None
+        self._ap_active = False
+        self._st_cache = None
+        if self._state == "softap":
+            self._state = "idle"
+        gc.collect()
+        return True
 
     def _get_wlan(self):
         if self._wlan is None:
@@ -158,7 +307,7 @@ class WifiManager:
         return {"networks": [], "auto_connect": True}
 
     def save_store(self, data):
-        return atomic_write_json(self.cfg_path, data)
+        return atomic_write_json(self.cfg_path, data, max_bytes=1024)
 
     def list_saved(self):
         return list(self.load_store().get("networks", []))
@@ -199,7 +348,15 @@ class WifiManager:
             return dict(self._st_cache)
         w = self._get_wlan()
         if w is None:
-            return {"avail": False, "active": False, "connected": False, "ssid": "", "ip": "N/A", "gw": "N/A", "rssi": 0}
+            return {
+                "avail": False, "active": bool(self._ap_active), "connected": False,
+                "ssid": self._ap_ssid if self._ap_active else "",
+                "ip": self._ap_ip if self._ap_active else "N/A",
+                "gw": self._ap_ip if self._ap_active else "N/A",
+                "rssi": 0, "ap_active": bool(self._ap_active),
+                "ap_ssid": self._ap_ssid if self._ap_active else "",
+                "ap_ip": self._ap_ip if self._ap_active else "",
+            }
         try:
             active = bool(w.active())
             conn = bool(w.isconnected()) if active else False
@@ -221,12 +378,26 @@ class WifiManager:
                             self._ssid = ssid
                     except Exception:
                         pass
-            res = {"avail": True, "active": active, "connected": conn, "ssid": ssid, "ip": ip, "gw": gw, "rssi": rssi}
+            elif self._ap_active:
+                ip = gw = self._ap_ip
+                ssid = self._ap_ssid
+            res = {
+                "avail": True, "active": active or bool(self._ap_active),
+                "connected": conn, "ssid": ssid, "ip": ip, "gw": gw, "rssi": rssi,
+                "ap_active": bool(self._ap_active),
+                "ap_ssid": self._ap_ssid if self._ap_active else "",
+                "ap_ip": self._ap_ip if self._ap_active else "",
+            }
             self._st_cache = res
             self._st_ms = now
             return dict(res)
         except Exception:
-            return {"avail": False, "active": False, "connected": False, "ssid": "", "ip": "ERR", "gw": "ERR", "rssi": 0}
+            return {
+                "avail": False, "active": False, "connected": False, "ssid": "",
+                "ip": "ERR", "gw": "ERR", "rssi": 0, "ap_active": bool(self._ap_active),
+                "ap_ssid": self._ap_ssid if self._ap_active else "",
+                "ap_ip": self._ap_ip if self._ap_active else "",
+            }
 
     def _radio_up(self, w, bounce=False):
         """Bring CYW43439 STA radio up with WLAN.PM_NONE (16) so incoming TCP/ARP never sleeps."""
@@ -521,6 +692,8 @@ class WifiManager:
         )
 
     def disconnect(self):
+        if self._ap_active:
+            self.stop_softap()
         w = self._get_wlan()
         if w is None:
             return False
@@ -529,6 +702,7 @@ class WifiManager:
                 w.disconnect()
             w.active(False)
             self._ssid = ""
+            self._state = "idle"
             self._st_cache = None
             return True
         except Exception:
@@ -551,6 +725,8 @@ def get_wifi_bar_info(mode, st=None):
         return None, ""
     if st is None:
         st = get_wifi_manager().status()
+    if st and st.get("ap_active"):
+        return None, "AP"
     if not st or not st.get("connected"):
         if m == "rssi":
             return None, "NO-WF"
@@ -579,6 +755,8 @@ def format_wifi_indicator(mode, st=None):
         return ""
     if st is None:
         st = get_wifi_manager().status()
+    if st and st.get("ap_active"):
+        return "W:AP"
     if not st or not st.get("connected"):
         return "W:OFF" if m == "rssi" else "W----"
     rssi = int(st.get("rssi", -90))

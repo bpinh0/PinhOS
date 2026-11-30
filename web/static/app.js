@@ -29,6 +29,15 @@
   }
   document.querySelectorAll(".tab").forEach((b) => (b.onclick = () => showTab(b.dataset.tab)));
 
+  // Auto-authenticate when opened via on-device WebPortal QR code (?token=...)
+  try {
+    const _qTok = new URLSearchParams(location.search).get("token");
+    if (_qTok && _qTok.trim()) {
+      sessionStorage.setItem("pinhos_token", _qTok.trim());
+      history.replaceState(null, "", location.pathname);
+    }
+  } catch (_) {}
+
   function getToken(forcePrompt = false) {
     let t = forcePrompt ? "" : (sessionStorage.getItem("pinhos_token") || "");
     if (!t) {

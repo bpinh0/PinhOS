@@ -69,6 +69,7 @@ DEFAULT_CONFIG = {
     "ntp_resync_s": 3600,
     "ntp_server": "162.159.200.1",
     "wifi_country": "XX",
+    "softap_fallback": True,
     "cpu_freq_mhz": 150,
     "swap_enabled": True,
     "swap_max_kb": 512,
@@ -196,14 +197,19 @@ def _mkdir_p(path):
     return _dir_exists(norm)
 
 
-def atomic_write_json(path, data):
-    """Write JSON atomically via a temporary file and rename."""
+def atomic_write_json(path, data, max_bytes=None):
+    """Write JSON atomically via a temporary file and rename (optional <= 1 KB guard)."""
     tmp_path = path + ".tmp"
     parent = "/".join(path.rstrip("/").split("/")[:-1])
     if parent:
         _mkdir_p(parent)
     try:
-        payload = json.dumps(data)
+        try:
+            payload = json.dumps(data, separators=(",", ":"))
+        except TypeError:
+            payload = json.dumps(data)
+        if max_bytes is not None and len(payload.encode("utf-8")) > int(max_bytes):
+            return False
         with open(tmp_path, "w") as f:
             f.write(payload)
             if hasattr(f, "flush"):
@@ -334,7 +340,7 @@ class ConfigManager:
         return False
 
     def save(self):
-        return atomic_write_json(self.path, self.data)
+        return atomic_write_json(self.path, self.data, max_bytes=1024)
 
     def get(self, key, default=None):
         if key in self.data:

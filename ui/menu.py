@@ -50,10 +50,12 @@ MENU_TREE = {
         {"id": "wifi:scan", "label": "Scan & Connect", "badge": "[SCAN]"},
         {"id": "wifi:saved", "label": "Saved Networks", "badge": "[LIST]"},
         {"id": "wifi:auto", "label": "Auto-Connect Boot", "dyn": "wifi_auto"},
+        {"id": "wifi:softap", "label": "SoftAP Setup Portal", "dyn": "softap_st"},
+        {"id": "wifi:softap_fb", "label": "SoftAP Auto-Fallback", "dyn": "softap_fb"},
         {"id": "wifi:country", "label": "Wi-Fi Country Code", "dyn": "wifi_cc"},
         {"id": "wifi:off", "label": "Disconnect Wi-Fi", "badge": "[OFF]"},
         {"id": "web:toggle", "label": "WebPortal IDE", "dyn": "web_st"},
-        {"id": "web:info", "label": "WebPortal URL & Token", "badge": "[KEY]"},
+        {"id": "web:info", "label": "WebPortal URL & QR", "badge": "[QR]"},
         {"id": "web:auto", "label": "Auto-Start WebPortal", "dyn": "web_auto"},
         {"id": "sync:check", "label": "GitHub: Check OS Version", "badge": "[VER]"},
         {"id": "sync:themes", "label": "GitHub: Sync Themes", "badge": "[JSON]"},
@@ -213,9 +215,19 @@ def _dyn_badge(tag, board, ui, manifest, cfg=None):
         try:
             from net.wifi import get_wifi_manager
             st = get_wifi_manager().status()
+            if st.get("ap_active"):
+                return "AP " + str(st.get("ap_ip", "192.168.4.1"))[:11]
             return st["ip"][:15] if st.get("connected") else "OFF"
         except Exception:
             return "OFF"
+    if tag == "softap_st":
+        try:
+            from net.wifi import get_wifi_manager
+            return "ON [QR]" if get_wifi_manager().softap_active else "[AP]"
+        except Exception:
+            return "[AP]"
+    if tag == "softap_fb":
+        return "ON" if (cfg.get("softap_fallback", True) if cfg else True) else "OFF"
     if tag == "ui_summary":
         return "{} / {}%".format(ui.mode_badge, board.get_backlight())
     if tag == "bat_pct":
@@ -704,8 +716,11 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                 elif aid == "wifi:status":
                     from net.wifi import get_wifi_manager
                     st = get_wifi_manager().status()
+                    st_lbl = "SOFTAP (PinhOS-Setup)" if st.get("ap_active") else (
+                        "CONNECTED" if st["connected"] else ("ON (Idle)" if st["active"] else "OFF")
+                    )
                     show_info_dialog(board, ui, "WI-FI STATUS", [
-                        "State : {}".format("CONNECTED" if st["connected"] else ("ON (Idle)" if st["active"] else "OFF")),
+                        "State : {}".format(st_lbl),
                         "SSID  : {}".format(st["ssid"] or "(none)"),
                         "IP    : {}".format(st["ip"]),
                         "GW/Sig: {} | {}dBm".format(st["gw"], st["rssi"]),
@@ -720,6 +735,14 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                     nxt = not wm.get_auto_connect()
                     wm.set_auto_connect(nxt)
                     status_msg, status_kind = "Auto-Connect: " + ("ON" if nxt else "OFF"), "ok"; _sync(force=True)
+                elif aid == "wifi:softap":
+                    return "OPEN_SOFTAP"
+                elif aid == "wifi:softap_fb":
+                    cur = bool(cfg.get("softap_fallback", True) if cfg else True)
+                    nxt = not cur
+                    if cfg:
+                        cfg.set("softap_fallback", nxt, save_now=True)
+                    status_msg, status_kind = "SoftAP Auto-Fallback: " + ("ON" if nxt else "OFF"), "ok"; _sync(force=True)
                 elif aid == "wifi:country":
                     import sys
                     gc.collect()
@@ -905,9 +928,13 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                         status_msg, status_kind = "Check err: " + str(e)[:28], "err"
                     _sync(force=True)
                 elif aid == "wifi:off":
+                    import sys as _syw
+                    _mm = _syw.modules.get("main") or _syw.modules.get("_pinhos_main")
+                    if _mm and hasattr(_mm, "stop_softap_portal"):
+                        _mm.stop_softap_portal(logger=logger)
                     from net.wifi import get_wifi_manager
                     get_wifi_manager().disconnect()
-                    status_msg, status_kind = "Wi-Fi disconnected", "warn"; _sync(force=True)
+                    status_msg, status_kind = "Wi-Fi / SoftAP disconnected", "warn"; _sync(force=True)
                 elif aid == "web:toggle":
                     return "TOGGLE_WEBPORTAL"
                 elif aid == "web:info":
@@ -921,19 +948,66 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                             _url = portal_url(_ws.port)
                         except Exception:
                             _url = "http://0.0.0.0:{}".format(getattr(_ws, "port", 8080))
-                        show_info_dialog(board, ui, "WEBPORTAL IDE TOKEN", [
-                            "Status: ACTIVE",
-                            "URL   : " + str(_url)[:28],
-                            "Token : " + str(getattr(_ws, "token", "")),
-                            "",
-                            "Enter token in browser prompt",
-                            "or X-PinhOS-Token header.",
-                        ], kind="ok")
+                        _tok = str(getattr(_ws, "token", ""))
+                        from ui.widgets import Dialog
+                        _dlg = Dialog(
+                            16, 70, 288, 176,
+                            title="WEBPORTAL URL & QR",
+                            lines=[
+                                "Status: ACTIVE",
+                                "URL   : " + str(_url)[:28],
+                                "Token : " + _tok,
+                                "",
+                                "Press [Q] to display QR code",
+                                "or enter token in browser.",
+                            ],
+                            footer="[Q] QR Code  [ENT/ESC] Back",
+                            kind="ok",
+                        )
+                        ui.add_widget(_dlg)
+                        ui.render(force=False)
+                        board.clear_input()
+                        _want_qr = False
+                        try:
+                            while True:
+                                _k = poll_fn() if poll_fn else None
+                                if _k:
+                                    _ku = str(_k).upper()
+                                    if _ku == "Q":
+                                        board.beep(1300, 10)
+                                        _want_qr = True
+                                        break
+                                    if _ku in ("ENTER", "ESC", "SPACE", " ", "BACK", "BACKSPACE"):
+                                        board.beep(1000, 10)
+                                        break
+                                _idle_wait(30)
+                        except KeyboardInterrupt:
+                            pass
+                        ui.remove_widget(_dlg)
+                        _dlg = None
+                        ui.mark_all_dirty(True)
+                        board.clear_input()
+                        if _want_qr:
+                            gc.collect()
+                            import ui.qr as _qr
+                            try:
+                                _qr.show_qr_modal(
+                                    board, ui,
+                                    "{}/?token={}".format(str(_url).rstrip("/"), _tok),
+                                    title="WEBPORTAL QR",
+                                    subtitle=str(_url),
+                                    footer="[ENT/ESC] Close QR",
+                                    idle_cb=lambda: (_idle_wait(20), False)[1],
+                                )
+                            finally:
+                                _qr = None
+                                _sys.modules.pop("ui.qr", None)
+                                gc.collect()
                     else:
-                        show_info_dialog(board, ui, "WEBPORTAL IDE TOKEN", [
+                        show_info_dialog(board, ui, "WEBPORTAL URL & QR", [
                             "Status: STOPPED",
                             "Enable 'WebPortal IDE' first",
-                            "to generate a per-boot token.",
+                            "to generate URL, token & QR.",
                         ], kind="info")
                     _sync(force=True)
                 elif aid == "web:auto":

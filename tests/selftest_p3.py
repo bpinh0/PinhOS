@@ -284,9 +284,13 @@ def test_desktop_home(root="/sd/pinhos"):
     _assert(len(set_items) == 6, "Expected 6 settings categories, got {}".format(len(set_items)))
     time_items = MENU_TREE.get("set_time", ("", ()))[1]
     _assert(any(it.get("id") == "ntp:resync" for it in time_items), "Missing ntp:resync in set_time")
+    conn_items = MENU_TREE.get("set_conn", ("", ()))[1]
+    _assert(any(it.get("id") == "wifi:softap" for it in conn_items), "Missing wifi:softap in set_conn")
+    _assert(any(it.get("id") == "wifi:softap_fb" for it in conn_items), "Missing wifi:softap_fb in set_conn")
     MENU_TREE = None
     set_items = None
     time_items = None
+    conn_items = None
     for _um in ("ui", "ui.menu", "ui._menu_net", "ui._legal_view"):
         sys.modules.pop(_um, None)
 
@@ -412,4 +416,137 @@ def test_desktop_home(root="/sd/pinhos"):
                 pass
         board.ensure_serial_repl()
 
-    return "Home+L/R+F1+SchemaV2+Notes<=1KB (d={}B)".format(delta)
+    p51_res = test_softap_and_qr(root=root)
+    return "Home+SchemaV2+{} (d={}B)".format(p51_res, delta)
+
+
+def test_softap_and_qr(root="/sd/pinhos"):
+    """
+    Phase 5.1 Self-Test:
+    - Zero-dependency QR matrix generation (V1, V2 SoftAP, V3 WebPortal URL+token) + GUI/TUI render
+    - Non-blocking STA -> SoftAP fallback state transitions (empty creds & retry exhaustion)
+    - CaptiveDNS A-record builder & CaptivePortal <= 1 KB atomic credential/config save
+    - MemGuard.reclaim() module unload & < 2 KB SRAM leak verification
+    """
+    from boards import get_board
+    from core.config import ConfigManager
+    from core.memutil import reclaim
+
+    board = get_board()
+    r = root.rstrip("/")
+    tmp_wifi = r + "/logs/_p51_wifi.json"
+    tmp_cfg = r + "/logs/_p51_cfg.json"
+
+    class _MockSta:
+        def __init__(self, st_code=-2):
+            self._act = False
+            self._st = st_code
+            self.connects = 0
+
+        def active(self, v=None):
+            if v is not None:
+                self._act = bool(v)
+            return self._act
+
+        def isconnected(self):
+            return False
+
+        def ifconfig(self):
+            return ("0.0.0.0", "0.0.0.0", "0.0.0.0", "0.0.0.0")
+
+        def status(self, *_a):
+            return self._st
+
+        def config(self, **_kw):
+            return None
+
+        def connect(self, _s, _p):
+            self.connects += 1
+
+        def disconnect(self):
+            return None
+
+    def _run_once():
+        import ui.qr as _qr
+        from net.wifi import WifiManager, SOFTAP_QR, SOFTAP_IP
+        import web.captive as _cap
+
+        # 1. QR V1, V2 (SoftAP), V3 (WebPortal URL+token)
+        v1, s1, m1 = _qr.encode_qr("PINHOS")
+        _assert(v1 == 1 and s1 == 21 and len(m1) == 21, "QR V1 size mismatch")
+        v2, s2, m2 = _qr.encode_qr(SOFTAP_QR)
+        _assert(v2 == 2 and s2 == 25 and len(m2) == 25, "QR V2 SoftAP mismatch")
+        v3, s3, m3 = _qr.encode_qr("http://192.168.1.100:8080/?token=0123456789abcdef")
+        _assert(v3 == 3 and s3 == 29 and len(m3) == 29, "QR V3 WebPortal mismatch")
+        # Verify finder corners, dark module, timing & ASCII TUI output
+        _assert(m2[0][0] == 1 and m2[0][s2 - 1] == 1 and m2[s2 - 1][0] == 1, "QR finder corners invalid")
+        _assert(m2[s2 - 8][8] == 1, "QR dark module missing")
+        asc = _qr.qr_to_ascii(m1, dark="#", light=" ", quiet=1)
+        _assert(len(asc) == 23 and "#" in asc[1], "QR ASCII TUI fallback failed")
+        sc_gui = _qr.render_qr_on_board(board, m2, title="SOFTAP QR", subtitle=SOFTAP_IP, tui=False)
+        _assert(sc_gui >= 2, "QR GUI integer scale invalid")
+        _qr.render_qr_on_board(board, m1, title="TUI QR", tui=True)
+        m1 = m2 = m3 = asc = None
+
+        # 2. SoftAP fallback state transitions (no creds -> fallback_ap; STA retry fail -> fallback_ap)
+        for p in (tmp_wifi, tmp_wifi + ".tmp", tmp_cfg, tmp_cfg + ".tmp"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        wm = WifiManager(cfg_path=tmp_wifi)
+        wm._wlan = _MockSta(st_code=-2)
+        ok0, _ = wm.start_bg_connect(fallback_ap=True)
+        _assert((not ok0) and wm.state == "fallback_ap", "Empty creds did not transition to fallback_ap")
+
+        _assert(wm.save_network("BadAP", "wrongpass"), "save_network failed")
+        ok1, _ = wm.start_bg_connect(fallback_ap=True, max_retries=1)
+        _assert(ok1 and wm.bg_active and wm.state == "connecting", "BG STA start failed")
+        # Force retry window elapsed -> first retry, then fallback_ap
+        wm._bg["last_try"] -= 5000
+        st_r, _ = wm.step_bg_connect()
+        _assert(st_r == "connecting" and wm._bg["retries"] == 1, "BG STA retry transition failed")
+        wm._bg["last_try"] -= 5000
+        st_f, _ = wm.step_bg_connect()
+        _assert(st_f == "fallback_ap" and (not wm.bg_active) and wm.state == "fallback_ap", "STA exhaustion did not trigger fallback_ap")
+
+        # 3. CaptiveDNS A-record + CaptivePortal <= 1 KB atomic credential & config save
+        dns_q = b"\xab\xcd\x01\x00\x00\x01\x00\x00\x00\x00\x00\x00\x07example\x03com\x00\x00\x01\x00\x01"
+        dns_r = _cap.build_dns_reply(dns_q, SOFTAP_IP)
+        _assert(dns_r is not None and dns_r[:2] == b"\xab\xcd" and dns_r[-4:] == b"\xc0\xa8\x04\x01", "CaptiveDNS reply invalid")
+        parsed = _cap.parse_form_urlencoded("ssid=Field+Net&password=p%40ss%261&country=pt")
+        _assert(parsed.get("ssid") == "Field Net" and parsed.get("password") == "p@ss&1", "Form decode failed")
+
+        cfg = ConfigManager(config_path=tmp_cfg)
+        cp = _cap.CaptivePortal(wifi_mgr=wm, config=cfg, enable_dns=False)
+        ok_sv, _ = cp._save_credentials("FieldNet", "secret123", "PT")
+        _assert(ok_sv and cp.pending_sta == ("FieldNet", "secret123"), "CaptivePortal save failed")
+        _assert(os.stat(tmp_cfg)[6] <= 1024 and os.stat(tmp_wifi)[6] <= 1024, "Atomic JSON write exceeded 1 KB")
+        _assert(cfg.get("wifi_country") == "PT" and wm.get_saved_password("FieldNet") == "secret123", "Saved creds mismatch")
+
+        cp.stop()
+        wm.stop_softap()
+        cp = wm = cfg = _qr = _cap = None
+        reclaim(1)
+        _assert("ui.qr" not in sys.modules and "web.captive" not in sys.modules, "Transient modules not unloaded by MemGuard")
+
+    delta = 0
+    try:
+        _run_once()
+        gc.collect(); gc.collect()
+        m0 = gc.mem_free() if hasattr(gc, "mem_free") else 262144
+        _run_once()
+        gc.collect(); gc.collect()
+        m1 = gc.mem_free() if hasattr(gc, "mem_free") else 262144
+        delta = max(0, m0 - m1)
+        _assert(delta < 2048, "Phase 5.1 QR+SoftAP SRAM leak {}B >= 2048B".format(delta))
+    finally:
+        for p in (tmp_wifi, tmp_wifi + ".tmp", tmp_cfg, tmp_cfg + ".tmp"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        reclaim(1)
+        gc.collect()
+
+    return "QR+SoftAP(d={}B)".format(delta)

@@ -42,8 +42,8 @@ def largest_free(cap=98304, step=1024):
 
 
 _TRANSIENT_MODS = (
-    "ui.menu", "ui._menu_net", "ui._log_view", "ui._legal_view", "net.sync",
-    "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
+    "ui.menu", "ui._menu_net", "ui._log_view", "ui._legal_view", "ui.qr",
+    "net.sync", "web.captive", "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
 )
 
 
@@ -64,15 +64,25 @@ def reclaim(level=1, rs=None, keep=()):
             if m in _TRANSIENT_MODS or m == "tests" or m.startswith("tests."):
                 sys.modules.pop(m, None)
         gc.collect()
-    if level >= 2 and rs is not None and rs.get("web_active"):
-        ws = rs.get("web_server")
-        if ws is not None and not getattr(ws, "pending_run", None):
-            w = sys.modules.get("web")
-            if w is not None:
-                try:
-                    w.stop_portal(rs)
-                except Exception:
-                    pass
+    if level >= 2 and rs is not None:
+        if rs.get("web_active"):
+            ws = rs.get("web_server")
+            if ws is not None and not getattr(ws, "pending_run", None):
+                w = sys.modules.get("web")
+                if w is not None:
+                    try:
+                        w.stop_portal(rs)
+                    except Exception:
+                        pass
+        cp = rs.get("captive_portal")
+        if cp is not None:
+            try:
+                cp.stop()
+            except Exception:
+                pass
+            rs["captive_portal"] = None
+            rs["softap_active"] = False
+            sys.modules.pop("web.captive", None)
         gc.collect()
     return max(0, (gc.mem_free() if hasattr(gc, "mem_free") else 0) - b0)
 
