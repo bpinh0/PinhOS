@@ -4,6 +4,7 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 DIST_DIR="${SCRIPT_DIR}/dist"
 FROZEN_DIR="${SCRIPT_DIR}/frozen"
 BUILD_ROOT="${PINHOS_UF2_CACHE:-/tmp/pinhos-uf2-build}"
@@ -35,14 +36,25 @@ make -C "${BUILD_ROOT}/micropython/mpy-cross" -j"$(nproc)"
 echo "[PinhOS UF2] Initializing RP2 submodules..."
 make -C "${BUILD_ROOT}/micropython/ports/rp2" BOARD="${BOARD}" submodules
 
-# 5. Stage PicoCalc Python helper modules + PinhOS frozen boot router into ports/rp2/modules/
+# 5. Stage PicoCalc Python helper modules + PinhOS frozen boot router & core OS packages into ports/rp2/modules/
 RP2_MODS="${BUILD_ROOT}/micropython/ports/rp2/modules"
-echo "[PinhOS UF2] Staging PicoCalc & PinhOS frozen modules into ${RP2_MODS}..."
+echo "[PinhOS UF2] Staging PicoCalc & PinhOS frozen core modules into ${RP2_MODS}..."
+rm -rf "${RP2_MODS}/boards" "${RP2_MODS}/core" "${RP2_MODS}/ui" "${RP2_MODS}/net" "${RP2_MODS}/web"
+rm -f "${RP2_MODS}/_pinhos_main.py" "${RP2_MODS}/pinhos_boot.py" "${RP2_MODS}/pinhos_installer.py"
 if [ -d "${BUILD_ROOT}/PicoCalc-micropython-driver/pico_files/modules" ]; then
     cp -f "${BUILD_ROOT}/PicoCalc-micropython-driver/pico_files/modules/"*.py "${RP2_MODS}/"
 fi
 cp -f "${FROZEN_DIR}/_boot.py" "${RP2_MODS}/_boot.py"
 cp -f "${FROZEN_DIR}/pinhos_boot.py" "${RP2_MODS}/pinhos_boot.py"
+cp -f "${FROZEN_DIR}/pinhos_installer.py" "${RP2_MODS}/pinhos_installer.py"
+
+# Freeze PinhOS Core OS modules into QSPI XIP Flash (~150-200 KB SRAM reclaimed; Refs #72, #96)
+cp -f "${REPO_ROOT}/main.py" "${RP2_MODS}/_pinhos_main.py"
+for pkg in boards core ui net web; do
+    mkdir -p "${RP2_MODS}/${pkg}"
+    cp -f "${REPO_ROOT}/${pkg}/"*.py "${RP2_MODS}/${pkg}/"
+done
+echo "[PinhOS UF2] Frozen core packages staged: _pinhos_main + boards/ core/ ui/ net/ web/ + pinhos_boot + pinhos_installer"
 
 # 5b. Hook ports/rp2/main.c so pinhos_boot.py runs AFTER mp_usbd_init() with Ctrl-C active
 RP2_MAIN_C="${BUILD_ROOT}/micropython/ports/rp2/main.c"
@@ -79,15 +91,20 @@ echo "[PinhOS UF2] USER_C_MODULES=${USER_C_MODS}"
 
 # 7. Configure and compile with CMake + Ninja
 # Bump RP2350 hardware alarm pool slots so TwoStageWatchdog runs in timer mode (Refs #72)
+# Inject via mpconfigboard.cmake instead of -DCMAKE_C_FLAGS so Pico SDK -mcpu=cortex-m33 flags stay intact.
 ALARM_POOL_SLOTS="${PICO_ALARM_POOL_MAX_TIMERS:-32}"
+BOARD_CMAKE="${BUILD_ROOT}/micropython/ports/rp2/boards/${BOARD}/mpconfigboard.cmake"
+if ! grep -q 'PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS' "${BOARD_CMAKE}"; then
+    printf '\nadd_compile_definitions(PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=%s)\n' "${ALARM_POOL_SLOTS}" >> "${BOARD_CMAKE}"
+fi
+
 BUILD_DIR="${BUILD_ROOT}/micropython/ports/rp2/build-${BOARD}-pinhos"
 rm -rf "${BUILD_DIR}"
 mkdir -p "${BUILD_DIR}"
 
 cmake -S "${BUILD_ROOT}/micropython/ports/rp2" -B "${BUILD_DIR}" -G Ninja \
     -DMICROPY_BOARD="${BOARD}" \
-    -DUSER_C_MODULES="${USER_C_MODS}" \
-    -DCMAKE_C_FLAGS="-DPICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=${ALARM_POOL_SLOTS}"
+    -DUSER_C_MODULES="${USER_C_MODS}"
 
 cmake --build "${BUILD_DIR}" -j"$(nproc)"
 

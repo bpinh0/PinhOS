@@ -12,7 +12,8 @@ VERSION_JSON_PATHS = ("/sd/pinhos/version.json", "/version.json")
 BOOT_STATE_PATHS = ("/sd/pinhos/boot_state.json", "/boot_state.json")
 BOOT_TARGET_PATHS = ("/sd/pinhos/boot_target.json", "/boot_target.json")
 
-UF2_VERSION = "1.0.1_build20112026"
+UF2_VERSION = "1.1.0_frozen_20261130"
+FROZEN_CORE = True
 
 _cached_ver = None
 _splash_drawn = False
@@ -195,6 +196,7 @@ def _show_boot_menu(kb):
         ("2", "PinhOS Safe Recovery Mode", "recovery"),
         ("3", "Reset Strikes & Boot PinhOS", "reset_pinhos"),
         ("4", "UF2 Chainloader (/sd/firmwares)", "uf2_scan"),
+        ("5", "Network OS Installer (#96)", "net_install"),
     )
     sel = 0
     note = "Select boot target..."
@@ -226,7 +228,7 @@ def _show_boot_menu(kb):
                     d.text("> [{}] {}".format(num, label[:29]), 16, y + 2, 0)
                 else:
                     d.text("  [{}] {}".format(num, label[:29]), 16, y + 2, 15)
-                y += 34
+                y += 30
             if cur_note:
                 d.hline(14, 218, 292, 7)
                 d.text(str(cur_note)[:35], 16, 232, 7)
@@ -259,7 +261,7 @@ def _show_boot_menu(kb):
                     if new_sel != sel:
                         sel = new_sel
                         dirty = True
-                elif k in ("1", "2", "3", "4"):
+                elif k in ("1", "2", "3", "4", "5"):
                     choice = items[int(k) - 1][2]
                     if choice == "uf2_scan":
                         try:
@@ -312,18 +314,56 @@ def _launch_recovery():
         print("[PinhOS] Recovery fallback:", repr(e))
 
 
+def _launch_network_installer():
+    set_progress(80, "Launching Network Installer...")
+    gc.collect()
+    try:
+        import pinhos_installer as _inst
+        ok, msg = _inst.run_network_installer()
+        _inst = None
+        sys.modules.pop("pinhos_installer", None)
+        gc.collect()
+        if ok:
+            return True
+        print("[PinhOS] Network installer exited:", msg)
+    except Exception as e:
+        set_progress(100, "Installer err: " + repr(e)[:20], "COM4 Serial REPL Active")
+        print("[PinhOS] Network installer err:", repr(e))
+    return False
+
+
 def _launch_pinhos():
     set_progress(80, "Loading /sd/pinhos/main.py...")
     _ensure_pinhos_path()
+    has_os = False
     try:
         os.stat("/sd/pinhos/main.py")
+        os.stat("/sd/pinhos/version.json")
+        has_os = True
     except Exception:
-        set_progress(100, "SD /sd/pinhos/main.py missing!", "COM4 Serial REPL Active")
-        print("[PinhOS] /sd/pinhos/main.py not found; COM4 REPL active.")
-        return
+        has_os = False
+
+    if not has_os:
+        # Blank-SD detection (#96): if /sd is mounted, launch First-Time Network Installer
+        sd_ok = False
+        try:
+            os.listdir("/sd")
+            sd_ok = True
+        except Exception:
+            sd_ok = False
+        if sd_ok:
+            if not _launch_network_installer():
+                return
+        else:
+            set_progress(100, "No SD card detected!", "Insert FAT32 SD or use COM4 REPL")
+            print("[PinhOS] /sd not mounted; COM4 REPL active.")
+            return
 
     gc.collect()
-    import main as _pm
+    try:
+        import main as _pm
+    except ImportError:
+        import _pinhos_main as _pm
     set_progress(92, "Starting Boot Guard & HAL...")
     _pm.start(skip_strike_increment=False, interactive=True)
 
@@ -402,6 +442,10 @@ def boot():
     if choice == "recovery":
         _launch_recovery()
         return
+
+    if choice == "net_install":
+        if not _launch_network_installer():
+            return
 
     if choice == "reset_pinhos":
         _reset_boot_strikes()
