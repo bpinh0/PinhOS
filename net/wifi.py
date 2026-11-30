@@ -2,8 +2,11 @@
 # Manages Pico 2W CYW43439 STA_IF scanning, non-blocking connect, multi-network
 # credentials (/sd/pinhos/wifi.json), and clean disconnect. Zero hardcoded GPIO pins.
 
+import binascii
 import gc
+import hashlib
 import json
+import os
 import time
 
 from core.config import PINHOS_ROOT, atomic_write_json
@@ -13,6 +16,76 @@ SOFTAP_SSID = "PinhOS-Setup"
 SOFTAP_IP = "192.168.4.1"
 SOFTAP_MASK = "255.255.255.0"
 SOFTAP_QR = "WIFI:S:PinhOS-Setup;T:nopass;;"
+
+
+def _device_psk_key():
+    """Derive 16-byte device-bound key from RP2350 machine.unique_id() via SHA-256."""
+    uid = b"pinhos-host"
+    try:
+        import machine
+        if hasattr(machine, "unique_id"):
+            uid = bytes(machine.unique_id())
+    except Exception:
+        pass
+    return hashlib.sha256(uid + b"|PinhOS-WiFi-PSK-v1").digest()[:16]
+
+
+def _sha256_ctr_xor(key, iv, data):
+    out = bytearray(len(data))
+    blk = 0
+    off = 0
+    n = len(data)
+    while off < n:
+        ks = hashlib.sha256(key + iv + bytes((blk & 0xFF, (blk >> 8) & 0xFF))).digest()
+        chunk = min(32, n - off)
+        for i in range(chunk):
+            out[off + i] = data[off + i] ^ ks[i]
+        off += chunk
+        blk += 1
+    return bytes(out)
+
+
+def _seal_psk(plain):
+    """Encrypt Wi-Fi PSK at rest with device-bound AES-128-CBC (or SHA-256-CTR fallback)."""
+    raw = str(plain or "").encode("utf-8")
+    if not raw:
+        return ""
+    key = _device_psk_key()
+    iv = os.urandom(16)
+    try:
+        import cryptolib
+        pad = 16 - (len(raw) % 16)
+        padded = raw + bytes([pad] * pad)
+        ct = cryptolib.aes(key, 2, iv).encrypt(padded)
+        return "v1:" + binascii.hexlify(iv).decode() + ":" + binascii.hexlify(ct).decode()
+    except Exception:
+        ct = _sha256_ctr_xor(key, iv, raw)
+        return "v2:" + binascii.hexlify(iv).decode() + ":" + binascii.hexlify(ct).decode()
+
+
+def _open_psk(entry):
+    """Decrypt device-bound PSK from wifi.json entry (backward-compatible with legacy records)."""
+    if not isinstance(entry, dict):
+        return ""
+    enc = entry.get("psk_enc")
+    if isinstance(enc, str) and enc:
+        try:
+            ver, iv_h, ct_h = enc.split(":", 2)
+            key = _device_psk_key()
+            iv = binascii.unhexlify(iv_h)
+            ct = binascii.unhexlify(ct_h)
+            if ver == "v1":
+                import cryptolib
+                pt = cryptolib.aes(key, 2, iv).decrypt(ct)
+                pad = pt[-1]
+                if 1 <= pad <= 16:
+                    pt = pt[:-pad]
+                return pt.decode("utf-8", "ignore")
+            if ver == "v2":
+                return _sha256_ctr_xor(key, iv, ct).decode("utf-8", "ignore")
+        except Exception:
+            return ""
+    return str(entry.get("password", ""))
 
 
 def _sleep_ms(ms):
@@ -107,7 +180,7 @@ class WifiManager:
             return False, "No Wi-Fi hardware"
         top = nets[0]
         ssid = str(top.get("ssid", ""))
-        pw = str(top.get("password", ""))
+        pw = _open_psk(top)
         if not ssid:
             self._state = "fallback_ap" if fallback_ap else "idle"
             return False, "Empty SSID"
@@ -315,8 +388,8 @@ class WifiManager:
     def save_network(self, ssid, password):
         st = self.load_store()
         nets = [n for n in st.get("networks", []) if n.get("ssid") != ssid]
-        nets.insert(0, {"ssid": str(ssid), "password": str(password)})
-        st["networks"] = nets[:8]
+        nets.insert(0, {"ssid": str(ssid), "psk_enc": _seal_psk(password)})
+        st["networks"] = nets[:6]
         return self.save_store(st)
 
     def forget_network(self, ssid):
@@ -327,7 +400,7 @@ class WifiManager:
     def get_saved_password(self, ssid):
         for n in self.list_saved():
             if n.get("ssid") == ssid:
-                return str(n.get("password", ""))
+                return _open_psk(n)
         return ""
 
     # --- Radio Operations ---
@@ -684,7 +757,7 @@ class WifiManager:
         top = nets[0]
         return self.connect(
             top.get("ssid", ""),
-            top.get("password", ""),
+            _open_psk(top),
             timeout_s=timeout_s,
             save=False,
             status_cb=status_cb,

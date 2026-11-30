@@ -522,6 +522,9 @@ def test_softap_and_qr(root="/sd/pinhos"):
         ok_sv, _ = cp._save_credentials("FieldNet", "secret123", "PT")
         _assert(ok_sv and cp.pending_sta == ("FieldNet", "secret123"), "CaptivePortal save failed")
         _assert(os.stat(tmp_cfg)[6] <= 1024 and os.stat(tmp_wifi)[6] <= 1024, "Atomic JSON write exceeded 1 KB")
+        with open(tmp_wifi, "r") as _wf:
+            _wraw = _wf.read()
+        _assert("secret123" not in _wraw and "psk_enc" in _wraw, "Wi-Fi PSK stored in cleartext!")
         _assert(cfg.get("wifi_country") == "PT" and wm.get_saved_password("FieldNet") == "secret123", "Saved creds mismatch")
 
         cp.stop()

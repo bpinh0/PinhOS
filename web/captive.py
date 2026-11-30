@@ -139,7 +139,7 @@ class CaptiveDNS:
                 s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
             except Exception:
                 pass
-            s.bind(("0.0.0.0", self.port))
+            s.bind((self.ip, self.port))
             s.setblocking(False)
             self._sock = s
             return True
@@ -203,7 +203,7 @@ class CaptivePortal:
             s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         except Exception:
             pass
-        s.bind(("0.0.0.0", self.http_port))
+        s.bind((self.ip, self.http_port))
         s.listen(2)
         s.setblocking(False)
         self._srv = s
