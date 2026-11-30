@@ -131,11 +131,13 @@ def _open_tls_socket(host, port=443, timeout_s=4):
     s.connect(addr)
     _feed_wdt()
     try:
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        try:
+        make_ctx = getattr(ssl, "create_default_context", None)
+        if make_ctx is not None:
+            ctx = make_ctx()
             ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        except AttributeError:
-            pass
+        else:
+            # MicroPython RP2350 mbedTLS (v1.25.0): PROTOCOL_TLS_CLIENT uses TLS 1.2+
+            ctx = getattr(ssl, "SSLContext")(getattr(ssl, "PROTOCOL_TLS_CLIENT"))
         ss = ctx.wrap_socket(s, server_hostname=host)
     except Exception:
         try:
