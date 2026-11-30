@@ -57,6 +57,9 @@ MENU_TREE = {
         {"id": "web:toggle", "label": "WebPortal IDE", "dyn": "web_st"},
         {"id": "web:info", "label": "WebPortal URL & QR", "badge": "[QR]"},
         {"id": "web:auto", "label": "Auto-Start WebPortal", "dyn": "web_auto"},
+        {"id": "ota:update", "label": "System Update (OTA)", "badge": "[OTA]"},
+        {"id": "ota:tls_bench", "label": "TLS Headroom Benchmark", "badge": "[TLS]"},
+        {"id": "store:open", "label": "App & Theme Store", "badge": "[GET]"},
         {"id": "sync:check", "label": "GitHub: Check OS Version", "badge": "[VER]"},
         {"id": "sync:themes", "label": "GitHub: Sync Themes", "badge": "[JSON]"},
         {"id": "sync:apps", "label": "GitHub: Sync Apps", "badge": "[PY]"},
@@ -892,6 +895,12 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                                 pass
                         status_msg, status_kind = msg, ("ok" if ok else "err")
                     _sync(force=True)
+                elif aid == "ota:update":
+                    return "OPEN_OTA"
+                elif aid == "ota:tls_bench":
+                    return "RUN_TLS_BENCH"
+                elif aid == "store:open":
+                    return "OPEN_STORE"
                 elif aid == "sync:themes":
                     fb.update(status="Syncing themes from GitHub...", status_kind="warn"); ui.render(force=False)
                     try:

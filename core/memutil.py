@@ -43,7 +43,8 @@ def largest_free(cap=98304, step=1024):
 
 _TRANSIENT_MODS = (
     "ui.menu", "ui._menu_net", "ui._log_view", "ui._legal_view", "ui.qr",
-    "net.sync", "web.captive", "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
+    "ui._store", "core.ota", "net.sync", "web.captive",
+    "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
 )
 
 
@@ -98,6 +99,37 @@ def ensure_heap(rs=None, min_free=98304, min_blk=32768, keep=()):
     reclaim(2, rs, keep)
     ok = gc.mem_free() >= min_free // 2 and largest_free(min_blk) >= min_blk
     return gc.mem_free(), ok
+
+
+def prepare_for_tls(rs=None, keep=()):
+    """
+    Reclaim transient modules and pause any active WebPortal before opening
+    mbedTLS ssl.wrap_socket() on RP2350 (520 KB SRAM).
+    Returns a resume token to pass to release_after_tls(rs, token).
+    """
+    reclaim(1, rs=rs, keep=keep)
+    paused_web = False
+    if rs is not None and rs.get("web_active"):
+        ws = rs.get("web_server")
+        if ws is not None and hasattr(ws, "pause"):
+            try:
+                paused_web = bool(ws.pause())
+            except Exception:
+                paused_web = False
+    gc.collect()
+    return paused_web
+
+
+def release_after_tls(rs=None, paused_web=False):
+    """Resume a WebPortal that was paused by prepare_for_tls() and collect heap."""
+    gc.collect()
+    if paused_web and rs is not None:
+        ws = rs.get("web_server")
+        if ws is not None and hasattr(ws, "resume"):
+            try:
+                ws.resume()
+            except Exception:
+                pass
 
 
 def heap_pressure(cfg=None, min_block=16384):

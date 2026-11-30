@@ -1,7 +1,7 @@
 # 🌲 PinhOS — Architectural Specification & Engineering Roadmap
 
 > **Target Platform:** ClockworkPi PicoCalc (Raspberry Pi Pico 2W / RP2350 — Dual ARM Cortex-M33 @ 150 MHz, 520 KB SRAM, 4 MB Flash, CYW43439 Wi-Fi 4 + BLE 5.2, 320×320 SPI LCD, I2C STM32 Southbridge, SPI microSD).  
-> **Current Status:** Active Development — `v1.0.0-alpha.5.1.3` (**Phase 1–4.x + Phase 5.1 Batch A Complete & Verified** — Flicker-free Android-Style Desktop Home Screen with **real Core 0 CPU %**, **SRAM free %**, auto-scaling Green/Amber/Red sparklines with user-configurable RAM/CPU/Battery thresholds (`#82`), live STM32 hardware backlight sync (`kb.read_reg16(0x05)`), `LEFT`/`RIGHT` quick-strip navigation, `<= 1 KB` Quick Notes, live `SHIFT`-aware `F1`–`F5` ↔ `F6`–`F10` footer keybar + `[F1]` Help, strict `COM4` Serial Link (`LNK`) lock + popup, Extensible **Theme Schema v2** with `6×8` fonts & **Obsidian Amber**, **App SDK v1** (`docs/APP_DEV_GUIDE.md`, `docs/templates/app_template.py`, `SandboxPolicyError` pre-flight policy gate, `.\picocalc.ps1 lint`, `#77`, PR #79), per-app `app_<id>.log` + compact `crash.log` heap diagnostics + Android-style `ALT+F5` ANR Force-Close (`#75`, PR #76), on-device **License & Legal Notices** viewer (`#58`) & configurable `12h`/`24h` time + `EU`/`US`/`ISO` date formats (`#62`, PR #80), real-time 1.00× dual-channel DMA/Viper **WAV Audio HAL** & zero-flicker SD Audio Player (PR #87, PR #88) + 25 MHz SPI0 SD boost, non-blocking Wi-Fi + **`PinhOS-Setup` SoftAP Captive Portal** (`web/captive.py`, device-bound encrypted PSKs) & **transient on-screen QR renderer** (`ui/qr.py`), Two-Stage Watchdog, **MemGuard**, and 37-module `.mpy` Core OS Bytecode Deployment; **Signed Atomic SHA-256 OTA, App Store, Gate 7 Theme Cap (`#89`) & UF2 Timer Pool (`#72`) next**).
+> **Current Status:** Active Development — `v1.0.0-alpha.5.1.3` (**Phase 1–5 Complete** — Flicker-free Android-Style Desktop Home Screen with **real Core 0 CPU %**, **SRAM free %**, auto-scaling Green/Amber/Red sparklines with user-configurable RAM/CPU/Battery thresholds (`#82`), live STM32 hardware backlight sync (`kb.read_reg16(0x05)`), `LEFT`/`RIGHT` quick-strip navigation, `<= 1 KB` Quick Notes, live `SHIFT`-aware `F1`–`F5` ↔ `F6`–`F10` footer keybar + `[F1]` Help, strict `COM4` Serial Link (`LNK`) lock + popup, Extensible **Theme Schema v2** with `6×8` fonts & **Obsidian Amber**, **App SDK v1** (`docs/APP_DEV_GUIDE.md`, `docs/templates/app_template.py`, `SandboxPolicyError` pre-flight policy gate, `.\picocalc.ps1 lint`, `#77`, PR #79), per-app `app_<id>.log` + compact `crash.log` heap diagnostics + Android-style `ALT+F5` ANR Force-Close (`#75`, PR #76), on-device **License & Legal Notices** viewer (`#58`) & configurable `12h`/`24h` time + `EU`/`US`/`ISO` date formats (`#62`, PR #80), real-time 1.00× dual-channel DMA/Viper **WAV Audio HAL** & zero-flicker SD Audio Player (PR #87, PR #88) + 25 MHz SPI0 SD boost, non-blocking Wi-Fi + **`PinhOS-Setup` SoftAP Captive Portal** (`web/captive.py`, device-bound encrypted PSKs, `softap.log`), **transient on-screen QR renderer** (`ui/qr.py`), **RP2350 TLS Headroom Benchmark & Signed Atomic SHA-256 GitHub OTA** (`core/ota.py`), **GitHub App, Theme & Font Store** (`ui/_store.py`), `#72` UF2 alarm-pool prep + cooperative WDT feeding in `net_tools.py`, Two-Stage Watchdog, **MemGuard**, and 39-module `.mpy` Core OS Bytecode Deployment; **Phase 5.5 (`v1.0.0` Pre-Release Polish `#95`, UX `#91`/`#94`, Gate 7 cap `#89`, UF2 rebuild `#72`/`#96`) & Phase 6 (BLE 5.2 HID) next**).
 
 ---
 
@@ -163,20 +163,20 @@ def main(ctx):
 
 ---
 
-### Phase 5: Wi-Fi SoftAP Fallback, Signed Atomic OTA & App/Theme Store (`net/`)
-- [ ] **5.1 Wi-Fi STA Manager, Async Background Radio & SoftAP Captive Fallback (`net/wifi.py`):**
-  - [x] Multi-network credential store (`wifi.json`), signal strength scanner, 3-attempt auto-retry connect with hard CYW43 radio bounce, ISO-3166 `wifi_country` prompt, and literal-IPv4 UDP NTP + non-blocking HTTP Date fallback.
-  - [ ] Move Wi-Fi association, DHCP polling, and NTP sync to a fully asynchronous `uasyncio` background task (with RP2350 Core 1 LCD DMA / CYW43439 concurrency tuning so networking never impacts UI responsiveness or drops UDP packets).
+### Phase 5: Wi-Fi SoftAP Fallback, Signed Atomic OTA & App/Theme Store (`net/`, `core/`, `ui/`)
+- [x] **5.1 Wi-Fi STA Manager, Non-Blocking Background Radio & SoftAP Captive Fallback (`net/wifi.py`, `web/captive.py`):**
+  - [x] Multi-network credential store (`wifi.json` with device-bound encrypted PSKs), signal strength scanner, 3-attempt auto-retry connect with hard CYW43 radio bounce, ISO-3166 `wifi_country` prompt, and literal-IPv4 UDP NTP + non-blocking HTTP Date fallback.
+  - [x] Non-blocking background Wi-Fi association, DHCP polling, CYW43439 RX pumping, and NTP sync stepped cooperatively from `ui_loop()` so networking never blocks UI responsiveness or drops UDP packets.
   - [x] **Configurable Boot & Periodic NTP Sync + RTC Persistence (`#47`, `#55`):** Automatically trigger non-blocking NTP sync immediately after boot Wi-Fi connects (when both `wifi_auto_connect` and `ntp_auto` are enabled in `config.json`), support configurable periodic background resync (`ntp_resync_s`), and persist synced RTC state to `/sd/pinhos/rtc_state.json` on sync, periodically (`rtc_save_interval_s = 300`), and before sleep/reboot.
-  - [x] Automatic SoftAP hotspot fallback (`PinhOS-Setup`, `192.168.4.1`) with lightweight captive-portal DNS + HTML Wi-Fi setup page (`web/captive.py`, `net/wifi.py`) for headless field configuration when no saved STA network is reachable or triggered manually from Network Settings.
-- [ ] **5.2 Signed Atomic GitHub OTA Updater (`net/ota.py` — per `docs/design/phase5_ota_security.md`):**
+  - [x] Automatic SoftAP hotspot fallback (`PinhOS-Setup`, `192.168.4.1`) with lightweight captive-portal DNS + HTML Wi-Fi setup page (`web/captive.py`, `net/wifi.py`, `softap.log`) for headless field configuration when no saved STA network is reachable or triggered manually from Network Settings.
+- [x] **5.2 Signed Atomic GitHub OTA Updater (`core/ota.py` — per `docs/design/phase5_ota_security.md`):**
   - [x] Security & authenticity architecture design (`docs/design/phase5_ota_security.md`) + single-source-of-truth `version.json` OTA metadata (`#21`).
-  - [ ] Execute on-device TLS heap spike benchmark (measure free SRAM & `largest_free(96KB)` during `ssl.wrap_socket` to GitHub raw/API).
-  - [ ] Implement clean-heap **Updater Mode** (stop WebPortal, purge UI modules before TLS), download signed `release_manifest.json` + changed files into `/sd/pinhos/.ota_staging/`, verify signature/pinned release & SHA-256 digests, atomically swap A/B files (writing `version.json` last), and integrate with the 3-strike Boot Guard for automatic rollback.
-- [ ] **5.3 GitHub App & Theme Store (`net/store.py`):**
+  - [x] RP2350 TLS headroom benchmark (`core/ota.py:benchmark_tls_headroom`, Settings → TLS Headroom Benchmark) measuring free SRAM & `largest_free(96KB)` before, during, and after `ssl.wrap_socket` with `MemGuard` active.
+  - [x] Clean-heap OTA updater (`core/ota.py:run_ota_update`, Settings → System Update (OTA)) using `MemGuard.prepare_for_tls()` (unloading transient modules + pausing WebPortal before TLS), streaming release manifest & assets in `<= 1 KB` chunks with incremental `hashlib.sha256()` verification, backing up live files to `.bak`, and performing atomic `os.rename()` swaps (`version.json` last) with automatic `.bak` rollback on failure.
+- [x] **5.3 GitHub App, Theme & Font Store (`ui/_store.py`):**
   - [x] Direct GitHub theme/app sync and remote version check (`net/sync.py`).
-  - [ ] Curated catalog browser (`store_index.json`) with category filters, version tags, `min_sram` compatibility badges, SHA-256 verification, and one-click install/update/remove into `/sd/pinhos/apps/` and `/sd/pinhos/themes/`.
-- [ ] **5.4 Optional Bytecode & Diagnostics Polish:**
+  - [x] Transient Dual-UI Store catalog browser (`ui/_store.py`, Settings → App & Theme Store) supporting `store_index.json` + GitHub dir auto-discovery, category filters (`ALL`/`APP`/`THEME`/`FONT`), `<= 1 KB` SHA-256 verified installs into `/sd/pinhos/apps/`, `themes/`, and `fonts/`, `SandboxRunner` strict policy validation for apps, Theme Schema v2 validation, and `570 B` font validation.
+- [x] **5.4 Optional Bytecode & Diagnostics Polish:**
   - [x] Surface RP2350 Watchdog (`WDT`) diagnostics & reset-cause log entries (`wdt.log` + friendly `WATCHDOG RESET RECOVERED` notice) directly in the on-device **Logs** menu (`CTRL+L` / `ui/_log_view.py`, `v1.0.0-alpha.4.4`, `#48`).
   - [x] Implement **Extensible Theme Schema v2 & Selectable `6×8` Fonts (`#67`):** Deep-merged colors, widget chrome style tokens (`border_style`, `bar_style`, `card_header`, `quick_strip`), `uppercase_headers`, custom ASCII banners, compact `570 B` `6×8` bitmap fonts (`default`, `bold`, `retro`, `/sd/pinhos/fonts/*.bin`), and built-in **Obsidian Amber** theme (`v1.0.0-alpha.5.0`).
   - [x] Implement **Two-Stage Soft + Hard Watchdog (`#54`):** Periodic `machine.Timer` supervisor (with RP2350 alarm-pool `coop` fallback) keeping the 8s silicon WDT fed for true deadlocks while enforcing a configurable soft timeout (`15s`/`30s`/`60s`/`OFF`) with a Windows-style **"Not Responding"** dialog (`[W] Wait`, `[ESC] Abort`, `[R] Reboot`).
@@ -190,6 +190,22 @@ def main(ctx):
   - [x] Implement **Per-App Crash Logs, Compact Heap Forensics & Android-Style `ALT+F5` ANR Force-Close (`#75`, `v1.0.0-alpha.5.1.1`):** Auto-capped `/sd/pinhos/logs/app_<id>.log`, compact `Heap: XXK free | XXK blk` diagnostics, `ALT+F5` Wait/Force-Close dialog inside `SandboxRunner`, `ui.menu` unload before app launch, RP2350 Core 1 `recoverRefresh()` fix, and STM32 `ALT`/`SHIFT` scancode fix.
   - [x] Implement **Real Core 0 CPU %, Dynamic % Sparklines, Configurable RAM/CPU/Battery Thresholds & Live STM32 Backlight Sync (`#82`, `v1.0.0-alpha.5.1.1`):** Live Core 0 busy %, SRAM free %, auto-scaling Green/Amber/Red sparklines with Settings → Telemetry Thresholds, and `kb.read_reg16(0x05)` hardware brightness sync.
   - [x] Implement **Real-Time WAV Audio HAL & Zero-Flicker SD Audio Player (`v1.0.0-alpha.5.1.2`, PR #87, PR #88):** Dual-channel RP2350 hardware DMA ping-pong + lazy-loaded `@micropython.viper` PWM feeder (`boards/_audio_viper.py`, `-4 KB` resident SRAM) for 1.00× WAV playback, plus 25 MHz SPI0 SD clock boost with safe 12 MHz fallback.
+
+---
+
+### Phase 5.5: `v1.0.0` Pre-Release Polish, UX & UF2 Rebuild
+- [ ] **5.5.1 Boot & Recovery Hardening (`#95`):**
+  - [ ] Safe-Mode / Recovery boot combo (`ESC`/`F1` at splash bypasses custom themes/fonts and last app into minimal recovery & network menu).
+  - [ ] Persistent watchdog crash post-mortem (`last_crash.txt` with active `app_id` + dismissible one-line recovery banner on next boot).
+  - [ ] Transient First-Boot Onboarding Wizard (`setup_complete` flag in `config.json`: clock/date format, `PinhOS-Setup` SoftAP + QR pairing, WebPortal summary; unloaded via `MemGuard.reclaim()`).
+- [ ] **5.5.2 Settings UX, SDK Versioning & Store Catalog (`#91`, `#92`, `#94`, `#95`):**
+  - [ ] Left/Right arrow value adjustment in Settings menus (`#91`).
+  - [ ] Configurable GitHub repository URL in Settings (`#94`, defaulting to `bpinh0/PinhOS`) + curated `store_index.json` catalog (`#92`).
+  - [ ] Optional `min_os` / `sdk_version` compatibility gate in `SandboxRunner` (`APP_META`), minimal SD Diagnostic / App State Cleaner in Settings, 3rd reference Utility showcase app, and verified MicroPython + brand/trademark attribution in `LICENSE` / `NOTICE` (`#95`).
+- [ ] **5.5.3 Hardware Self-Test & RP2350 UF2 Rebuild (`#72`, `#89`, `#96`):**
+  - [ ] Cap Gate 7 theme self-test to 3–4 themes instead of all installed themes (`#89`).
+  - [ ] Rebuild & flash RP2350 UF2 with `PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=32` (`#72`, verifying `TwoStageWatchdog` `timer` mode) and optional frozen Blank-SD First-Time Network Installer (`#96`).
+  - [ ] Full `v1.0.0` hardware gate sign-off (`.\picocalc.ps1 build`, `.\picocalc.ps1 lint`, `12/12` `.\picocalc.ps1 test`, `.\picocalc.ps1 stress`).
 
 ---
 
