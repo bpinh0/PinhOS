@@ -32,60 +32,16 @@ MENU_TREE = {
         {"id": "tool:files", "label": "File Manager (/sd)", "badge": "[F]"},
         {"id": "tool:editor", "label": "Text / Config Editor", "badge": "[E]"},
     )),
-    "system": ("System & Diag", (
-        {"id": "tool:sysmon", "label": "System Monitor", "badge": "[S]"},
-        {"id": "act:logs", "label": "System & Web Logs", "badge": "[L]"},
-        {"id": "act:selftest", "label": "Run Self-Test", "badge": "[S-F10]"},
+    "system": ("System", (
+        {"id": "tool:sysmon", "label": "System Monitor"},
+        {"id": "cat:sys_alerts", "label": "Monitor Alerts", "badge": ">"},
+        {"id": "act:logs", "label": "Logs"},
+        {"id": "cat:sys_diag", "label": "Diagnostics", "badge": ">"},
+        {"id": "cat:sys_storage", "label": "Storage & Backup", "badge": ">"},
+        {"id": "cat:sys_about", "label": "About", "badge": ">"},
+        {"id": "cat:sys_power", "label": "Power", "badge": ">"},
     )),
-    "settings": ("Settings", (
-        {"id": "cat:set_conn", "label": "Wi-Fi & Connectivity", "dyn": "conn_badge"},
-        {"id": "cat:set_time", "label": "Date, Time & NTP", "dyn": "time_badge"},
-        {"id": "cat:set_display", "label": "Display & Appearance", "dyn": "ui_summary"},
-        {"id": "cat:set_bar_snd", "label": "Status Bar & Sound", "dyn": "bar_snd_badge"},
-        {"id": "cat:set_power", "label": "System, Power & Backup", "dyn": "power_badge"},
-        {"id": "cat:set_about", "label": "About PinhOS", "dyn": "os_ver"},
-    )),
-    "set_conn": ("Wi-Fi & Connectivity", (
-        {"id": "wifi:status", "label": "Wi-Fi Status", "dyn": "wifi_st"},
-        {"id": "wifi:scan", "label": "Scan & Connect", "badge": "[SCAN]"},
-        {"id": "wifi:saved", "label": "Saved Networks", "badge": "[LIST]"},
-        {"id": "wifi:auto", "label": "Auto-Connect Boot", "dyn": "wifi_auto"},
-        {"id": "wifi:softap", "label": "SoftAP Setup Portal", "dyn": "softap_st"},
-        {"id": "wifi:softap_fb", "label": "SoftAP Auto-Fallback", "dyn": "softap_fb"},
-        {"id": "wifi:country", "label": "Wi-Fi Country Code", "dyn": "wifi_cc"},
-        {"id": "wifi:off", "label": "Disconnect Wi-Fi", "badge": "[OFF]"},
-        {"id": "web:toggle", "label": "WebPortal IDE", "dyn": "web_st"},
-        {"id": "web:info", "label": "WebPortal URL & QR", "badge": "[QR]"},
-        {"id": "web:auto", "label": "Auto-Start WebPortal", "dyn": "web_auto"},
-        {"id": "ota:update", "label": "System Update (OTA)", "badge": "[OTA]"},
-        {"id": "ota:tls_bench", "label": "TLS Headroom Benchmark", "badge": "[TLS]"},
-        {"id": "store:open", "label": "App & Theme Store", "badge": "[GET]"},
-        {"id": "ota:repo", "label": "GitHub Repository URL", "dyn": "ota_repo"},
-        {"id": "ota:repo_reset", "label": "Reset Repo to Official", "badge": "[RST]"},
-        {"id": "sync:check", "label": "GitHub: Check OS Version", "badge": "[VER]"},
-        {"id": "sync:themes", "label": "GitHub: Sync Themes", "badge": "[JSON]"},
-        {"id": "sync:apps", "label": "GitHub: Sync Apps", "badge": "[PY]"},
-    )),
-    "set_time": ("Date, Time & NTP", (
-        {"id": "ntp:sync", "label": "Sync NTP Clock Now", "badge": "[NTP]"},
-        {"id": "ntp:auto", "label": "Auto-NTP on Wi-Fi", "dyn": "ntp_auto"},
-        {"id": "ntp:resync", "label": "NTP Resync Interval", "dyn": "ntp_resync"},
-        {"id": "ntp:tz", "label": "Timezone Offset", "dyn": "tz_off"},
-        {"id": "set:time_fmt", "label": "Time Format", "dyn": "time_fmt"},
-        {"id": "set:date_fmt", "label": "Date Format", "dyn": "date_fmt"},
-        {"id": "rtc:date", "label": "Set Date (Manual)", "dyn": "rtc_date"},
-        {"id": "rtc:time", "label": "Set Time (Manual)", "dyn": "rtc_time"},
-    )),
-    "set_display": ("Display & Appearance", (
-        {"id": "cat:set_theme", "label": "Theme", "dyn": "theme_name"},
-        {"id": "set:mode", "label": "UI Mode", "dyn": "ui_mode"},
-        {"id": "set:layout", "label": "App Drawer Style", "dyn": "layout"},
-        {"id": "set:boot_scr", "label": "Boot Screen", "dyn": "boot_scr"},
-        {"id": "set:lcd_bl", "label": "LCD Backlight", "dyn": "lcd_bl"},
-        {"id": "set:kb_bl", "label": "KB Backlight", "dyn": "kb_bl"},
-        {"id": "cat:set_telem", "label": "Telemetry Thresholds", "badge": "[% >]"},
-    )),
-    "set_telem": ("Telemetry Thresholds", (
+    "sys_alerts": ("Monitor Alerts", (
         {"id": "set:ram_warn", "label": "RAM Warn (Amber <)", "dyn": "ram_warn"},
         {"id": "set:ram_crit", "label": "RAM Crit (Red <)", "dyn": "ram_crit"},
         {"id": "set:cpu_warn", "label": "CPU Warn (Amber >=)", "dyn": "cpu_warn"},
@@ -93,32 +49,92 @@ MENU_TREE = {
         {"id": "set:bat_warn", "label": "BAT Warn (Amber <=)", "dyn": "bat_warn"},
         {"id": "set:bat_crit", "label": "BAT Crit (Red <=)", "dyn": "bat_crit"},
     )),
-    "set_bar_snd": ("Status Bar & Sound", (
-        {"id": "set:wifi_ind", "label": "Wi-Fi Indicator", "dyn": "wifi_ind"},
-        {"id": "set:bat_ind", "label": "Battery Indicator", "dyn": "bat_ind"},
+    "sys_diag": ("Diagnostics", (
+        {"id": "act:selftest", "label": "Run Self-Test"},
+        {"id": "ota:tls_bench", "label": "TLS Headroom Benchmark"},
+    )),
+    "sys_storage": ("Storage & Backup", (
+        {"id": "act:sd_diag", "label": "SD Diag & App Cleaner"},
+        {"id": "set:swap_kb", "label": "SD Swap Quota", "dyn": "swap_kb"},
+        {"id": "cfg:save_snap", "label": "Save Config Snapshot"},
+        {"id": "act:swap_clr", "label": "Clear Swap Cache", "dyn": "swap_used"},
+        {"id": "cfg:load_snap", "label": "Restore Config Snapshot", "dyn": "snap_st"},
+    )),
+    "sys_about": ("About", (
+        {"id": "info:version", "label": "OS & UF2 Version", "dyn": "os_ver"},
+        {"id": "info:board", "label": "Board & SRAM Summary", "dyn": "sram_kb"},
+        {"id": "info:legal", "label": "License & Legal Notices"},
+    )),
+    "sys_power": ("Power", (
+        {"id": "info:bat_rtc", "label": "Battery & RTC Info", "dyn": "bat_pct"},
+        {"id": "act:sleep", "label": "Sleep Now"},
+        {"id": "act:reboot", "label": "Reboot PinhOS"},
+    )),
+    "settings": ("Settings", (
+        {"id": "goto:net", "label": "Wi-Fi & Network", "badge": "->"},
+        {"id": "cat:set_display", "label": "Display & Sound", "badge": ">"},
+        {"id": "cat:set_iface", "label": "Interface", "badge": ">"},
+        {"id": "cat:set_time", "label": "Date & Time", "badge": ">"},
+        {"id": "cat:set_power", "label": "Power & Performance", "badge": ">"},
+    )),
+    "set_display": ("Display & Sound", (
+        {"id": "cat:set_theme", "label": "Theme", "dyn": "theme_name"},
+        {"id": "set:lcd_bl", "label": "LCD Backlight", "dyn": "lcd_bl"},
+        {"id": "set:kb_bl", "label": "KB Backlight", "dyn": "kb_bl"},
         {"id": "set:sound", "label": "Key Sound / Beep", "dyn": "sound"},
     )),
-    "set_power": ("System, Power & Backup", (
-        {"id": "set:cpu_mhz", "label": "CPU Clock Profile", "dyn": "cpu_mhz"},
-        {"id": "set:swap_kb", "label": "SD Swap Quota", "dyn": "swap_kb"},
-        {"id": "act:swap_clr", "label": "Clear Swap Cache", "dyn": "swap_used"},
-        {"id": "act:sd_diag", "label": "SD Diag & App Cleaner", "badge": "[SD]"},
-        {"id": "set:idle_dim", "label": "Auto-Dim Screen (10%)", "dyn": "idle_dim"},
+    "set_iface": ("Interface", (
+        {"id": "set:mode", "label": "UI Mode", "dyn": "ui_mode"},
+        {"id": "set:layout", "label": "App Drawer Style", "dyn": "layout"},
+        {"id": "set:boot_scr", "label": "Boot Screen", "dyn": "boot_scr"},
+        {"id": "set:wifi_ind", "label": "Wi-Fi Indicator", "dyn": "wifi_ind"},
+        {"id": "set:bat_ind", "label": "Battery Indicator", "dyn": "bat_ind"},
+    )),
+    "set_time": ("Date & Time", (
+        {"id": "ntp:tz", "label": "Timezone Offset", "dyn": "tz_off"},
+        {"id": "set:time_fmt", "label": "Time Format", "dyn": "time_fmt"},
+        {"id": "set:date_fmt", "label": "Date Format", "dyn": "date_fmt"},
+        {"id": "ntp:auto", "label": "Auto-NTP", "dyn": "ntp_auto"},
+        {"id": "ntp:resync", "label": "NTP Resync Interval", "dyn": "ntp_resync"},
+        {"id": "ntp:sync", "label": "Sync NTP Clock Now"},
+        {"id": "rtc:date", "label": "Set Date (Manual)", "dyn": "rtc_date"},
+        {"id": "rtc:time", "label": "Set Time (Manual)", "dyn": "rtc_time"},
+    )),
+    "set_power": ("Power & Performance", (
+        {"id": "set:idle_dim", "label": "Auto-Dim", "dyn": "idle_dim"},
         {"id": "set:sleep_to", "label": "Auto-Sleep Timer", "dyn": "sleep_to"},
+        {"id": "set:cpu_mhz", "label": "CPU Clock Profile", "dyn": "cpu_mhz"},
         {"id": "set:soft_wdt", "label": "Soft Watchdog Timeout", "dyn": "soft_wdt"},
         {"id": "set:wdt_to", "label": "Hardware Watchdog", "dyn": "wdt_to"},
-        {"id": "act:sleep", "label": "Sleep Now (5s)", "badge": "[^Z]"},
-        {"id": "cfg:save_snap", "label": "Save Config Snapshot", "badge": "[SD]"},
-        {"id": "cfg:load_snap", "label": "Restore Config Snapshot", "dyn": "snap_st"},
-        {"id": "info:bat_rtc", "label": "Battery & RTC Info", "dyn": "bat_pct"},
-        {"id": "act:reboot", "label": "Reboot PinhOS", "badge": "[RST]"},
-        {"id": "act:repl", "label": "COM4 Serial Link", "dyn": "serial_link"},
+    )),
+    "net": ("Network", (
+        {"id": "cat:net_wifi", "label": "Wi-Fi", "badge": ">"},
+        {"id": "cat:net_remote", "label": "Remote Access", "badge": ">"},
+        {"id": "cat:net_updates", "label": "Updates & Store", "badge": ">"},
+    )),
+    "net_wifi": ("Wi-Fi", (
+        {"id": "wifi:scan", "label": "Scan & Connect"},
+        {"id": "wifi:saved", "label": "Saved Networks"},
+        {"id": "wifi:auto", "label": "Auto-Connect", "dyn": "wifi_auto"},
+        {"id": "wifi:softap", "label": "SoftAP Setup Portal", "dyn": "softap_st"},
+        {"id": "wifi:softap_fb", "label": "SoftAP Auto-Fallback", "dyn": "softap_fb"},
+        {"id": "wifi:country", "label": "Wi-Fi Country Code", "dyn": "wifi_cc"},
+        {"id": "wifi:off", "label": "Disconnect Wi-Fi"},
+    )),
+    "net_remote": ("Remote Access", (
+        {"id": "web:toggle", "label": "WebPortal IDE", "dyn": "web_st"},
+        {"id": "web:info", "label": "WebPortal URL & QR"},
+        {"id": "web:auto", "label": "Auto-Start WebPortal", "dyn": "web_auto"},
+        {"id": "act:repl", "label": "USB Serial Link", "dyn": "serial_link"},
         {"id": "set:lnk_auto", "label": "Auto-Start Serial Link", "dyn": "lnk_auto"},
     )),
-    "set_about": ("About PinhOS", (
-        {"id": "info:version", "label": "OS & UF2 Version", "dyn": "os_ver"},
-        {"id": "info:legal", "label": "License & Legal Notices", "badge": "[VIEW]"},
-        {"id": "info:board", "label": "Board & SRAM Summary", "dyn": "sram_kb"},
+    "net_updates": ("Updates & Store", (
+        {"id": "ota:check_update", "label": "Check for Updates"},
+        {"id": "store:open", "label": "App & Theme Store"},
+        {"id": "sync:themes", "label": "GitHub: Sync Themes"},
+        {"id": "sync:apps", "label": "GitHub: Sync Apps"},
+        {"id": "ota:repo", "label": "Update Source", "dyn": "ota_repo"},
+        {"id": "ota:repo_reset", "label": "Reset Source to Official"},
     )),
 }
 
@@ -205,16 +221,29 @@ def _scan_apps(sandbox, apps_dir="/sd/pinhos/apps"):
 
 
 def _dyn_badge(tag, board, ui, manifest, cfg=None):
-    if tag == "conn_badge":
+    if tag == "net_link":
+        return "[NET ->]"
+    if tag == "iface_badge":
+        return ui.mode_badge + " >"
+    if tag == "perf_badge":
         try:
-            from net.wifi import get_wifi_manager
-            st = get_wifi_manager().status()
-            return st["ip"][:13] + " >" if st.get("connected") else "[LAN >]"
+            import machine
+            mhz = machine.freq() // 1000000
         except Exception:
-            return "[LAN >]"
-    if tag == "bar_snd_badge":
-        snd = bool(cfg.get("sound", True) if cfg else True)
-        return ("SND:ON >" if snd else "SND:OFF >")
+            mhz = int(cfg.get("cpu_freq_mhz", 150) if cfg else 150)
+        return "{}MHz >".format(mhz)
+    if tag == "remote_badge":
+        try:
+            import sys
+            m = sys.modules.get("main") or sys.modules.get("_pinhos_main")
+            rs = getattr(m, "runtime_state", {}) if m else {}
+            if rs.get("web_active"):
+                return "WEB >"
+            if rs.get("serial_link"):
+                return "LNK >"
+        except Exception:
+            pass
+        return "OFF >"
     if tag == "power_badge":
         return "{}% >".format(board.get_battery().get("percent", 0))
     if tag == "boot_scr":
@@ -465,7 +494,27 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         ent = MENU_TREE.get(nid)
         if not ent:
             return []
-        return [{"id": r["id"], "label": r["label"], "badge": _dyn_badge(r["dyn"], board, ui, manifest, cfg) if "dyn" in r else r.get("badge", "")} for r in ent[1]]
+        rows = []
+        hide_manual_rtc = (nid == "set_time") and bool(cfg.get("ntp_auto", True) if cfg else True)
+        hide_softap_fb = False
+        if nid == "net_wifi":
+            try:
+                from net.wifi import get_wifi_manager
+                hide_softap_fb = not bool(get_wifi_manager().softap_active)
+            except Exception:
+                hide_softap_fb = True
+        for r in ent[1]:
+            rid = r["id"]
+            if hide_manual_rtc and rid in ("rtc:date", "rtc:time"):
+                continue
+            if hide_softap_fb and rid == "wifi:softap_fb":
+                continue
+            rows.append({
+                "id": rid,
+                "label": r["label"],
+                "badge": _dyn_badge(r["dyn"], board, ui, manifest, cfg) if "dyn" in r else r.get("badge", ""),
+            })
+        return rows
 
     def _update_sb(crumb):
         wf_mode = str(cfg.get("wifi_indicator", "bars") if cfg else "bars").lower()
@@ -494,6 +543,20 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         sb.update(title=crumb, mode_label=ui.mode_badge, right_text=right_s, wifi_level=wf_lvl, bat_info=bat_icon, serial_link=lnk, web_active=web_on)
         return bat
 
+    def _net_header():
+        try:
+            from net.wifi import get_wifi_manager
+            st = get_wifi_manager().status()
+            if st.get("ap_active"):
+                return "AP | {} {}".format(str(st.get("ap_ssid", "PinhOS-Setup"))[:12], str(st.get("ap_ip", "192.168.4.1")))
+            if st.get("connected"):
+                ssid = str(st.get("ssid", ""))[:10]
+                ip = str(st.get("ip", ""))[:15]
+                return ("Connected | {} | {}".format(ssid, ip) if ssid else "Connected | " + ip)[:34]
+        except Exception:
+            pass
+        return "Network | Disconnected"
+
     def _sync(force=True):
         nid, sel = stack[-1]
         crumb = " > ".join([_title(f[0]) for f in stack])
@@ -502,7 +565,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         stack[-1][1] = sel
         ui.clear_widgets(); ui.add_widget(sb); ui.add_widget(lm); ui.add_widget(fb); ui.set_focus(lm)
         _update_sb(crumb)
-        lm.title = _title(nid).upper(); lm.set_items(its, selected=sel)
+        lm.title = _net_header() if nid == "net" else _title(nid).upper()
+        lm.set_items(its, selected=sel)
         fb.update(status=status_msg or crumb, status_kind=status_kind, hints=hints)
         ui.render(force=force)
 
@@ -599,10 +663,12 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                             status_msg, status_kind = "Use owner/repo or GitHub URL", "err"
                     _sync(force=True)
                 elif aid == "ota:repo_reset":
-                    if cfg:
-                        cfg.set("ota_repo", "bpinh0/PinhOS", save_now=True)
-                        cfg.set("ota_branch", "main", save_now=True)
-                    status_msg, status_kind = "Repo reset: bpinh0/PinhOS@main", "ok"; _sync(force=True)
+                    if confirm_dialog(board, ui, "RESET UPDATE SOURCE?", ["Reset GitHub repository URL to", "bpinh0/PinhOS (main)?"]):
+                        if cfg:
+                            cfg.set("ota_repo", "bpinh0/PinhOS", save_now=True)
+                            cfg.set("ota_branch", "main", save_now=True)
+                        status_msg, status_kind = "Source reset: bpinh0/PinhOS", "ok"
+                    _sync(force=True)
                 elif aid == "act:sd_diag":
                     from core.config import PINHOS_ROOT
                     sd = board.get_sd_stats()
@@ -625,6 +691,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                         "to reset all saved app states.",
                     ])
                     _sync(force=True)
+                elif aid.startswith("goto:"):
+                    stack[:] = [[aid[5:], 0]]; status_msg, status_kind = "", "info"; _sync(force=True)
                 elif aid.startswith("cat:"):
                     stack.append([aid[4:], 0]); status_msg, status_kind = "", "info"; _sync(force=True)
                 elif aid.startswith("tool:") and aid[5:] in TOOL_MAP:
@@ -835,6 +903,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                                 pass
                         status_msg, status_kind = msg, ("ok" if ok else "err")
                     _sync(force=True)
+                elif aid == "ota:check_update":
+                    return "CHECK_FOR_UPDATES"
                 elif aid == "ota:update":
                     return "OPEN_OTA"
                 elif aid == "ota:tls_bench":
@@ -931,12 +1001,13 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                         ], kind="info")
                     _sync(force=True)
                 elif aid == "act:swap_clr":
-                    try:
-                        from core.swap import get_swap_manager
-                        n = get_swap_manager().clear_all()
-                        status_msg, status_kind = "Cleared {} swap file(s)".format(n), "ok"
-                    except Exception as e:
-                        status_msg, status_kind = "Swap clear err: " + str(e)[:20], "err"
+                    if confirm_dialog(board, ui, "CLEAR SWAP CACHE?", ["Delete all saved app state", "files in /sd/pinhos/.swap/?"]):
+                        try:
+                            from core.swap import get_swap_manager
+                            n = get_swap_manager().clear_all()
+                            status_msg, status_kind = "Cleared {} swap file(s)".format(n), "ok"
+                        except Exception as e:
+                            status_msg, status_kind = "Swap clear err: " + str(e)[:20], "err"
                     _sync(force=True)
                 elif aid == "set:cpu_mhz":
                     opts = (100, 150, 200, 240, 250)

@@ -1597,6 +1597,66 @@ def ui_loop(sel_action=0):
                 finally:
                     _st_ui = None
                     reclaim(1, runtime_state)
+            elif res == "CHECK_FOR_UPDATES":
+                from core.memutil import prepare_for_tls, release_after_tls, reclaim
+                from ui.widgets import Dialog
+                _pw = prepare_for_tls(runtime_state)
+                _want_ota = False
+                try:
+                    import net.sync as _ns
+                    lv, rv, _rp = _ns.check_remote_version(config=cfg)
+                    _ns = None
+                    _is_new = False
+                    try:
+                        from core.ota import is_newer_version
+                        _is_new = bool(rv and rv != "ERR" and is_newer_version(rv, lv))
+                    except Exception:
+                        _is_new = bool(rv and rv != "ERR" and str(rv) != str(lv))
+                    _udlg = Dialog(
+                        16, 76, 288, 152,
+                        title="CHECK FOR UPDATES",
+                        lines=[
+                            "Installed : v" + str(lv)[:22],
+                            "Available : v" + str(rv)[:22],
+                            "",
+                            "Newer release available!" if _is_new else "PinhOS is up to date.",
+                        ],
+                        footer="[ENT] Install Update  [ESC] Back" if _is_new else "[ENT / ESC] Close",
+                        kind="ok" if _is_new else "info",
+                    )
+                    ui.add_widget(_udlg)
+                    ui.render(force=True)
+                    board.clear_input()
+                    _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+                    while True:
+                        feed_wdt()
+                        _k = _pf() if _pf else None
+                        if _k:
+                            _ku = str(_k).upper()
+                            if _is_new and _ku in ("ENTER", "RETURN", "U"):
+                                _want_ota = True
+                                break
+                            if _ku in ("ENTER", "RETURN", "ESC", "SPACE", " ", "BACKSPACE"):
+                                break
+                        _sleep_ms(30)
+                    ui.remove_widget(_udlg)
+                    _udlg = None
+                    status_msg = "Update v{} available".format(rv) if _is_new else "Up to date (v{})".format(lv)
+                    status_kind = "ok"
+                except Exception as _ue:
+                    status_msg, status_kind = "Update check err: " + str(_ue)[:22], "err"
+                finally:
+                    release_after_tls(runtime_state, _pw)
+                    reclaim(1, runtime_state)
+                if _want_ota:
+                    import core.ota as _ota
+                    try:
+                        status_msg, status_kind = _ota.run_ota_update(
+                            board, ui, cfg=cfg, logger=logger, rs=runtime_state
+                        )
+                    finally:
+                        _ota = None
+                        reclaim(1, runtime_state)
             elif res in ("SYNC_THEMES", "SYNC_APPS", "SYNC_CHECK"):
                 from core.memutil import prepare_for_tls, release_after_tls, reclaim
                 _pw = prepare_for_tls(runtime_state)
@@ -2075,7 +2135,7 @@ def ui_loop(sel_action=0):
                         _finish_menu_res(_run_action(item["id"]))
 
                 elif k in ("1", "2", "3", "4", "5", "6"):
-                    _CAT_IDS = ("cat:toolkit", "cat:files", "cat:apps", "cat:system", "cat:settings", "cat:set_conn")
+                    _CAT_IDS = ("cat:toolkit", "cat:files", "cat:apps", "cat:system", "cat:settings", "cat:net")
                     idx = int(k) - 1
                     if 0 <= idx < len(_CAT_IDS):
                         drawer_sel = idx

@@ -37,6 +37,13 @@ try:
         except Exception:
             time.sleep_ms(100)
     pc_terminal = vt.vt(pc_display, pc_keyboard, sd=pc_sd())
+    try:
+        if hasattr(pc_terminal, "wr"):
+            pc_terminal.wr("\x1b[?25l")
+        elif hasattr(pc_terminal, "write"):
+            pc_terminal.write(b"\x1b[?25l")
+    except Exception:
+        pass
 
     picocalc.display = pc_display
     picocalc.keyboard = pc_keyboard
