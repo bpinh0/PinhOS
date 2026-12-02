@@ -52,8 +52,10 @@ try:
 except Exception:
     pass
 
-# 4. Ensure /sd/pinhos is first on sys.path (ahead of /sd and /)
-for _p in ("/", "/sd", "/sd/pinhos"):
+# 4. Keep .frozen first (XIP Flash core OS), then /sd/pinhos, /sd, /
+for _p in ("/", "/sd", "/sd/pinhos", ".frozen"):
+    if _p == ".frozen" and _p not in sys.path:
+        continue
     if _p in sys.path:
         sys.path.remove(_p)
     sys.path.insert(0, _p)
