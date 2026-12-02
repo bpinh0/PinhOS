@@ -60,4 +60,11 @@ for _p in ("/", "/sd", "/sd/pinhos", ".frozen"):
         sys.path.remove(_p)
     sys.path.insert(0, _p)
 
+# 5. Ensure Core 0 IRQs are unmasked after early HW/Core1 init (fixes RP2350 alarm pool ENOMEM #72)
+try:
+    if hasattr(machine, "enable_irq"):
+        machine.enable_irq(0)
+except Exception:
+    pass
+
 gc.collect()

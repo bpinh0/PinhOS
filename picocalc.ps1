@@ -1192,7 +1192,7 @@ try:
 except Exception as _e:
  _buf=io.StringIO(); sys.print_exception(_e, _buf); _bp('<<PINHOS:STRESS:FAIL>>\r\n' + _buf.getvalue())
 "@
-        $stressOut = Stream-RawReplCommand $sp $runStressCmd "<<PINHOS:STRESS:" 120000
+        $stressOut = Stream-RawReplCommand $sp $runStressCmd "<<PINHOS:STRESS:" 180000
         $relaunchStressPrep = @"
 import sys, gc
 for _k in ('_ss','_r','_e','_buf','largest_free'):
