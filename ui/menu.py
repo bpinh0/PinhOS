@@ -193,8 +193,9 @@ def _idle_wait(ms=30):
 
 def show_info_dialog(board, ui, title, lines, kind="info"):
     """Modal informational Dialog dismissed by ENTER/ESC/BACKSPACE."""
-    from ui.widgets import Dialog
-    dlg = Dialog(16, 70, 288, 176, title=title, lines=lines, footer="[ENTER/ESC/BS] Back", kind=kind)
+    from ui.widgets import Dialog, dialog_bounds
+    dx, dy, dw, dh = dialog_bounds(board, pref_w=288, pref_h=176)
+    dlg = Dialog(dx, dy, dw, dh, title=title, lines=lines, footer="[ENTER/ESC/BS] Back", kind=kind)
     ui.add_widget(dlg)
     ui.render(force=False)
     board.clear_input()
@@ -532,11 +533,12 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
     Android-style breadcrumb-backed hierarchical drill-down menu & Settings tree.
     UP/DOWN: 2-row dirty ListMenu nav | ENTER/RIGHT: open | ESC/LEFT: back one level.
     """
-    from ui.widgets import StatusBar, ListMenu, FooterBar
-    sb = StatusBar(0, 0, 320, 20, title="", mode_label=ui.mode_badge)
-    lm = ListMenu(4, 24, 312, 248, title="", items=[], selected=0)
+    from ui.widgets import StatusBar, ListMenu, FooterBar, viewport_metrics
+    vp = viewport_metrics(board)
+    sb = StatusBar(0, 0, vp["w"], vp["sb_h"], title="", mode_label=ui.mode_badge)
+    lm = ListMenu(vp["body_x"], vp["body_y"], vp["body_w"], vp["body_h"], title="", items=[], selected=0)
     hints = "UP/DN:Sel  ENT:Open  ESC/BS:Back"
-    fb = FooterBar(0, 276, 320, 44, status="", status_kind="info", hints=hints)
+    fb = FooterBar(0, vp["fb_y"], vp["w"], vp["fb_h"], status="", status_kind="info", hints=hints)
 
     stack = [[root_cat, 0]]
     status_msg, status_kind = "", "info"

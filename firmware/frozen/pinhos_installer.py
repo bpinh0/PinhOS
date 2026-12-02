@@ -70,22 +70,46 @@ def _ensure_parent_dirs(path):
 
 
 def _draw_screen(board, title, lines, pct=None, qr_data=None, footer="[ESC] Exit to REPL"):
-    """Render clean 320x320 installer UI using Board HAL primitives only."""
+    """Render clean installer UI on both 320x320 (PicoCalc) and 240x135 (Cardputer-Adv)."""
     try:
+        w = int(getattr(board, "display_width", 320))
+        h = int(getattr(board, "display_height", 320))
+        compact = (w < 280) or (h < 200)
+        hdr_h = 14 if compact else 22
+        ftr_h = 14 if compact else 26
+        line_h = 10 if compact else 14
+        char_w = 8 if compact else 6
+        max_ch = max(10, (w - 8) // char_w)
+
         board.fill(0)
-        board.fill_rect(0, 0, 320, 22, 15)
-        board.text(str(title)[:38], 10, 7, 0)
-        y = 30
+        board.fill_rect(0, 0, w, hdr_h, 15)
+        board.text(str(title)[:max_ch], 4 if compact else 10, max(2, (hdr_h - 8) // 2), 0)
+
+        y = hdr_h + (4 if compact else 8)
+        text_x = 4 if compact else 10
+        text_ch = max_ch
+
         if qr_data:
             try:
                 from ui.qr import encode_qr
                 _ver, size, mat = encode_qr(qr_data)
                 if mat and size > 0:
-                    scale = max(2, min(4, 148 // (size + 4)))
-                    qz = 2 * scale
-                    box = size * scale + 2 * qz
-                    ox = (320 - box) // 2
-                    oy = 28
+                    if compact:
+                        avail_h = max(24, h - hdr_h - ftr_h - 6)
+                        scale = max(1, min(3, avail_h // (size + 2)))
+                        qz = scale
+                        box = size * scale + 2 * qz
+                        ox = 4
+                        oy = hdr_h + max(2, (h - hdr_h - ftr_h - box) // 2)
+                        text_x = ox + box + 4
+                        text_ch = max(6, (w - text_x - 2) // char_w)
+                    else:
+                        scale = max(2, min(4, 148 // (size + 4)))
+                        qz = 2 * scale
+                        box = size * scale + 2 * qz
+                        ox = (w - box) // 2
+                        oy = 28
+                        y = oy + box + 8
                     board.fill_rect(ox, oy, box, box, 15)
                     for r in range(size):
                         row = mat[r]
@@ -93,25 +117,43 @@ def _draw_screen(board, title, lines, pct=None, qr_data=None, footer="[ESC] Exit
                         for c in range(size):
                             if row[c]:
                                 board.fill_rect(ox + qz + c * scale, ry, scale, scale, 0)
-                    y = oy + box + 8
             except Exception as e:
-                board.text(("QR err: " + str(e))[:38], 10, y, 7)
-                y += 14
-        for ln in (lines or ()):
-            if y > 268:
+                board.text(("QR err: " + str(e))[:max_ch], text_x, y, 7)
+                y += line_h
+
+        lim_y = h - ftr_h - (20 if (pct is not None and compact) else (52 if pct is not None else 4))
+        for raw_ln in (lines or ()):
+            s = str(raw_ln)
+            if not s:
+                y += line_h // 2
+                continue
+            # Wrap long lines cleanly inside text_ch (especially on 240x135)
+            pos = 0
+            while pos < len(s):
+                if y + 8 > lim_y:
+                    break
+                board.text(s[pos:pos + text_ch], text_x, y, 15)
+                y += line_h
+                pos += text_ch
+            if y + 8 > lim_y:
                 break
-            board.text(str(ln)[:38], 10, y, 15)
-            y += 14
+
         if pct is not None:
             p = max(0, min(100, int(pct)))
-            board.rect(14, 248, 292, 14, 15)
-            fw = (p * 288) // 100
+            bar_y = h - ftr_h - (16 if compact else 46)
+            bar_x = 6 if compact else 14
+            bar_w = w - bar_x * 2
+            bar_h = 10 if compact else 14
+            board.rect(bar_x, bar_y, bar_w, bar_h, 15)
+            fw = (p * (bar_w - 4)) // 100
             if fw > 0:
-                board.fill_rect(16, 250, fw, 10, 15)
-            ptxt = "{}%".format(p)
-            board.text(ptxt, (320 - len(ptxt) * 8) // 2, 266, 15)
-        board.fill_rect(0, 294, 320, 26, 8)
-        board.text(str(footer)[:38], 10, 303, 15)
+                board.fill_rect(bar_x + 2, bar_y + 2, fw, bar_h - 4, 15)
+            if not compact:
+                ptxt = "{}%".format(p)
+                board.text(ptxt, (w - len(ptxt) * 8) // 2, bar_y + 18, 15)
+
+        board.fill_rect(0, h - ftr_h, w, ftr_h, 8)
+        board.text(str(footer)[:max_ch], 4 if compact else 10, h - ftr_h + max(2, (ftr_h - 8) // 2), 15)
         board.show()
     except Exception as e:
         print("[INSTALLER_DRAW_ERR]", repr(e))
@@ -152,11 +194,15 @@ def _connect_wifi_or_softap(board, root="/sd/pinhos"):
         "Starting PinhOS-Setup Wi-Fi...",
     ], pct=5)
 
-    from web.captive import CaptivePortal
-    cp = CaptivePortal(wifi_mgr=wm, cfg=cfg, logger=None)
-    ok_ap, ap_msg = cp.start(prescan=True)
+    ok_ap, ap_msg = wm.start_softap(prescan=True)
     if not ok_ap:
         return False, "SoftAP err: " + str(ap_msg)
+
+    from web.captive import CaptivePortal
+    cp = CaptivePortal(wifi_mgr=wm, config=cfg, logger=None)
+    if not cp.start():
+        wm.stop_softap()
+        return False, "CaptivePortal start failed"
 
     qr_payload = "WIFI:S:PinhOS-Setup;T:nopass;;"
     _draw_screen(
@@ -189,6 +235,10 @@ def _connect_wifi_or_softap(board, root="/sd/pinhos"):
     finally:
         try:
             cp.stop()
+        except Exception:
+            pass
+        try:
+            wm.stop_softap()
         except Exception:
             pass
         gc.collect()
@@ -225,8 +275,11 @@ def bootstrap_sd_from_github(board=None, root="/sd/pinhos", repo=DEFAULT_REPO, b
     if fetcher is None:
         from core.ota import stream_https_to_file
         def _dl(url, dst):
-            ok, _n, _sha, err = stream_https_to_file(url, dst)
-            return ok, err
+            try:
+                stream_https_to_file(url, dst)
+                return True, ""
+            except Exception as e:
+                return False, str(e)[:48]
         fetcher = _dl
 
     base_url = "https://raw.githubusercontent.com/{}/{}/".format(repo.strip("/"), branch.strip("/"))
@@ -295,11 +348,12 @@ def bootstrap_sd_from_github(board=None, root="/sd/pinhos", repo=DEFAULT_REPO, b
     return True, "Installed {} files to {}".format(total, root)
 
 
-def run_network_installer(root="/sd/pinhos", repo=DEFAULT_REPO, branch=DEFAULT_BRANCH):
+def run_network_installer(root="/sd/pinhos", repo=DEFAULT_REPO, branch=DEFAULT_BRANCH, board=None):
     """Full interactive Blank-SD First-Time Network Installer flow (#96)."""
     gc.collect()
-    from boards import get_board
-    board = get_board()
+    if board is None:
+        from boards import get_board
+        board = get_board()
     if hasattr(board, "ensure_serial_repl"):
         board.ensure_serial_repl()
 

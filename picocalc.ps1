@@ -66,6 +66,7 @@ $DeployManifest = @(
     @{ Local = "boards\hid.py";         Remote = "/sd/pinhos/boards/hid.py";        Mpy = $true },
     @{ Local = "boards\_audio_viper.py"; Remote = "/sd/pinhos/boards/_audio_viper.py"; Mpy = $true },
     @{ Local = "boards\generic_spi.py"; Remote = "/sd/pinhos/boards/generic_spi.py"; Mpy = $true },
+    @{ Local = "boards\cardputer_adv.py"; Remote = "/sd/pinhos/boards/cardputer_adv.py"; Mpy = $true },
     @{ Local = "core\__init__.py";      Remote = "/sd/pinhos/core/__init__.py";     Mpy = $true },
     @{ Local = "core\config.py";        Remote = "/sd/pinhos/core/config.py";       Mpy = $true },
     @{ Local = "core\logger.py";        Remote = "/sd/pinhos/core/logger.py";       Mpy = $true },

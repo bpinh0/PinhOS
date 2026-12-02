@@ -149,8 +149,10 @@ def _run_hid_test_modal(board, ui, ble):
             "Events: {}".format(evt_count),
         ]
 
+    from ui.widgets import dialog_bounds
+    dx, dy, dw, dh = dialog_bounds(board, pref_w=292, pref_h=184)
     dlg = Dialog(
-        14, 62, 292, 184,
+        dx, dy, dw, dh,
         title="BLE HID INPUT TEST",
         lines=_lines(),
         footer="[F5/ESC] Exit Test",

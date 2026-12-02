@@ -362,36 +362,42 @@ def render_qr_on_board(board, rows, title="QR CODE", subtitle="", footer="[ENT/E
     """
     w = getattr(board, "display_width", 320)
     h = getattr(board, "display_height", 320)
+    compact = (w < 280) or (h < 200)
     dark_c, light_c, bg_c, acc_c, txt_c = _qr_colors(theme)
     size = len(rows)
 
+    hdr_h = 14 if compact else 22
+    ftr_h = 14 if compact else 18
+    sub_h = 10 if (subtitle and compact) else (16 if subtitle else 0)
+    max_ch = max(8, (w - 8) // 6)
+
     board.fill(bg_c)
     # Header bar
-    board.fill_rect(0, 0, w, 22, acc_c)
+    board.fill_rect(0, 0, w, hdr_h, acc_c)
     hdr_fg = bg_c if acc_c != bg_c else txt_c
-    board.text(str(title)[:38], 8, 7, hdr_fg)
+    board.text(str(title)[:max_ch], 4 if compact else 8, max(2, (hdr_h - 8) // 2), hdr_fg)
 
     if tui:
-        # TUI ASCII block fallback (6x8 font: 53 cols x 32 rows)
         lines = qr_to_ascii(rows, dark="#", light=" ", quiet=1)
         lh = 8
-        y0 = max(26, (h - 40 - len(lines) * lh) // 2 + 12)
+        y0 = max(hdr_h + 2, (h - ftr_h - sub_h - len(lines) * lh) // 2 + hdr_h // 2)
         for i, ln in enumerate(lines):
             ly = y0 + i * lh
-            if ly + lh > h - 36:
+            if ly + lh > h - ftr_h - sub_h - 2:
                 break
-            x0 = max(4, (w - len(ln) * 6) // 2)
-            board.text(ln[:52], x0, ly, txt_c)
+            x0 = max(2, (w - len(ln) * 6) // 2)
+            board.text(ln[:max_ch], x0, ly, txt_c)
         scale = 1
     else:
-        quiet = 2
-        avail_w = w - 24
-        avail_h = h - 76  # Reserve 22px header + 54px subtitle/footer
+        quiet = 1 if compact else 2
+        avail_w = max(24, w - (8 if compact else 24))
+        avail_h = max(24, h - hdr_h - ftr_h - sub_h - (4 if compact else 36))
         total_mod = size + 2 * quiet
-        scale = max(2, min(avail_w // total_mod, avail_h // total_mod))
+        min_sc = 1 if compact else 2
+        scale = max(min_sc, min(avail_w // total_mod, avail_h // total_mod))
         box_px = total_mod * scale
-        bx = (w - box_px) // 2
-        by = 26 + max(0, (avail_h - box_px) // 2)
+        bx = max(0, (w - box_px) // 2)
+        by = hdr_h + (2 if compact else 4) + max(0, (avail_h - box_px) // 2)
         # Light quiet zone
         board.fill_rect(bx, by, box_px, box_px, light_c)
         ox = bx + quiet * scale
@@ -404,14 +410,14 @@ def render_qr_on_board(board, rows, title="QR CODE", subtitle="", footer="[ENT/E
                     board.fill_rect(ox + c * scale, ry, scale, scale, dark_c)
 
     if subtitle:
-        s = str(subtitle)[:50]
-        sx = max(4, (w - len(s) * 6) // 2)
-        board.text(s, sx, h - 32, txt_c)
+        s = str(subtitle)[:max_ch]
+        sx = max(2, (w - len(s) * 6) // 2)
+        board.text(s, sx, h - ftr_h - (10 if compact else 14), txt_c)
     if footer:
-        board.fill_rect(0, h - 18, w, 18, acc_c)
-        f = str(footer)[:50]
-        fx = max(4, (w - len(f) * 6) // 2)
-        board.text(f, fx, h - 13, hdr_fg)
+        board.fill_rect(0, h - ftr_h, w, ftr_h, acc_c)
+        f = str(footer)[:max_ch]
+        fx = max(2, (w - len(f) * 6) // 2)
+        board.text(f, fx, h - ftr_h + max(2, (ftr_h - 8) // 2), hdr_fg)
     board.show()
     return scale
 

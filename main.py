@@ -445,30 +445,52 @@ def show_bsod(board, title, exc, context="", interactive=True):
         if board.get_backlight() < 50:
             board.set_backlight(80)
         board.recover_refresh()
+        bw = getattr(board, "display_width", 320)
+        bh = getattr(board, "display_height", 320)
+        compact = (bw < 280) or (bh < 200)
         board.fill(4)
-        board.rect(4, 4, 312, 312, 15)
-        board.fill_rect(6, 6, 308, 24, 15)
-        board.text("PINHOS KERNEL / UI FAULT (BSOD)", 28, 14, 4)
-
         free_kb = (gc.mem_free() // 1024) if hasattr(gc, "mem_free") else 256
-        board.text("FAULT  : " + str(title)[:27], 14, 42, 3)
-        if context:
-            board.text("CTX    : " + str(context)[:27], 14, 58, 15)
-        board.text("SRAM   : {} KB FREE".format(free_kb), 14, 74, 15)
-        board.hline(12, 92, 296, 15)
+        if compact:
+            max_ch = max(12, (bw - 12) // 6)
+            board.rect(2, 2, bw - 4, bh - 4, 15)
+            board.fill_rect(4, 4, bw - 8, 14, 15)
+            board.text("PINHOS FAULT (BSOD)"[:max_ch], 8, 7, 4)
+            board.text(("FLT: " + str(title))[:max_ch], 6, 22, 3)
+            board.text("RAM: {}K {}".format(free_kb, str(context))[:max_ch], 6, 33, 15)
+            board.hline(4, 44, bw - 8, 15)
+            y = 48
+            for i in range(0, min(len(err_str), max_ch * 4), max_ch):
+                if y + 9 > bh - 28:
+                    break
+                board.text(err_str[i:i + max_ch], 6, y, 15)
+                y += 10
+            board.fill_rect(4, bh - 26, bw - 8, 22, 0)
+            board.rect(4, bh - 26, bw - 8, 22, 15)
+            board.text("[ENT/R]Rec [L]Log"[:max_ch], 8, bh - 23, 15)
+            board.text("[Fn1]Safe [Q/ESC]REPL"[:max_ch], 8, bh - 13, 3)
+        else:
+            board.rect(4, 4, 312, 312, 15)
+            board.fill_rect(6, 6, 308, 24, 15)
+            board.text("PINHOS KERNEL / UI FAULT (BSOD)", 28, 14, 4)
 
-        board.text("EXCEPTION:", 14, 102, 3)
-        y = 118
-        for i in range(0, min(len(err_str), 144), 36):
-            board.text(err_str[i:i + 36], 14, y, 15)
-            y += 14
+            board.text("FAULT  : " + str(title)[:27], 14, 42, 3)
+            if context:
+                board.text("CTX    : " + str(context)[:27], 14, 58, 15)
+            board.text("SRAM   : {} KB FREE".format(free_kb), 14, 74, 15)
+            board.hline(12, 92, 296, 15)
 
-        board.hline(12, 240, 296, 15)
-        board.text("Display LUT & Refresh Reset OK.", 14, 250, 10)
-        board.fill_rect(10, 272, 300, 36, 0)
-        board.rect(10, 272, 300, 36, 15)
-        board.text("[ENT/R] Recover  [L] Crash Logs", 18, 280, 15)
-        board.text("[F1] Safe Mode   [Q/ESC] REPL", 18, 294, 3)
+            board.text("EXCEPTION:", 14, 102, 3)
+            y = 118
+            for i in range(0, min(len(err_str), 144), 36):
+                board.text(err_str[i:i + 36], 14, y, 15)
+                y += 14
+
+            board.hline(12, 240, 296, 15)
+            board.text("Display LUT & Refresh Reset OK.", 14, 250, 10)
+            board.fill_rect(10, 272, 300, 36, 0)
+            board.rect(10, 272, 300, 36, 15)
+            board.text("[ENT/R] Recover  [L] Crash Logs", 18, 280, 15)
+            board.text("[F1] Safe Mode   [Q/ESC] REPL", 18, 294, 3)
         board.show()
     except Exception as draw_exc:
         bp("[BSOD_DRAW_ERR]", repr(draw_exc))
@@ -514,6 +536,15 @@ def open_log_viewer(board, ui, logger, kind="system"):
 _DESKTOP_HINTS = "F1:Help F2:Thm F3:Mode F4:Cfg F5:Notes"
 _DASHBOARD_HINTS = "F1:Help F2:Thm F3:Mode F4:Cfg F5:Notes"
 _SHIFT_HINTS = "F6:Web F7:LNK F8:Mouse F9:Edit F10:Test"
+_DESKTOP_HINTS_COMPACT = "Fn1:Hlp Fn2:Thm Fn3:UI Fn4:Cfg Fn5:Not"
+_SHIFT_HINTS_COMPACT = "S+Fn6:Web 7:LNK 8:Mse 9:Edt 0:Tst"
+
+
+def _footer_hints(board, shift=False):
+    compact = (getattr(board, "display_width", 320) < 280) or (getattr(board, "display_height", 320) < 200)
+    if compact:
+        return _SHIFT_HINTS_COMPACT if shift else _DESKTOP_HINTS_COMPACT
+    return _SHIFT_HINTS if shift else _DESKTOP_HINTS
 
 
 def confirm_dialog(board, ui, title, lines, footer="[Y/ENTER] Yes  [N/ESC] No", kind="warn"):
@@ -627,15 +658,16 @@ class _DesktopView:
     """Phase 3.1 Android-Style Desktop Home Screen (Quick Strip + Split Telemetry/Notes Cards)."""
 
     def __init__(self, ui, manifest):
-        from ui.widgets import StatusBar, FooterBar
+        from ui.widgets import StatusBar, FooterBar, viewport_metrics
         from ui.desktop import DesktopHome
 
         self.ui = ui
         self.screen = "desktop"
-        self.manifest = manifest or {"version": "1.0.0-alpha.5.0", "arch": "armv7emsp"}
-        self.status_bar = StatusBar(0, 0, 320, 20, title="PinhOS", mode_label=ui.mode_badge)
-        self.desktop = DesktopHome(0, 22, 320, 252)
-        self.footer_bar = FooterBar(0, 276, 320, 44, status="", status_kind="info", hints=_DESKTOP_HINTS)
+        self.manifest = manifest or {"version": "1.0.0-alpha.5.6", "arch": "armv7emsp"}
+        vp = viewport_metrics(ui.board)
+        self.status_bar = StatusBar(0, 0, vp["w"], vp["sb_h"], title="PinhOS", mode_label=ui.mode_badge)
+        self.desktop = DesktopHome(0, vp["desk_y"], vp["w"], vp["desk_h"])
+        self.footer_bar = FooterBar(0, vp["fb_y"], vp["w"], vp["fb_h"], status="", status_kind="info", hints=_footer_hints(ui.board))
 
         ui.clear_widgets()
         ui.add_widget(self.status_bar)
@@ -659,7 +691,7 @@ class _DesktopView:
         if not status_msg:
             status_msg = "Home | Theme: {} [{}]".format(self.ui.theme.name, self.ui.mode_badge)
             status_kind = "info"
-        self.footer_bar.update(status=status_msg, status_kind=status_kind, hints=(hints if hints is not None else _DESKTOP_HINTS))
+        self.footer_bar.update(status=status_msg, status_kind=status_kind, hints=(hints if hints is not None else _footer_hints(board)))
 
     def render(self, force=False):
         return self.ui.render(force=force)
@@ -669,21 +701,34 @@ class _DashboardView:
     """Phase 3.1 App Drawer: 3x2 GUI Mosaic / 1-6 TUI List + Dual RAM/CPU Sparkline Strip."""
 
     def __init__(self, ui, manifest, sel_action=0, layout="grid"):
-        from ui.widgets import StatusBar, MosaicGrid, TelemetryStrip, FooterBar, DASHBOARD_ACTIONS
+        from ui.widgets import StatusBar, MosaicGrid, TelemetryStrip, FooterBar, DASHBOARD_ACTIONS, viewport_metrics
 
         self.ui = ui
         self.screen = "drawer"
-        self.manifest = manifest or {"version": "1.0.0-alpha.5.0", "arch": "armv7emsp"}
-        self.status_bar = StatusBar(0, 0, 320, 20, title="PinhOS", mode_label=ui.mode_badge)
-        self.action_menu = MosaicGrid(
-            4, 23, 312, 218,
-            items=DASHBOARD_ACTIONS,
-            selected=sel_action,
-            cols=3,
-            layout=layout,
-        )
-        self.telemetry_panel = TelemetryStrip(4, 245, 312, 28, max_samples=16)
-        self.footer_bar = FooterBar(0, 276, 320, 44, status="", status_kind="info", hints=_DASHBOARD_HINTS)
+        self.manifest = manifest or {"version": "1.0.0-alpha.5.6", "arch": "armv7emsp"}
+        vp = viewport_metrics(ui.board)
+        self.status_bar = StatusBar(0, 0, vp["w"], vp["sb_h"], title="PinhOS", mode_label=ui.mode_badge)
+        if vp["compact"]:
+            strip_h = 16
+            grid_h = max(40, vp["body_h"] - strip_h - 2)
+            self.action_menu = MosaicGrid(
+                vp["body_x"], vp["body_y"], vp["body_w"], grid_h,
+                items=DASHBOARD_ACTIONS,
+                selected=sel_action,
+                cols=3,
+                layout=layout,
+            )
+            self.telemetry_panel = TelemetryStrip(vp["body_x"], vp["body_y"] + grid_h + 2, vp["body_w"], strip_h, max_samples=12)
+        else:
+            self.action_menu = MosaicGrid(
+                4, 23, 312, 218,
+                items=DASHBOARD_ACTIONS,
+                selected=sel_action,
+                cols=3,
+                layout=layout,
+            )
+            self.telemetry_panel = TelemetryStrip(4, 245, 312, 28, max_samples=16)
+        self.footer_bar = FooterBar(0, vp["fb_y"], vp["w"], vp["fb_h"], status="", status_kind="info", hints=_footer_hints(ui.board))
 
         ui.clear_widgets()
         ui.add_widget(self.status_bar)
@@ -706,7 +751,7 @@ class _DashboardView:
         if not status_msg:
             status_msg = "App Drawer | {} [{}]".format(theme_name, self.ui.mode_badge)
             status_kind = "info"
-        self.footer_bar.update(status=status_msg, status_kind=status_kind, hints=(hints if hints is not None else _DASHBOARD_HINTS))
+        self.footer_bar.update(status=status_msg, status_kind=status_kind, hints=(hints if hints is not None else _footer_hints(board)))
 
     def render(self, force=False):
         return self.ui.render(force=force)
@@ -1451,7 +1496,10 @@ def ui_loop(sel_action=0):
         nonlocal status_msg, status_kind, view, drawer_sel, theme_mgr, ui
         if act_id != "refresh":
             from core.memutil import ensure_heap
-            _pf_free, _pf_ok = ensure_heap(runtime_state)
+            if str(act_id).startswith("cat:"):
+                _pf_free, _pf_ok = ensure_heap(runtime_state, min_free=49152, min_blk=16384)
+            else:
+                _pf_free, _pf_ok = ensure_heap(runtime_state)
             if not _pf_ok and logger:
                 logger.warn("MEMGUARD: low heap before {} (free={}B)".format(act_id, _pf_free))
         if screen == "drawer" and hasattr(view, "action_menu"):
@@ -1864,7 +1912,7 @@ def ui_loop(sel_action=0):
             _sh_now = bool(board.get_modifiers() & MOD_SHIFT)
             if _sh_now != last_shift_bar:
                 last_shift_bar = _sh_now
-                view.footer_bar.update(hints=_SHIFT_HINTS if _sh_now else _DESKTOP_HINTS)
+                view.footer_bar.update(hints=_footer_hints(board, shift=_sh_now))
                 view.render(force=False)
             if key:
                 idle_ticks = 0
@@ -2357,7 +2405,7 @@ def ui_loop(sel_action=0):
                 _cpu_sleep_ms = 0
                 view.sync(
                     board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind,
-                    chg_phase=chg_phase, hints=_SHIFT_HINTS if last_shift_bar else _DESKTOP_HINTS,
+                    chg_phase=chg_phase, hints=_footer_hints(board, shift=last_shift_bar),
                 )
                 view.render(force=False)
                 # Check configurable auto-sleep timeout (suppressed when LNK, WEB, or SoftAP is active)

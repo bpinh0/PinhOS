@@ -24,9 +24,12 @@ class TUIBackend:
         c_txt = theme.color("text")
         c_bdr = theme.color("border")
 
+        compact = (bar.h <= 16) or (bar.w < 280)
         b.fill_rect(bar.x, bar.y, bar.w, bar.h, c_bg)
-        draw_pine_logo(b, bar.x + 2, bar.y + 1, c_acc)
-        left_x = bar.x + 18
+        ty = bar.y + (2 if compact else 4)
+        if not compact:
+            draw_pine_logo(b, bar.x + 2, bar.y + 1, c_acc)
+        left_x = bar.x + (3 if compact else 18)
         right_str = bar.right_text or ""
         right_w = (len(right_str) * 6 + 4) if right_str else 0
         wl = getattr(bar, "wifi_level", None)
@@ -43,45 +46,47 @@ class TUIBackend:
         max_left = max(1, (bar.w - left_x - right_w - bat_w - wf_w - lnk_w - web_w - ble_w - 6) // 6)
         t_title = theme.format_header(bar.title) if hasattr(theme, "format_header") else str(bar.title)
 
-        b.text(t_title[:max_left], left_x, bar.y + 4, c_acc)
+        b.text(t_title[:max_left], left_x, ty, c_acc)
         cur_x = bar.x + bar.w - 3
         if bi is not None:
             cur_x -= 17
             fill_c = theme.color("ok" if (bi[1] or bi[0] > 25) else "err")
             ph = bi[2] if len(bi) > 2 else 0
-            draw_battery_icon(b, cur_x, bar.y + 3, bi[0], bi[1], c_txt, fill_c, c_bg, phase=ph)
+            draw_battery_icon(b, cur_x, bar.y + (2 if compact else 3), bi[0], bi[1], c_txt, fill_c, c_bg, phase=ph)
             cur_x -= 3
         if right_str:
             cur_x -= len(right_str) * 6
-            b.text(right_str, cur_x, bar.y + 4, c_txt)
+            b.text(right_str, cur_x, ty, c_txt)
             cur_x -= 4
         if wl is not None:
             cur_x -= 13
-            draw_wifi_icon(b, cur_x, bar.y + 3, wl, c_acc, c_bdr)
+            draw_wifi_icon(b, cur_x, bar.y + (2 if compact else 3), wl, c_acc, c_bdr)
             cur_x -= 4
+        bh = 10 if compact else 11
         if ble_show:
             cur_x -= 20
             if ble_st == "CONNECTED":
-                b.fill_rect(cur_x, bar.y + 2, 20, 11, theme.color("ok"))
-                b.text("BLE", cur_x + 1, bar.y + 4, c_bg)
+                b.fill_rect(cur_x, bar.y + 1, 20, bh, theme.color("ok"))
+                b.text("BLE", cur_x + 1, ty, c_bg)
             elif ble_st in ("SCANNING", "CONNECTING"):
-                b.fill_rect(cur_x, bar.y + 2, 20, 11, theme.color("warn"))
-                b.text("BLE", cur_x + 1, bar.y + 4, c_bg)
+                b.fill_rect(cur_x, bar.y + 1, 20, bh, theme.color("warn"))
+                b.text("BLE", cur_x + 1, ty, c_bg)
             else:
-                b.text("BLE", cur_x + 1, bar.y + 4, theme.color("text_muted"))
+                b.text("BLE", cur_x + 1, ty, theme.color("text_muted"))
             cur_x -= 4
         if lnk:
             cur_x -= 20
-            b.fill_rect(cur_x, bar.y + 2, 20, 11, c_acc)
-            b.text("LNK", cur_x + 1, bar.y + 4, c_afg)
+            b.fill_rect(cur_x, bar.y + 1, 20, bh, c_acc)
+            b.text("LNK", cur_x + 1, ty, c_afg)
             cur_x -= 4
         if web_on:
             cur_x -= 20
-            b.fill_rect(cur_x, bar.y + 2, 20, 11, c_acc)
-            b.text("WEB", cur_x + 1, bar.y + 4, c_afg)
+            b.fill_rect(cur_x, bar.y + 1, 20, bh, c_acc)
+            b.text("WEB", cur_x + 1, ty, c_afg)
             cur_x -= 4
-        # Double-line terminal header rule
-        b.hline(bar.x, bar.y + bar.h - 3, bar.w, c_bdr)
+        # Double-line terminal header rule (single rule in compact mode)
+        if not compact:
+            b.hline(bar.x, bar.y + bar.h - 3, bar.w, c_bdr)
         b.hline(bar.x, bar.y + bar.h - 1, bar.w, c_acc)
 
     def draw_footer_bar(self, bar, theme):
@@ -94,10 +99,11 @@ class TUIBackend:
         b.fill_rect(bar.x, bar.y, bar.w, bar.h, c_bg)
         b.hline(bar.x, bar.y, bar.w, c_bdr)
 
+        top_h = bar.h // 2
         max_ch = max(1, (bar.w - 4) // 6)
-        b.text("> " + bar.status[:max(1, max_ch - 2)], bar.x + 2, bar.y + 6, c_stat)
-        b.hline(bar.x, bar.y + 20, bar.w, c_bdr)
-        b.text(bar.hints[:max_ch], bar.x + 2, bar.y + 27, c_acc)
+        b.text("> " + bar.status[:max(1, max_ch - 2)], bar.x + 2, bar.y + max(2, (top_h - 8) // 2), c_stat)
+        b.hline(bar.x, bar.y + top_h, bar.w, c_bdr)
+        b.text(bar.hints[:max_ch], bar.x + 2, bar.y + top_h + max(2, (bar.h - top_h - 8) // 2), c_acc)
 
     def draw_panel(self, panel, theme, dirty_rows=None):
         b = self.board
@@ -146,10 +152,11 @@ class TUIBackend:
         c_sbg = theme.color("sel_bg")
         c_sfg = theme.color("sel_fg")
 
-        header_h = 16
-        row_h = 18
+        compact = (menu.h < 140)
+        header_h = 12 if compact else 16
+        row_h = 14 if compact else 18
         vis = menu.visible_rows(row_h=row_h, header_h=header_h)
-        start_y = menu.y + header_h + 2
+        start_y = menu.y + header_h + (1 if compact else 2)
         total = len(menu.items)
         counter_str = "[{}/{}]".format(menu.selected + 1 if total else 0, total)
         counter_x = menu.x + menu.w - (len(counter_str) * 6) - 4
@@ -160,17 +167,18 @@ class TUIBackend:
             hdr = "== {} ".format(menu.title)
             if len(hdr) < max_ch:
                 hdr = hdr + ("=" * (max_ch - len(hdr)))
-            b.text(hdr[:max_ch], menu.x, menu.y + 3, c_acc)
-            b.text(counter_str, counter_x, menu.y + 3, c_muted)
+            b.text(hdr[:max_ch], menu.x, menu.y + (1 if compact else 3), c_acc)
+            b.text(counter_str, counter_x, menu.y + (1 if compact else 3), c_muted)
             indices = range(menu.scroll_offset, min(total, menu.scroll_offset + vis))
         else:
-            b.fill_rect(menu.x + menu.w - 54, menu.y + 2, 54, 11, c_bg)
-            b.text(counter_str, counter_x, menu.y + 3, c_muted)
+            b.fill_rect(menu.x + menu.w - 54, menu.y + (1 if compact else 2), 54, 10 if compact else 11, c_bg)
+            b.text(counter_str, counter_x, menu.y + (1 if compact else 3), c_muted)
             indices = [
                 i for i in dirty_rows
                 if menu.scroll_offset <= i < min(total, menu.scroll_offset + vis)
             ]
 
+        txt_off_y = 2 if compact else 4
         for idx in indices:
             slot = idx - menu.scroll_offset
             ry = start_y + slot * row_h
@@ -185,10 +193,10 @@ class TUIBackend:
             b.fill_rect(menu.x, ry, menu.w, row_h - 2, bg_col)
             badge_w = (len(badge) * 6 + 4) if badge else 0
             max_lbl = max(1, (menu.w - 4 - badge_w) // 6 - 2)
-            b.text("{} {}".format(prefix, label[:max_lbl]), menu.x + 2, ry + 4, fg_col)
+            b.text("{} {}".format(prefix, label[:max_lbl]), menu.x + 2, ry + txt_off_y, fg_col)
             if badge:
                 bx = menu.x + menu.w - len(badge) * 6 - 4
-                b.text(badge, bx, ry + 4, fg_col if is_sel else c_muted)
+                b.text(badge, bx, ry + txt_off_y, fg_col if is_sel else c_muted)
 
     def draw_progress_bar(self, pbar, theme):
         from ui.widgets import draw_styled_bar
@@ -221,21 +229,35 @@ class TUIBackend:
         bdr_style = theme.style_token("border_style", "single") if hasattr(theme, "style_token") else "single"
         title_s = theme.format_header(dlg.title) if hasattr(theme, "format_header") else str(dlg.title)
 
-        b.fill_rect(dlg.x, dlg.y, dlg.w, dlg.h, c_bg)
-        draw_styled_frame(b, dlg.x, dlg.y, dlg.w, dlg.h, c_hdr, bg_col=c_bg, style=bdr_style)
+        bw = int(getattr(b, "display_width", 320))
+        bh = int(getattr(b, "display_height", 320))
+        dx, dy, dw, dh = dlg.x, dlg.y, dlg.w, dlg.h
+        if dx + dw > bw - 2 or dy + dh > bh - 2 or dx < 2 or dy < 2:
+            dw = min(dw, max(80, bw - 8))
+            dh = min(dh, max(64, bh - 8))
+            dx = max(2, (bw - dw) // 2)
+            dy = max(2, (bh - dh) // 2)
 
-        max_ch = max(1, (dlg.w - 12) // 6)
-        b.text("[ " + title_s[:max(1, max_ch - 4)] + " ]", dlg.x + 6, dlg.y + 6, c_hdr)
-        b.hline(dlg.x + 2, dlg.y + 18, dlg.w - 4, c_hdr)
+        compact = (dh < 130) or (bh < 200)
+        hdr_y = 14 if compact else 18
+        ftr_h = 14 if compact else 18
+        line_h = 10 if compact else 12
 
-        ly = dlg.y + 24
-        max_lines = max(1, (dlg.h - 48) // 12)
+        b.fill_rect(dx, dy, dw, dh, c_bg)
+        draw_styled_frame(b, dx, dy, dw, dh, c_hdr, bg_col=c_bg, style=bdr_style)
+
+        max_ch = max(1, (dw - 12) // 6)
+        b.text("[ " + title_s[:max(1, max_ch - 4)] + " ]", dx + 6, dy + (3 if compact else 6), c_hdr)
+        b.hline(dx + 2, dy + hdr_y, dw - 4, c_hdr)
+
+        ly = dy + hdr_y + (4 if compact else 6)
+        max_lines = max(1, (dh - hdr_y - ftr_h - 6) // line_h)
         for line in dlg.lines[:max_lines]:
-            b.text(str(line)[:max_ch], dlg.x + 6, ly, c_txt)
-            ly += 12
+            b.text(str(line)[:max_ch], dx + 6, ly, c_txt)
+            ly += line_h
 
-        b.hline(dlg.x + 2, dlg.y + dlg.h - 18, dlg.w - 4, c_hdr)
-        b.text(dlg.footer[:max_ch], dlg.x + 6, dlg.y + dlg.h - 13, c_muted)
+        b.hline(dx + 2, dy + dh - ftr_h, dw - 4, c_hdr)
+        b.text(dlg.footer[:max_ch], dx + 6, dy + dh - ftr_h + (3 if compact else 5), c_muted)
 
     def draw_text_view(self, tv, theme):
         b = self.board

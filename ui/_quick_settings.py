@@ -88,7 +88,15 @@ def open_quick_settings(board, ui, cfg=None):
     def _draw_gui():
         from ui.widgets import draw_styled_frame
         b = board
-        x, y, w, h = 24, 62, 272, 184
+        bw = int(getattr(b, "display_width", 320))
+        bh = int(getattr(b, "display_height", 320))
+        compact = (bw < 280) or (bh < 200)
+        if compact:
+            x, y, w, h = 4, 4, max(120, bw - 8), max(96, bh - 8)
+            hdr_h, row_h, ftr_h = 14, 14, 14
+        else:
+            x, y, w, h = 24, 62, 272, 184
+            hdr_h, row_h, ftr_h = 20, 22, 22
         c_bg = theme.color("bg")
         c_surf = theme.color("surface")
         c_hdr = theme.color("header_bg", default="accent")
@@ -100,42 +108,52 @@ def open_quick_settings(board, ui, cfg=None):
         c_foc = theme.color("border_focus", default="accent")
         bdr_style = theme.style_token("border_style", "single") if hasattr(theme, "style_token") else "single"
 
-        b.fill_rect(x + 3, y + 3, w, h, c_bg)
+        if not compact:
+            b.fill_rect(x + 3, y + 3, w, h, c_bg)
         b.fill_rect(x, y, w, h, c_surf)
-        b.fill_rect(x + 1, y + 1, w - 2, 20, c_hdr)
-        b.text("QUICK SETTINGS", x + 8, y + 6, c_hfg)
+        b.fill_rect(x + 1, y + 1, w - 2, hdr_h, c_hdr)
+        b.text("QUICK SETTINGS", x + (6 if compact else 8), y + max(2, (hdr_h - 8) // 2), c_hfg)
         draw_styled_frame(b, x, y, w, h, c_hdr, bg_col=c_bg, style=bdr_style)
 
-        ry = y + 26
+        ry = y + hdr_h + (2 if compact else 6)
+        max_ch = max(8, (w - 16) // 6)
         for i, (rid, lbl) in enumerate(_QS_ROWS):
+            if ry + row_h > y + h - ftr_h:
+                break
             is_sel = (i == sel)
             val = _row_val(rid)
-            b.fill_rect(x + 6, ry, w - 12, 20, c_sbg if is_sel else c_surf)
+            rh_box = row_h - 2
+            b.fill_rect(x + 4, ry, w - 8, rh_box, c_sbg if is_sel else c_surf)
             if is_sel:
-                b.rect(x + 6, ry, w - 12, 20, c_foc)
+                b.rect(x + 4, ry, w - 8, rh_box, c_foc)
             fg = c_sfg if is_sel else c_txt
-            b.text(("> " if is_sel else "  ") + lbl, x + 10, ry + 6, fg)
+            ty = ry + max(2, (rh_box - 8) // 2)
+            b.text((("> " if is_sel else "  ") + lbl)[:max_ch], x + 8, ty, fg)
             if val:
-                b.text(val, x + w - 12 - len(val) * 6, ry + 6, fg if is_sel else c_mut)
-            ry += 22
+                b.text(val, x + w - 8 - len(val) * 6, ty, fg if is_sel else c_mut)
+            ry += row_h
 
-        b.hline(x + 4, y + h - 22, w - 8, c_hdr)
-        b.text("L/R:Adj  ENT:Open  ESC:Close", x + 10, y + h - 15, c_mut)
+        b.hline(x + 4, y + h - ftr_h, w - 8, c_hdr)
+        b.text("L/R:Adj ENT:Open ESC:Back"[:max_ch], x + 8, y + h - ftr_h + max(2, (ftr_h - 8) // 2), c_mut)
         b.show()
 
     def _draw_tui():
-        # Pure character-grid box (6x8 cells on 53-col x 26-row terminal grid)
         b = board
+        bw = int(getattr(b, "display_width", 320))
+        bh = int(getattr(b, "display_height", 320))
+        compact = (bw < 280) or (bh < 200)
         c_bg = theme.color("bg")
         c_acc = theme.color("accent")
         c_txt = theme.color("text")
         c_mut = theme.color("text_muted")
         c_sbg = theme.color("sel_bg")
         c_sfg = theme.color("sel_fg")
-        cols = 38
-        col0 = (53 - cols) // 2
-        row0 = 5
-        cw, rh = 6, 12
+        cw = 6
+        rh = 11 if compact else 12
+        max_cols = max(20, bw // cw)
+        cols = min(38, max_cols - 2) if compact else 38
+        col0 = max(0, (max_cols - cols) // 2)
+        row0 = 1 if compact else 5
         bx, by = col0 * cw, row0 * rh
 
         b.fill_rect(bx, by, cols * cw, (len(_QS_ROWS) + 5) * rh, c_bg)
