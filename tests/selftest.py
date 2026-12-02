@@ -17,6 +17,9 @@ for _p in (".", "/", "/sd/pinhos"):
     if _p in sys.path:
         sys.path.remove(_p)
     sys.path.insert(0, _p)
+if ".frozen" in sys.path:
+    sys.path.remove(".frozen")
+    sys.path.insert(0, ".frozen")
 
 def _bp(*args):
     """Write test output via board.serial_print() (zero hardcoded pins in selftest.py)."""

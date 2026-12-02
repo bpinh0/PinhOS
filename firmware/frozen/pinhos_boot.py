@@ -35,9 +35,6 @@ def _load_version_info():
                 v = data.get("version")
                 if isinstance(v, str) and v.strip():
                     os_ver = v.strip()
-                fv = data.get("firmware_version")
-                if isinstance(fv, str) and fv.strip():
-                    fw_ver = fv.strip()
                 break
         except Exception:
             pass
@@ -301,6 +298,9 @@ def _ensure_pinhos_path():
     if "/sd/pinhos" in sys.path:
         sys.path.remove("/sd/pinhos")
     sys.path.insert(0, "/sd/pinhos")
+    if ".frozen" in sys.path:
+        sys.path.remove(".frozen")
+        sys.path.insert(0, ".frozen")
 
 
 def _launch_recovery():

@@ -15,11 +15,14 @@ except Exception:
     except Exception:
         builtins = None
 
-# Ensure '/sd/pinhos' is first on sys.path (ahead of '/' and '/sd')
+# Keep .frozen first on Frozen-Core UF2 (XIP Flash), followed by /sd/pinhos, /, .
 for _p in (".", "/", "/sd/pinhos"):
     if _p in sys.path:
         sys.path.remove(_p)
     sys.path.insert(0, _p)
+if ".frozen" in sys.path:
+    sys.path.remove(".frozen")
+    sys.path.insert(0, ".frozen")
 
 STRIKE_LIMIT = 3
 BOOT_STABLE_MS = 5000
