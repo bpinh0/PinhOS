@@ -188,6 +188,15 @@ class PicoCalcBoard(BoardBase):
         if self._hw is not None:
             self._disp = getattr(self._hw, "display", None)
             self._kb = getattr(self._hw, "keyboard", None)
+            _term = getattr(self._hw, "terminal", None)
+            if _term is not None:
+                try:
+                    if hasattr(_term, "wr"):
+                        _term.wr("\x1b[?25l")
+                    elif hasattr(_term, "write"):
+                        _term.write(b"\x1b[?25l")
+                except Exception:
+                    pass
 
         # Initialize fallback framebuffer if running without native picocalc.display
         if self._disp is None and framebuf is not None:

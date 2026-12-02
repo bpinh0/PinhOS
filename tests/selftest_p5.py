@@ -382,7 +382,8 @@ def test_phase55_polish(root="/sd/pinhos"):
         _assert(cfg.get("idle_dim_s") == 0, "LEFT did not clamp idle_dim_s at 0")
         _um.step_menu_option("set:idle_dim", 1, db, None, cfg=cfg, wrap=False)
         _assert(cfg.get("idle_dim_s") == 30, "RIGHT did not step idle_dim_s to 30")
-        _assert(_um.step_menu_option("cat:set_conn", 1, db, None, cfg=cfg) is None, "Submenu row should no-op on L/R")
+        _assert(_um.step_menu_option("cat:net", 1, db, None, cfg=cfg) is None, "Submenu row should no-op on L/R")
+        _assert(_um.step_menu_option("goto:net", 1, db, None, cfg=cfg) is None, "Link row should no-op on L/R")
         _um = None
         sys.modules.pop("ui._menu_adj", None)
         sys.modules.pop("ui", None)

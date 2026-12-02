@@ -290,7 +290,7 @@ def test_phase3_field_tools(root="/sd/pinhos"):
 
 def test_desktop_home(root="/sd/pinhos"):
     """Gate 11: Desktop Home (GUI+TUI), L/R Quick-Strip, [F1] Help, Theme Schema v2 + 6x8 Fonts & Notes <= 1 KB."""
-    # 1. Verify 6-category Settings tree + NTP resync & WDT log picker on a clean heap, then unload ui.menu
+    # 1. Verify reorganized SYS/CFG/NET menu tree + NTP resync & WDT log picker on a clean heap, then unload ui.menu
     for _k in list(sys.modules):
         if _k in ("ui", "core", "tools", "net", "web", "main", "_pinhos_main") or _k.startswith(("ui.", "core.", "tools.", "net.", "web.")):
             _unload(_k)
@@ -299,20 +299,27 @@ def test_desktop_home(root="/sd/pinhos"):
     set_entry = MENU_TREE.get("settings", ("", ()))
     set_items = set_entry[1] if isinstance(set_entry, tuple) and len(set_entry) >= 2 else ()
     set_ids = [it.get("id") for it in set_items if isinstance(it, dict)]
-    for req in ("cat:set_conn", "cat:set_time", "cat:set_display", "cat:set_bar_snd", "cat:set_power", "cat:set_about"):
+    for req in ("goto:net", "cat:set_display", "cat:set_iface", "cat:set_time", "cat:set_power"):
         _assert(req in set_ids, "Missing settings category: " + req)
-    _assert(len(set_items) == 6, "Expected 6 settings categories, got {}".format(len(set_items)))
+    _assert(len(set_items) == 5, "Expected 5 settings categories, got {}".format(len(set_items)))
     time_items = MENU_TREE.get("set_time", ("", ()))[1]
     _assert(any(it.get("id") == "ntp:resync" for it in time_items), "Missing ntp:resync in set_time")
-    conn_items = MENU_TREE.get("set_conn", ("", ()))[1]
-    _assert(any(it.get("id") == "wifi:softap" for it in conn_items), "Missing wifi:softap in set_conn")
-    _assert(any(it.get("id") == "wifi:softap_fb" for it in conn_items), "Missing wifi:softap_fb in set_conn")
-    _assert(any(it.get("id") == "ota:update" for it in conn_items), "Missing ota:update in set_conn")
-    _assert(any(it.get("id") == "store:open" for it in conn_items), "Missing store:open in set_conn")
+    net_items = MENU_TREE.get("net", ("", ()))[1]
+    net_ids = [it.get("id") for it in net_items if isinstance(it, dict)]
+    for req in ("cat:net_wifi", "cat:net_remote", "cat:net_updates"):
+        _assert(req in net_ids, "Missing net group: " + req)
+    wifi_items = MENU_TREE.get("net_wifi", ("", ()))[1]
+    _assert(any(it.get("id") == "wifi:softap" for it in wifi_items), "Missing wifi:softap in net_wifi")
+    _assert(any(it.get("id") == "wifi:softap_fb" for it in wifi_items), "Missing wifi:softap_fb in net_wifi")
+    upd_items = MENU_TREE.get("net_updates", ("", ()))[1]
+    _assert(any(it.get("id") == "ota:check_update" for it in upd_items), "Missing ota:check_update in net_updates")
+    _assert(any(it.get("id") == "store:open" for it in upd_items), "Missing store:open in net_updates")
     MENU_TREE = None
     set_items = None
     time_items = None
-    conn_items = None
+    net_items = None
+    wifi_items = None
+    upd_items = None
     for _um in ("ui.menu", "ui._menu_net", "ui._menu_adj", "ui._legal_view", "ui"):
         _unload(_um)
 
@@ -386,7 +393,7 @@ def test_desktop_home(root="/sd/pinhos"):
             _assert(dh.get_selected_action() == "cat:toolkit", "Pill 0 action mismatch")
             _assert(ui.handle_key("LEFT", allow_hotkeys=False) == "handled" and dh.strip_sel == 5, "LEFT wrap 0->5 failed")
             ui.render(force=False)
-            _assert(not ui.last_render_full and dh.get_selected_action() == "cat:set_conn", "Pill 5 wrap mismatch")
+            _assert(not ui.last_render_full and dh.get_selected_action() == "cat:net", "Pill 5 wrap mismatch")
             _assert(ui.handle_key("RIGHT", allow_hotkeys=False) == "handled" and dh.strip_sel == 0, "RIGHT wrap 5->0 failed")
             _assert(ui.handle_key("DOWN", allow_hotkeys=False) == "handled" and dh.strip_sel is None, "DOWN unselect failed")
             ui.render(force=False)

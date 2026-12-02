@@ -25,7 +25,7 @@ QUICK_STRIP = (
     ("3", "APPS", "cat:apps"),
     ("4", "SYS", "cat:system"),
     ("5", "CFG", "cat:settings"),
-    ("6", "NET", "cat:set_conn"),
+    ("6", "NET", "cat:net"),
 )
 
 HELP_LINES = (
@@ -284,7 +284,7 @@ class DesktopHome(Widget):
         return self.set_strip_sel(nxt)
 
     def get_selected_action(self):
-        """Return target action ID ('cat:toolkit'..'cat:set_conn') when a pill is highlighted, else None."""
+        """Return target action ID ('cat:toolkit'..'cat:net') when a pill is highlighted, else None."""
         if self.strip_sel is not None and 0 <= self.strip_sel < len(QUICK_STRIP):
             return QUICK_STRIP[self.strip_sel][2]
         return None

@@ -173,7 +173,7 @@ def test_stress_menu_walk(root="/sd/pinhos"):
     try:
         board.poll_key = lambda: "ESC"
         import ui.menu as um
-        for cat in ("toolkit", "files", "apps", "system", "settings", "set_conn", "set_time"):
+        for cat in ("toolkit", "files", "apps", "system", "settings", "net", "set_time"):
             um.open_menu_tree(board, ui, tm, cfg, None, None, manifest, cat, None)
             blk = largest_free(CAP_96K)
             if blk < min_blk:
