@@ -15,14 +15,20 @@ except Exception:
     except Exception:
         builtins = None
 
-# Keep .frozen first on Frozen-Core UF2 (XIP Flash), followed by /sd/pinhos, /, .
+# Keep .frozen first on Frozen-Core UF2 unless an SD .mpy overlay (_pinhos_main.mpy) is deployed.
 for _p in (".", "/", "/sd/pinhos"):
     if _p in sys.path:
         sys.path.remove(_p)
     sys.path.insert(0, _p)
 if ".frozen" in sys.path:
-    sys.path.remove(".frozen")
-    sys.path.insert(0, ".frozen")
+    try:
+        os.stat("/sd/pinhos/_pinhos_main.mpy")
+        _sd_overlay = True
+    except OSError:
+        _sd_overlay = False
+    if not _sd_overlay:
+        sys.path.remove(".frozen")
+        sys.path.insert(0, ".frozen")
 
 STRIKE_LIMIT = 3
 BOOT_STABLE_MS = 5000
@@ -597,6 +603,14 @@ def _sync_status_bar(status_bar, ui, board, manifest, chg_phase=0):
     clk = format_time(board, cfg, with_sec=False)
     right_txt = " ".join([x for x in (wf_txt, clk, bat_txt) if x])
 
+    ble_st = "OFF"
+    _bmod = sys.modules.get("net.ble")
+    if _bmod is not None and hasattr(_bmod, "get_ble_badge_state"):
+        try:
+            ble_st = _bmod.get_ble_badge_state()
+        except Exception:
+            ble_st = "OFF"
+
     status_bar.update(
         title="PinhOS v{}".format(ver),
         mode_label=ui.mode_badge,
@@ -605,6 +619,7 @@ def _sync_status_bar(status_bar, ui, board, manifest, chg_phase=0):
         bat_info=bat_icon,
         serial_link=bool(runtime_state.get("serial_link", False)),
         web_active=bool(runtime_state.get("web_active", False)),
+        ble_state=ble_st,
     )
 
 
@@ -2360,6 +2375,12 @@ def ui_loop(sel_action=0):
                     view.sync(board, boot_state, BOOT_STABLE_MS, True, "Woke from Sleep" if slept else "Sleep Cancelled", "ok", chg_phase=chg_phase)
                     view.render(force=True)
             feed_wdt()
+            _bmod = sys.modules.get("net.ble")
+            if _bmod is not None and hasattr(_bmod, "get_ble_manager"):
+                try:
+                    _bmod.get_ble_manager(board=board).step(board=board)
+                except Exception:
+                    pass
             if runtime_state.get("softap_active"):
                 _sta_req = step_softap_portal()
                 if _sta_req:

@@ -109,6 +109,7 @@ MENU_TREE = {
     )),
     "net": ("Network", (
         {"id": "cat:net_wifi", "label": "Wi-Fi", "badge": ">"},
+        {"id": "ble:open", "label": "Bluetooth", "dyn": "ble_st"},
         {"id": "cat:net_remote", "label": "Remote Access", "badge": ">"},
         {"id": "cat:net_updates", "label": "Updates & Store", "badge": ">"},
     )),
@@ -152,6 +153,8 @@ _SEARCH_ALIASES = (
     ("clock", "time"),
     ("volume", "sound"),
     ("update", "ota"),
+    ("ble", "bluetooth"),
+    ("hid", "bluetooth"),
 )
 
 _SEARCH_CAP = 8
@@ -292,6 +295,23 @@ def _dyn_badge(tag, board, ui, manifest, cfg=None):
             return st["ip"][:15] if st.get("connected") else "OFF"
         except Exception:
             return "OFF"
+    if tag == "ble_st":
+        try:
+            import sys
+            bmod = sys.modules.get("net.ble")
+            if bmod is not None and hasattr(bmod, "get_ble_badge_state"):
+                bst = str(bmod.get_ble_badge_state() or "OFF").upper()
+                if bst == "CONNECTED":
+                    return "CONN >"
+                if bst == "SCANNING":
+                    return "SCAN >"
+                if bst == "CONNECTING":
+                    return "PAIR >"
+                if bst == "IDLE":
+                    return "IDLE >"
+        except Exception:
+            pass
+        return ">"
     if tag == "softap_st":
         try:
             from net.wifi import get_wifi_manager
@@ -480,6 +500,22 @@ def _wifi_saved_menu(board, ui, sb, lm, fb, cfg=None):
         gc.collect()
 
 
+def _open_ble_menu(board, ui, sb, lm, fb, cfg=None):
+    import sys
+    gc.collect()
+    import ui._ble_menu as _bm
+    try:
+        return _bm.open_ble_menu(board, ui, sb, lm, fb, cfg=cfg)
+    finally:
+        _bm = None
+        try:
+            from core.memutil import unload_module
+            unload_module("ui._ble_menu")
+        except Exception:
+            sys.modules.pop("ui._ble_menu", None)
+        gc.collect()
+
+
 def step_menu_option(aid, step, board, ui, cfg=None, wrap=False):
     import sys
     import ui._menu_adj as _ma
@@ -620,15 +656,19 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         right_s = " ".join([x for x in (wf_txt, bat_txt) if x])
         lnk = False
         web_on = False
+        ble_st = "OFF"
         try:
             import sys
             m = sys.modules.get("main")
             if m and isinstance(getattr(m, "runtime_state", None), dict):
                 lnk = bool(m.runtime_state.get("serial_link"))
                 web_on = bool(m.runtime_state.get("web_active"))
+            bmod = sys.modules.get("net.ble")
+            if bmod is not None and hasattr(bmod, "get_ble_badge_state"):
+                ble_st = bmod.get_ble_badge_state()
         except Exception:
             pass
-        sb.update(title=crumb, mode_label=ui.mode_badge, right_text=right_s, wifi_level=wf_lvl, bat_info=bat_icon, serial_link=lnk, web_active=web_on)
+        sb.update(title=crumb, mode_label=ui.mode_badge, right_text=right_s, wifi_level=wf_lvl, bat_info=bat_icon, serial_link=lnk, web_active=web_on, ble_state=ble_st)
         return bat
 
     def _net_header():
@@ -916,6 +956,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                     status_msg, status_kind = _wifi_scan_and_connect(board, ui, sb, lm, fb, cfg=cfg); _sync(force=True)
                 elif aid == "wifi:saved":
                     status_msg, status_kind = _wifi_saved_menu(board, ui, sb, lm, fb, cfg=cfg); _sync(force=True)
+                elif aid == "ble:open":
+                    status_msg, status_kind = _open_ble_menu(board, ui, sb, lm, fb, cfg=cfg); _sync(force=True)
                 elif aid == "wifi:auto":
                     from net.wifi import get_wifi_manager
                     wm = get_wifi_manager()

@@ -42,8 +42,8 @@ def largest_free(cap=98304, step=1024):
 
 
 _TRANSIENT_MODS = (
-    "ui.menu", "ui._menu_net", "ui._menu_adj", "ui._quick_settings", "ui._log_view", "ui._legal_view", "ui.qr",
-    "ui._store", "ui._wizard", "core.ota", "net.sync", "web.captive",
+    "ui.menu", "ui._menu_net", "ui._ble_menu", "ui._menu_adj", "ui._quick_settings", "ui._log_view", "ui._legal_view", "ui.qr",
+    "ui._store", "ui._wizard", "core.ota", "net.sync", "net._ble_scan", "web.captive",
     "core.sandbox", "boards.generic_spi", "ui.fonts_ext",
 )
 

@@ -76,8 +76,12 @@ class BoardBase:
         self.config = config or {}
         self.initialized = False
         self._input_queue = []
-        self._max_queue = 32
+        self._max_queue = 64
         self._modifiers = MOD_NONE
+        self._ble_modifiers = MOD_NONE
+        self._ble_hid_decoder = None
+        self._ble_pump = None
+        self._last_pointer = None
         self._backlight_pct = int(self.config.get("lcd_brightness", 80))
         self._kb_backlight_pct = int(self.config.get("kb_brightness", 60))
         self._idle_dim_s = int(self.config.get("idle_dim_s", 120))
@@ -206,14 +210,67 @@ class BoardBase:
 
     def get_event(self):
         """Pop the next input event dict from the queue, polling hardware first if empty."""
+        if self._ble_pump is not None:
+            try:
+                self._ble_pump()
+            except Exception:
+                pass
         if not self._input_queue:
             self.poll_input()
         if self._input_queue:
             evt = self._input_queue.pop(0)
             if isinstance(evt, dict) and "modifiers" in evt:
-                self._modifiers = int(evt["modifiers"])
+                if evt.get("source") == "ble":
+                    self._ble_modifiers = int(evt["modifiers"])
+                else:
+                    self._modifiers = int(evt["modifiers"])
             return evt
         return None
+
+    def set_ble_pump(self, cb):
+        """Register or clear a non-blocking BLE HID report drain callback."""
+        self._ble_pump = cb
+
+    def _get_ble_decoder(self):
+        if self._ble_hid_decoder is None:
+            from boards.hid import BleHidDecoder
+            self._ble_hid_decoder = BleHidDecoder()
+        return self._ble_hid_decoder
+
+    def push_ble_hid_keyboard(self, report):
+        """Normalize a BLE HID keyboard report and enqueue key events via push_event()."""
+        dec = self._get_ble_decoder()
+        events = dec.decode_keyboard_report(report)
+        self._ble_modifiers = dec.modifiers
+        for evt in events:
+            self.push_event(evt)
+        return len(events)
+
+    def push_ble_hid_mouse(self, report):
+        """Normalize a BLE HID mouse/trackball report and enqueue pointer delta via push_event()."""
+        dec = self._get_ble_decoder()
+        evt = dec.decode_mouse_report(report)
+        if evt is not None:
+            self._last_pointer = evt
+            self.push_event(evt)
+            return 1
+        return 0
+
+    def clear_ble_input(self):
+        """Immediately clear any BLE-held modifiers and pressed keys on disconnect."""
+        self._ble_modifiers = MOD_NONE
+        if self._ble_hid_decoder is not None:
+            self._ble_hid_decoder.reset()
+        # Drop any pending BLE events whose modifiers might be stale
+        if self._input_queue:
+            self._input_queue = [
+                e for e in self._input_queue
+                if not (isinstance(e, dict) and e.get("source") == "ble")
+            ]
+
+    def get_last_pointer(self):
+        """Return the most recent normalized pointer/trackball event dict or None."""
+        return self._last_pointer
 
     def _now_ms(self):
         return time.ticks_ms() if hasattr(time, "ticks_ms") else int(time.time() * 1000)
@@ -260,13 +317,24 @@ class BoardBase:
     def read_key(self):
         """Return the next key string (e.g. 'UP', 'ENTER', 'F1', 'A') or None.
         Auto-dims after idle_dim_s and wakes+swallows the first keypress when dimmed (#98)."""
-        evt = self.get_event()
-        if evt and evt.get("type") == "key":
-            self._last_activity_ms = self._now_ms()
-            if self._dimmed:
-                self.wake_from_dim()
-                return None  # Swallow wake keypress so it never triggers an unintended action
-            return evt.get("key")
+        for _ in range(4):
+            evt = self.get_event()
+            if not evt:
+                break
+            etype = evt.get("type")
+            if etype == "key":
+                self._last_activity_ms = self._now_ms()
+                if self._dimmed:
+                    self.wake_from_dim()
+                    return None  # Swallow wake keypress so it never triggers an unintended action
+                return evt.get("key")
+            if etype == "pointer":
+                self._last_pointer = evt
+                self._last_activity_ms = self._now_ms()
+                if self._dimmed:
+                    self.wake_from_dim()
+                continue
+            break
         self.check_idle_dim()
         return None
 
@@ -275,13 +343,16 @@ class BoardBase:
         return self.read_key()
 
     def get_modifiers(self):
-        """Return active modifier bitmask (MOD_SHIFT | MOD_CTRL | MOD_ALT | MOD_SYM)."""
-        return self._modifiers
+        """Return active modifier bitmask (MOD_SHIFT | MOD_CTRL | MOD_ALT | MOD_SYM | MOD_META)."""
+        return self._modifiers | self._ble_modifiers
 
     def clear_input(self):
-        """Clear queued input events and reset transient modifiers."""
+        """Clear queued input events and reset transient modifiers (onboard + BLE)."""
         self._input_queue.clear()
         self._modifiers = MOD_NONE
+        self._ble_modifiers = MOD_NONE
+        if self._ble_hid_decoder is not None:
+            self._ble_hid_decoder.reset()
 
     # --- SPI microSD Storage Contract ---
 

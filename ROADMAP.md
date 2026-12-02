@@ -1,7 +1,7 @@
 # 🌲 PinhOS — Architectural Specification & Engineering Roadmap
 
 > **Target Platform:** ClockworkPi PicoCalc (Raspberry Pi Pico 2W / RP2350 — Dual ARM Cortex-M33 @ 150 MHz, 520 KB SRAM, 4 MB Flash, CYW43439 Wi-Fi 4 + BLE 5.2, 320×320 SPI LCD, I2C STM32 Southbridge, SPI microSD).  
-> **Current Status:** Active Development — `v1.0.0-alpha.5.2.0` (`UF2: 1.0.2-build-02122026`, **Phases 1–5.5 Complete & Verified `12/12` on RP2350 Hardware** — Frozen-Core QSPI XIP Flash UF2 yielding **`~334 KB` free SRAM / `96 KB` contiguous block on boot** & `286K–307K` free across all 12 self-test gates, Blank-SD First-Time Network Installer (`#96`), `32`-slot alarm pool + Core 0 `PRIMASK` unmask (`#72`, `TwoStageWatchdog` `timer` mode), `vtterminal` cursor hidden (`\x1b[?25l`), reorganized **`SYS`/`CFG`/`NET` menus** with **`/` whole-tree live search** & **`Ctrl+S` Quick Settings overlay**, Android-style Desktop Home with real Core 0 CPU %, **SRAM used %** + **`BLK` contiguous telemetry**, `LEFT`/`RIGHT` quick-strip & Settings adjustment, Theme Schema v2 + `6×8` fonts + **Obsidian Amber**, App SDK v1 + `min_os`/`sdk_version` + `.\picocalc.ps1 lint`, `1.00×` DMA/Viper **WAV Audio HAL**, **`PinhOS-Setup` SoftAP Captive Portal + QR**, **Signed Atomic SHA-256 GitHub OTA**, **GitHub App/Theme/Font Store**, Hardened WebPortal IDE, First-Boot Wizard, Auto-Dim, Auto-Start Serial Link, and 43-module `.mpy` deployment; **only Phase 6 (BLE 5.2 HID) remains before `v1.0.0`**).
+> **Current Status:** Active Development — `v1.0.0-alpha.5.6` (`UF2: 1.0.2-build-02122026`, **Phases 1–6 Complete & Verified `13/13` on RP2350 Hardware** — Frozen-Core QSPI XIP Flash UF2 yielding **`~330 KB+` free SRAM / `96 KB` contiguous block on boot**, **BLE 5.2 HID Host & Peripherals** with BTstack SMP Just-Works pairing/bonding, Boot Protocol + normalized `board.push_event()` keyboard/mouse/barcode multiplexer, atomic `<= 1 KB` `/sd/pinhos/ble.json`, Wi-Fi+BLE coexistence, `BLE` StatusBar badge, lazy `NET -> Bluetooth >` (`F1–F5`), `/sd/pinhos/logs/ble.log`, RP2350 `CLEAN_EXIT` WDT fix, **13/13 Self-Test** & **Gates 13–15 + Menu Walk Stress PASS (`96 KB` blk)**, Blank-SD First-Time Network Installer (`#96`), `32`-slot alarm pool + `TwoStageWatchdog`, Obsidian Amber Theme v2 + `6×8` fonts, App SDK v1, `1.00×` DMA/Viper WAV Audio HAL, SoftAP Captive Portal + QR, Signed Atomic SHA-256 GitHub OTA, GitHub App/Theme/Font Store, and Hardened WebPortal IDE; follow-up `#109` for 6-digit Passkey Entry).
 
 ---
 
@@ -210,11 +210,13 @@ def main(ctx):
 
 ---
 
-### Phase 6: Bluetooth 5.2 HID Host & Peripherals (`net/ble.py`)
-- [ ] **6.1 BLE Central & Device Pairing:**
-  - Utilize CYW43439 `ubluetooth` (NimBLE) to scan, pair, bond, and auto-reconnect with standard BLE HID peripherals (full-size keyboards, mini trackballs/mice, wireless barcode/RFID scanners).
-- [ ] **6.2 Unified Input Multiplexer:**
-  - Merge incoming BLE HID keycodes and relative pointer events into the `boards/` input queue so external wireless peripherals work transparently across GUI Mode, TUI Mode, Desktop Home, and all sandboxed apps.
+### Phase 6: Bluetooth 5.2 HID Host & Peripherals (`net/ble.py`, `boards/hid.py`, `ui/_ble_menu.py`) — `v1.0.0-alpha.5.6`
+- [x] **6.1 BLE Central, SMP Pairing & Coexistence (`net/ble.py`, `net/_ble_scan.py`, `firmware/build_uf2.sh`):**
+  - Enabled BTstack SMP pairing & bonding (`MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING=1` + `sm_add_event_handler` / `sm_just_works_confirm`) in the RP2350 Frozen-Core UF2 to scan, pair, bond, and auto-reconnect with standard BLE HID over GATT (`0x1812`) peripherals (keyboards, mice/trackballs, wireless barcode/RFID scanners; Passkey Entry tracked in `#109`).
+  - Atomic `<= 1 KB` `/sd/pinhos/ble.json` bond persistence (bounded `MAX_BONDS=6`, corruption tolerant, WebPortal read-denied), CYW43439 Wi-Fi+BLE windowed scan coexistence, WDT feeding, lazy `net._ble_scan` unloading via `core.memutil.unload_module()`, and rotating `/sd/pinhos/logs/ble.log` (in `CTRL+L`).
+- [x] **6.2 Unified Input Multiplexer & UI (`boards/hid.py`, `boards/base.py`, `ui/_ble_menu.py`):**
+  - Normalized BLE HOGP Boot/Report keyboard reports (modifiers, arrows, `ENTER`/`ESC`/`BACKSPACE`/`TAB`, `F1–F5`, ASCII, barcode bursts) and pointer deltas (`dx`/`dy`/`wheel`/`buttons`) into `board.push_event(...)` with immediate BLE modifier/key reset on disconnect.
+  - Added compact `BLE` StatusBar badge (`#10B981` connected, `#F59E0B` scanning/pairing, muted idle, hidden off) and lazy `NET -> Bluetooth >` (`F1:Scan`, `F2:Pair`, `F3:Forget`, `F4:Test`, `F5:Back`) with clean `unload_module()` teardown, verified **13/13** `test -FrozenCore` + **Gates 13–15** `stress -FrozenCore` (`96 KB` blk) and live `R75Pro` BLE keyboard input.
 
 ---
 

@@ -296,3 +296,20 @@ def wifi_saved_menu(board, ui, sb, lm, fb, cfg=None):
             if it:
                 ensure_wifi_country(board, ui, fb, cfg=cfg)
                 return wifi_connect_dialog(board, ui, wm, it["id"], it["pw"], save=False, cfg=cfg)
+
+
+def open_ble_menu(board, ui, sb, lm, fb, cfg=None):
+    """Lazy-load ui._ble_menu (NET -> Bluetooth >) and purge it via unload_module() on exit."""
+    import sys
+    gc.collect()
+    import ui._ble_menu as _bm
+    try:
+        return _bm.open_ble_menu(board, ui, sb, lm, fb, cfg=cfg)
+    finally:
+        _bm = None
+        try:
+            from core.memutil import unload_module
+            unload_module("ui._ble_menu")
+        except Exception:
+            sys.modules.pop("ui._ble_menu", None)
+        gc.collect()
