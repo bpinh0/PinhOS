@@ -134,6 +134,13 @@ def wifi_connect_dialog(board, ui, wm, ssid, pw, save=True, cfg=None):
         return k is not None and str(k).upper() in ("ESC", "Q", "BACK", "BACKSPACE")
 
     def _on_phase(phase, el_s, lim_s, st_code):
+        try:
+            import sys as _s
+            _w = _s.modules.get("__pinhos_wdt__")
+            if _w is not None:
+                _w.feed()
+        except Exception:
+            pass
         dlg.set_content(
             lines=[
                 "Network : " + str(ssid)[:24],
@@ -160,6 +167,19 @@ def wifi_connect_dialog(board, ui, wm, ssid, pw, save=True, cfg=None):
 
     ok, msg = False, "Connect failed"
     try:
+        # Stop any active SoftAP/CaptivePortal cleanly before switching CYW43439 to STA
+        try:
+            import sys as _s
+            _mm = _s.modules.get("main") or _s.modules.get("_pinhos_main")
+            if _mm is not None and getattr(_mm, "runtime_state", {}).get("softap_active"):
+                _mm.stop_softap_portal()
+        except Exception:
+            pass
+        if getattr(wm, "_ap_active", False):
+            try:
+                wm.stop_softap()
+            except Exception:
+                pass
         ok, msg = wm.connect(
             ssid, pw, timeout_s=24,
             cancel_cb=_is_cancel,
