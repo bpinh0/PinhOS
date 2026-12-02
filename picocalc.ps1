@@ -88,6 +88,7 @@ $DeployManifest = @(
     @{ Local = "ui\qr.py";              Remote = "/sd/pinhos/ui/qr.py";             Mpy = $true },
     @{ Local = "ui\_store.py";          Remote = "/sd/pinhos/ui/_store.py";         Mpy = $true },
     @{ Local = "ui\_wizard.py";         Remote = "/sd/pinhos/ui/_wizard.py";        Mpy = $true },
+    @{ Local = "ui\_quick_settings.py"; Remote = "/sd/pinhos/ui/_quick_settings.py"; Mpy = $true },
     @{ Local = "ui\desktop.py";         Remote = "/sd/pinhos/ui/desktop.py";        Mpy = $true },
     @{ Local = "net\__init__.py";       Remote = "/sd/pinhos/net/__init__.py";      Mpy = $true },
     @{ Local = "net\wifi.py";           Remote = "/sd/pinhos/net/wifi.py";          Mpy = $true },

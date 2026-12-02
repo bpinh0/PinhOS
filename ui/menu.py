@@ -138,6 +138,41 @@ MENU_TREE = {
     )),
 }
 
+_SEARCH_NODES = (
+    ("system", "SYS"), ("sys_alerts", "SYS>Alerts"), ("sys_diag", "SYS>Diag"),
+    ("sys_storage", "SYS>Store"), ("sys_about", "SYS>About"), ("sys_power", "SYS>Power"),
+    ("settings", "CFG"), ("set_display", "CFG>Disp"), ("set_iface", "CFG>UI"),
+    ("set_time", "CFG>Time"), ("set_power", "CFG>Power"),
+    ("net", "NET"), ("net_wifi", "NET>WiFi"), ("net_remote", "NET>Rem"), ("net_updates", "NET>Upd"),
+)
+
+_SEARCH_ALIASES = (
+    ("brightness", "backlight"),
+    ("restart", "reboot"),
+    ("clock", "time"),
+    ("volume", "sound"),
+    ("update", "ota"),
+)
+
+_SEARCH_CAP = 8
+
+
+def _norm_search(s):
+    return str(s).lower().replace("-", "").replace(" ", "")
+
+
+def _search_matches_label(nq, label):
+    if not nq:
+        return True
+    nl = _norm_search(label)
+    if nq in nl:
+        return True
+    if len(nq) >= 3:
+        for alias, target in _SEARCH_ALIASES:
+            if (alias.startswith(nq) or nq in alias) and target in nl:
+                return True
+    return False
+
 def _idle_wait(ms=30):
     try:
         import sys
@@ -471,6 +506,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
     status_msg, status_kind = "", "info"
     chg_phase = 0
     menu_ticks = 0
+    search_q = None  # None = normal menu mode, str = active "/" filter query
+    search_sel = 0
 
     def _title(nid):
         if nid == "apps":
@@ -479,6 +516,59 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
             return "Theme"
         ent = MENU_TREE.get(nid)
         return ent[0] if ent else nid
+
+    def _row_hidden(nid, rid, ntp_on=None, ap_on=None):
+        if nid == "set_time" and rid in ("rtc:date", "rtc:time"):
+            if ntp_on is None:
+                ntp_on = bool(cfg.get("ntp_auto", True) if cfg else True)
+            return ntp_on
+        if nid == "net_wifi" and rid == "wifi:softap_fb":
+            if ap_on is None:
+                try:
+                    from net.wifi import get_wifi_manager
+                    ap_on = bool(get_wifi_manager().softap_active)
+                except Exception:
+                    ap_on = False
+            return not ap_on
+        return False
+
+    def _search_items(query):
+        nq = _norm_search(query)
+        ntp_on = bool(cfg.get("ntp_auto", True) if cfg else True)
+        ap_on = False
+        try:
+            from net.wifi import get_wifi_manager
+            ap_on = bool(get_wifi_manager().softap_active)
+        except Exception:
+            ap_on = False
+        found = []
+        for nid, crumb in _SEARCH_NODES:
+            ent = MENU_TREE.get(nid)
+            if not ent:
+                continue
+            for r in ent[1]:
+                rid = r["id"]
+                if rid.startswith("goto:") or (rid.startswith("cat:") and rid != "cat:set_theme"):
+                    continue
+                if _row_hidden(nid, rid, ntp_on=ntp_on, ap_on=ap_on):
+                    continue
+                lbl = r["label"]
+                if _search_matches_label(nq, lbl):
+                    b_val = _dyn_badge(r["dyn"], board, ui, manifest, cfg) if "dyn" in r else crumb
+                    found.append({"id": rid, "label": lbl, "badge": b_val, "_crumb": crumb})
+                    if len(found) >= _SEARCH_CAP:
+                        break
+            if len(found) >= _SEARCH_CAP:
+                break
+        # Disambiguate identical labels by showing breadcrumb for both
+        lbl_counts = {}
+        for item in found:
+            lbl_counts[item["label"]] = lbl_counts.get(item["label"], 0) + 1
+        for item in found:
+            if lbl_counts.get(item["label"], 0) > 1:
+                item["badge"] = item["_crumb"]
+            item.pop("_crumb", None)
+        return found or [{"id": "", "label": "(No matching items)", "badge": ""}]
 
     def _items(nid):
         if nid == "apps":
@@ -489,25 +579,23 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
             for t in theme_mgr.list_themes():
                 lbl = " ".join([w[0].upper() + w[1:] for w in str(t).split("_") if w])
                 rows.append({"id": "theme:" + str(t), "label": lbl, "badge": "[*]" if t == act else ""})
-            rows.append({"id": "sync:themes", "label": "Sync Themes (GitHub)", "badge": "[SYNC]"})
+            rows.append({"id": "sync:themes", "label": "Sync Themes (GitHub)", "badge": ""})
             return rows
         ent = MENU_TREE.get(nid)
         if not ent:
             return []
-        rows = []
-        hide_manual_rtc = (nid == "set_time") and bool(cfg.get("ntp_auto", True) if cfg else True)
-        hide_softap_fb = False
+        ntp_on = bool(cfg.get("ntp_auto", True) if cfg else True) if nid == "set_time" else None
+        ap_on = None
         if nid == "net_wifi":
             try:
                 from net.wifi import get_wifi_manager
-                hide_softap_fb = not bool(get_wifi_manager().softap_active)
+                ap_on = bool(get_wifi_manager().softap_active)
             except Exception:
-                hide_softap_fb = True
+                ap_on = False
+        rows = []
         for r in ent[1]:
             rid = r["id"]
-            if hide_manual_rtc and rid in ("rtc:date", "rtc:time"):
-                continue
-            if hide_softap_fb and rid == "wifi:softap_fb":
+            if _row_hidden(nid, rid, ntp_on=ntp_on, ap_on=ap_on):
                 continue
             rows.append({
                 "id": rid,
@@ -558,16 +646,25 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         return "Network | Disconnected"
 
     def _sync(force=True):
+        nonlocal search_sel
         nid, sel = stack[-1]
         crumb = " > ".join([_title(f[0]) for f in stack])
-        its = _items(nid)
-        sel = max(0, min(sel, max(0, len(its) - 1)))
-        stack[-1][1] = sel
         ui.clear_widgets(); ui.add_widget(sb); ui.add_widget(lm); ui.add_widget(fb); ui.set_focus(lm)
-        _update_sb(crumb)
-        lm.title = _net_header() if nid == "net" else _title(nid).upper()
-        lm.set_items(its, selected=sel)
-        fb.update(status=status_msg or crumb, status_kind=status_kind, hints=hints)
+        if search_q is not None:
+            its = _search_items(search_q)
+            search_sel = max(0, min(search_sel, max(0, len(its) - 1)))
+            _update_sb("Search")
+            lm.title = ("SEARCH: " + search_q)[:34] if search_q else "SEARCH MENU"
+            lm.set_items(its, selected=search_sel)
+            fb.update(status="FILTER: {}_".format(search_q[-24:]), status_kind="info", hints="Type:Filter  ENT:Run  ESC:Close")
+        else:
+            its = _items(nid)
+            sel = max(0, min(sel, max(0, len(its) - 1)))
+            stack[-1][1] = sel
+            _update_sb(crumb)
+            lm.title = _net_header() if nid == "net" else _title(nid).upper()
+            lm.set_items(its, selected=sel)
+            fb.update(status=status_msg or crumb, status_kind=status_kind, hints="UP/DN:Sel ENT:Open /:Find ESC:Back")
         ui.render(force=force)
 
     _sync(force=True); board.clear_input()
@@ -623,6 +720,50 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                 except Exception:
                     pass
                 continue
+            if search_q is None and k == "/" and not ctrl:
+                search_q = ""
+                search_sel = 0
+                board.beep(1200, 8)
+                _sync(force=True)
+                continue
+            if search_q is not None:
+                if ku == "ESC":
+                    board.beep(900, 10)
+                    search_q = None
+                    search_sel = 0
+                    status_msg, status_kind = "", "info"
+                    _sync(force=True)
+                    continue
+                if ku == "BACKSPACE":
+                    if search_q:
+                        search_q = search_q[:-1]
+                        search_sel = 0
+                        _sync(force=True)
+                    continue
+                if ku in ("UP", "DOWN"):
+                    if ui.handle_key(ku, allow_hotkeys=False):
+                        search_sel = lm.selected; board.beep(1100, 8); ui.render(force=False)
+                    continue
+                if ku in ("LEFT", "RIGHT"):
+                    it = lm.get_selected_item()
+                    if isinstance(it, dict) and it.get("id"):
+                        _adj = step_menu_option(it["id"], (-1 if ku == "LEFT" else 1), board, ui, cfg=cfg, wrap=False)
+                        if _adj is not None:
+                            board.beep(1250 if ku == "RIGHT" else 1050, 8)
+                            status_msg, status_kind = _adj
+                            _sync(force=True)
+                    continue
+                if ku not in ("ENTER", "RETURN") and len(k) == 1 and " " <= k <= "~" and not ctrl:
+                    if len(search_q) < 20:
+                        search_q += k
+                        search_sel = 0
+                        _sync(force=True)
+                    continue
+                if ku not in ("ENTER", "RETURN"):
+                    continue
+                # ENTER on a search match: close search mode, then fall through to normal handler
+                search_q = None
+                search_sel = 0
             if ku in ("ESC", "BACK", "BACKSPACE"):
                 board.beep(900, 10); stack.pop(); status_msg, status_kind = "", "info"
                 if stack:
@@ -641,11 +782,12 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                         status_msg, status_kind = _adj
                         _sync(force=True)
                 continue
-            if ku in ("ENTER", "SPACE", " "):
+            if ku in ("ENTER", "RETURN", "SPACE", " "):
                 it = lm.get_selected_item()
                 if not isinstance(it, dict) or not it.get("id"):
+                    _sync(force=True)
                     continue
-                aid = it["id"]; stack[-1][1] = lm.selected; board.beep(1350, 12)
+                aid = it["id"]; board.beep(1350, 12)
                 _adj = step_menu_option(aid, 1, board, ui, cfg=cfg, wrap=True)
                 if _adj is not None:
                     status_msg, status_kind = _adj; _sync(force=True)
