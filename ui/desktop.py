@@ -43,6 +43,17 @@ HELP_LINES = (
 )
 
 
+HELP_LINES_COMPACT = (
+    "Fn+1..0 = F1..F10  Fn+;.,/ = Arrows",
+    "Fn+` or BtnA = ESC   1-6 = Category",
+    "Fn1:Help Fn2:Thm Fn3:UI Fn4:Cfg",
+    "Fn5:Note  S+Fn6:Web  S+Fn7:LNK",
+    "S+Fn8:Mouse S+Fn9:Edit S+Fn0:Test",
+    "ENT:Open Drawer  ^V:Grid/List",
+    "^P:Shot ^L:Logs ^Z:Sleep ^B:Shell",
+)
+
+
 def _ticks_ms():
     return time.ticks_ms() if hasattr(time, "ticks_ms") else int(time.time() * 1000)
 
@@ -73,11 +84,14 @@ def show_help_dialog(board, ui):
     """
     if board is None or ui is None:
         return False
+    from ui.widgets import dialog_bounds
+    dx, dy, dw, dh = dialog_bounds(board, pref_w=304, pref_h=248)
+    compact = (getattr(board, "display_width", 320) < 280) or (getattr(board, "display_height", 320) < 200)
     dlg = Dialog(
-        8, 24, 304, 248,
+        dx, dy, dw, dh,
         title="PINHOS KEYBOARD HELP",
-        lines=HELP_LINES,
-        footer="[F1 / ENTER / ESC] Close Help",
+        lines=HELP_LINES_COMPACT if compact else HELP_LINES,
+        footer="[ENT/ESC] Close" if compact else "[F1 / ENTER / ESC] Close Help",
         kind="info",
     )
     ui.add_widget(dlg)
@@ -616,9 +630,101 @@ class DesktopHome(Widget):
             bl_sd = "BL:{}% | SD:{}".format(self.lcd_bl, self.sd_free_lbl)
             self._draw_telem_row(b, "bl_sd", bl_sd[:23], lx + 6, y6, row_w, c_mut, c_surf, full)
 
+    def _render_compact(self, b, theme, is_tui, full=True):
+        """Compact single-pane DesktopHome layout for small landscape displays (e.g. 240x135)."""
+        c_bg = theme.color("bg")
+        c_surf = theme.color("bg" if is_tui else "surface")
+        c_bdr = theme.color("border")
+        c_foc = theme.color("border_focus", default="accent")
+        c_acc = theme.color("accent")
+        c_txt = theme.color("text")
+        c_mut = theme.color("text_muted")
+        c_sbg = theme.color("sel_bg")
+        c_sfg = theme.color("sel_fg")
+        c_ok = theme.color("ok")
+        c_inf = theme.color("info")
+        c_wrn = theme.color("warn")
+        c_err = theme.color("err")
+
+        b.fill_rect(self.x, self.y, self.w, self.h, c_bg)
+
+        # 1. Compact 15px Quick Category Strip (6 pills spanning self.w)
+        n_pills = len(QUICK_STRIP)
+        gap = 2
+        cw = max(24, (self.w - 4 - gap * (n_pills - 1)) // n_pills)
+        sx = self.x + 2
+        sy = self.y + 1
+        sh = 14
+        short_lbls = ("TL", "FL", "AP", "SY", "CF", "NT")
+        for idx, (num, _lbl, _act) in enumerate(QUICK_STRIP):
+            is_sel = (idx == self.strip_sel)
+            tag = "{}:{}".format(num, short_lbls[idx] if cw < 42 else _lbl[:3])
+            b.fill_rect(sx, sy, cw, sh, c_sbg if is_sel else c_surf)
+            b.rect(sx, sy, cw, sh, c_foc if is_sel else c_bdr)
+            tx = sx + max(2, (cw - len(tag) * 6) // 2)
+            b.text(tag[:max(1, (cw - 2) // 6)], tx, sy + 3, c_sfg if is_sel else (c_acc if idx == 0 else c_txt))
+            sx += cw + gap
+
+        # 2. Single-pane compact Telemetry card with RAM & CPU progress bars (no Notes on small screens)
+        cy = sy + sh + 2
+        ch = max(30, (self.y + self.h) - cy - 1)
+        cx, cw_card = self.x + 2, self.w - 4
+        bar_style = theme.style_token("bar_style", "solid") if hasattr(theme, "style_token") else "solid"
+        b.fill_rect(cx, cy, cw_card, ch, c_surf)
+        b.rect(cx, cy, cw_card, ch, c_bdr)
+
+        col2_x = cx + (cw_card // 2) + 2
+        max_c1 = max(8, (cw_card // 2 - 6) // 6)
+        max_c2 = max(8, (cw_card - (col2_x - cx) - 4) // 6)
+        max_full = max(12, (cw_card - 8) // 6)
+
+        bar_x = cx + 28
+        stat_w = 64
+        bar_w = max(40, cw_card - 32 - stat_w)
+        stat_x = bar_x + bar_w + 4
+
+        ry = cy + 4
+        if ry + 9 <= cy + ch:
+            _rup = max(0, min(100, (self.ram_hist[-1] // 10) if self.ram_hist else 0))
+            ram_col = c_err if _rup >= 85 else (c_wrn if _rup >= 70 else c_inf)
+            b.text("RAM", cx + 4, ry, c_inf)
+            draw_styled_bar(b, bar_x, ry, bar_w, 8, _rup, ram_col, c_bg, c_bdr, style=bar_style, is_tui=is_tui)
+            b.text("{:>2}% {:>3}K".format(_rup, self.free_kb)[:10], stat_x, ry, c_txt)
+        ry += 12
+        if ry + 9 <= cy + ch:
+            _cup = max(0, min(100, int(self.cpu_pct)))
+            cpu_col = c_err if _cup >= 85 else (c_wrn if _cup >= 65 else c_ok)
+            b.text("CPU", cx + 4, ry, c_txt)
+            draw_styled_bar(b, bar_x, ry, bar_w, 8, _cup, cpu_col, c_bg, c_bdr, style=bar_style, is_tui=is_tui)
+            b.text("{:>2}% {:>3}M".format(_cup, self.cpu_mhz)[:10], stat_x, ry, c_txt)
+        ry += 13
+        if ry + 9 <= cy + ch:
+            b.hline(cx + 3, ry - 3, cw_card - 6, c_bdr)
+            bat_col = c_ok if self.bat_chg else (c_err if self.bat_pct <= self.bat_crit_pct else (c_wrn if self.bat_pct <= self.bat_warn_pct else c_ok))
+            b.text("BAT {}% {}".format(self.bat_pct, "CHG" if self.bat_chg else "")[:max_c1], cx + 4, ry, bat_col)
+            blk_col = c_ok if self.blk_kb >= 32 else (c_wrn if self.blk_kb >= 16 else c_err)
+            b.text("BLK {}K".format(self.blk_kb)[:max_c2], col2_x, ry, blk_col)
+        ry += 12
+        if ry + 9 <= cy + ch:
+            wf_s = "IP {}".format(self.wifi_ip) if self.wifi_ok else "WiFi OFF"
+            b.text(wf_s[:max_c1], cx + 4, ry, c_ok if self.wifi_ok else c_mut)
+            b.text(("WEB ON" if self.web_on else "WEB OFF")[:max_c2], col2_x, ry, c_ok if self.web_on else c_mut)
+        ry += 13
+        if ry + 9 <= cy + ch:
+            b.hline(cx + 3, ry - 3, cw_card - 6, c_bdr)
+            if self.strip_sel is not None and 0 <= self.strip_sel < len(QUICK_STRIP):
+                num, lbl, _ = QUICK_STRIP[self.strip_sel]
+                call_s = "[ENT] Open {}:{}  [L/R] Cat".format(num, lbl)
+            else:
+                call_s = "[ENT] Drawer [1-6] Cat [Fn1] Help"
+            b.text(call_s[:max_full], cx + 4, ry, c_acc)
+
     def _render(self, backend, theme, full=True):
         b = backend.board
         is_tui = (getattr(backend, "mode", "gui") == "tui")
+        if self.w < 280 or self.h < 160:
+            self._render_compact(b, theme, is_tui, full=full)
+            return
         cy = self.y + 25
         ch = max(140, self.h - 50)
         lw = 154

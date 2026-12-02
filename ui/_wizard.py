@@ -31,7 +31,7 @@ def run_first_boot_wizard(board, ui, cfg=None, start_softap_cb=None):
       Step 2: Optional PinhOS-Setup SoftAP + QR Wi-Fi pairing or skip to Desktop.
     Returns True when completed (setup_complete=True saved atomically <= 1 KB).
     """
-    from ui.widgets import Dialog
+    from ui.widgets import Dialog, dialog_bounds
 
     tf = str(cfg.get("time_format", "24h") if cfg else "24h").lower()
     df = str(cfg.get("date_format", "YMD") if cfg else "YMD").upper()
@@ -51,7 +51,8 @@ def run_first_boot_wizard(board, ui, cfg=None, start_softap_cb=None):
             "Use UP/DN & LEFT/RIGHT.",
         ]
 
-    dlg = Dialog(14, 56, 292, 184, title="PINHOS FIRST-BOOT SETUP", lines=_step1_lines(), footer="[ENTER] Next  [ESC] Skip", kind="info")
+    dx, dy, dw, dh = dialog_bounds(board, pref_w=292, pref_h=184)
+    dlg = Dialog(dx, dy, dw, dh, title="PINHOS FIRST-BOOT SETUP", lines=_step1_lines(), footer="[ENTER] Next  [ESC] Skip", kind="info")
     ui.add_widget(dlg)
     ui.render(force=True)
     board.clear_input()

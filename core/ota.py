@@ -131,9 +131,11 @@ def _open_tls_socket(host, port=443, timeout_s=4):
     _feed_wdt()
     try:
         try:
-            # MicroPython RP2350 native mbedTLS module (TLS 1.2+ by default)
+            # MicroPython native mbedTLS module (TLS 1.2+ by default)
             import tls
             ctx = tls.SSLContext(tls.PROTOCOL_TLS_CLIENT)
+            if hasattr(tls, "CERT_NONE"):
+                ctx.verify_mode = tls.CERT_NONE
         except ImportError:
             import ssl
             ctx = ssl.create_default_context()

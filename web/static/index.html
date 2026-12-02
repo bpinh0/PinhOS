@@ -34,13 +34,13 @@
 <section id="tab-studio" class="tab-panel studio-grid">
   <div class="card screen-card">
     <div class="card-head">
-      <span>LIVE DEVICE SCREEN (320x320)</span>
+      <span id="live-title">LIVE DEVICE SCREEN</span>
       <button id="btn-shot" class="btn sm amber">Capture Screen</button>
     </div>
     <div class="screen-stage">
       <div class="bezel">
-        <img id="live-img" alt="Click Capture Screen" width="320" height="320">
-        <div id="live-empty" class="live-empty">Click <b>Capture Screen</b> to grab live PicoCalc display</div>
+        <img id="live-img" alt="Click Capture Screen">
+        <div id="live-empty" class="live-empty">Click <b>Capture Screen</b> to grab live display</div>
       </div>
     </div>
     <div class="vpad-wrap">
@@ -135,7 +135,7 @@ PinhOS&gt; _</pre>
       <a id="bmp-dl" class="btn sm amber hidden" download>Download BMP</a>
     </div>
     <div class="bmp-stage">
-      <img id="bmp-img" class="hidden" width="320" height="320" alt="Screenshot">
+      <img id="bmp-img" class="hidden" style="max-width:100%;height:auto;image-rendering:pixelated;" alt="Screenshot">
       <div id="bmp-empty" class="muted">Click any .bmp in screenshots/ to preview, or click .py/.json/.txt to edit in App Studio.</div>
     </div>
   </div>

@@ -729,6 +729,8 @@ class WebServer:
             "version": str(self.manifest.get("version", "1.0.0-alpha.5.6")),
             "firmware_version": str(self.manifest.get("firmware_version", "")),
             "board": str(b.id) if b else "unknown",
+            "display_w": int(getattr(b, "display_width", 320)) if b else 320,
+            "display_h": int(getattr(b, "display_height", 320)) if b else 320,
             "root": self.root,
             "port": self.port,
         })

@@ -345,30 +345,47 @@ class WifiManager:
             if ap.active():
                 ap.active(False)
                 _sleep_ms(200)
-            # Configure SSID + open/WPA2 security BEFORE activating AP_IF
-            if password:
-                try:
-                    ap.config(ssid=self._ap_ssid, key=str(password))
-                except Exception:
-                    ap.config(essid=self._ap_ssid, password=str(password))
-            else:
-                try:
-                    ap.config(ssid=self._ap_ssid, security=0)
-                except Exception:
+            # Configure SSID + open/WPA2 security (RP2350 prefers pre-active; ESP32 requires active(True) first)
+            def _cfg_ap():
+                if password:
                     try:
-                        ap.config(essid=self._ap_ssid, security=0)
+                        ap.config(ssid=self._ap_ssid, key=str(password))
                     except Exception:
-                        ap.config(essid=self._ap_ssid)
-            # Set static AP IP/subnet BEFORE ap.active(True) so lwIP dhcpserver binds to it
+                        try:
+                            ap.config(essid=self._ap_ssid, password=str(password))
+                        except Exception:
+                            ap.config(ssid=self._ap_ssid, password=str(password))
+                else:
+                    try:
+                        ap.config(ssid=self._ap_ssid, authmode=0)
+                    except Exception:
+                        try:
+                            ap.config(ssid=self._ap_ssid, security=0)
+                        except Exception:
+                            try:
+                                ap.config(essid=self._ap_ssid, authmode=0)
+                            except Exception:
+                                ap.config(essid=self._ap_ssid)
+
+            _pre_ok = False
             try:
-                ap.ifconfig((self._ap_ip, SOFTAP_MASK, self._ap_ip, self._ap_ip))
-            except Exception as e:
-                softap_log("AP pre-ifconfig note: " + str(e)[:48])
+                _cfg_ap()
+                _pre_ok = True
+            except Exception:
+                _pre_ok = False
+            # Set static AP IP/subnet BEFORE ap.active(True) on RP2350 so lwIP dhcpserver binds to it
+            if _pre_ok:
+                try:
+                    ap.ifconfig((self._ap_ip, SOFTAP_MASK, self._ap_ip, self._ap_ip))
+                except Exception as e:
+                    softap_log("AP pre-ifconfig note: " + str(e)[:48])
             ap.active(True)
             t0 = _ticks_ms()
             while (not ap.active()) and _ticks_diff(_ticks_ms(), t0) < 2000:
                 _sleep_ms(50)
             _sleep_ms(300)
+            if not _pre_ok:
+                _cfg_ap()
             # Disable CYW43439 power-save so DHCP DISCOVER / ARP / DNS never drop
             try:
                 ap.config(pm=getattr(ap, "PM_NONE", 0xA11140))

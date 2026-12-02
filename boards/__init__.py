@@ -70,6 +70,10 @@ def create_board(profile=None, config=None):
     cfg = config if isinstance(config, dict) else {}
     chosen = (profile or cfg.get("board") or DEFAULT_BOARD_PROFILE).strip().lower()
 
+    if chosen in ("cardputer_adv", "cardputer", "m5_cardputer_adv"):
+        from boards.cardputer_adv import CardputerAdvBoard
+        return CardputerAdvBoard(cfg)
+
     if chosen in ("generic_spi", "generic", "cardkb", "st7789", "ili9341"):
         from boards.generic_spi import GenericSPIBoard
         return GenericSPIBoard(cfg)

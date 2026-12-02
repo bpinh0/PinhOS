@@ -81,6 +81,18 @@
     if (!force && state.busy > 0) return;
     try {
       const d = await apiJson("/api/status");
+      const dw = Number(d.display_w || 320);
+      const dh = Number(d.display_h || 320);
+      state.dispW = dw;
+      state.dispH = dh;
+      const lt = $("live-title");
+      if (lt) lt.textContent = `LIVE DEVICE SCREEN (${dw}x${dh})`;
+      const li = $("live-img");
+      if (li) {
+        const scale = dw <= 240 ? 2 : 1;
+        li.style.width = `${dw * scale}px`;
+        li.style.height = "auto";
+      }
       $("ver-badge").textContent = "v" + (d.version || "1.0.0-alpha.5.6");
       const fk = Math.round((d.sram_free || 0) / 1024);
       const tk = Math.round((d.sram_total || 532480) / 1024);
@@ -217,7 +229,7 @@
 
   async function captureScreen() {
     try {
-      log("Capturing 320x320 PicoCalc screen...", "SCREEN");
+      log(`Capturing ${state.dispW || 320}x${state.dispH || 320} display...`, "SCREEN");
       const d = await apiJson("/api/screenshot", { method: "POST" });
       const blobUrl = await fetchBlobUrl(d.url + "&t=" + Date.now());
       $("live-img").src = blobUrl;

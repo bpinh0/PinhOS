@@ -3,6 +3,53 @@
 # Zero full-screen framebuffers; zero hardcoded GPIO pins.
 
 
+def viewport_metrics(board_or_w, h=None):
+    """
+    Compute responsive viewport layout metrics from board display dimensions.
+    Preserves exact 320x320 PicoCalc geometry while adapting compactly for small
+    landscape screens such as M5Stack Cardputer-Adv (240x135).
+    """
+    if isinstance(board_or_w, int):
+        w = int(board_or_w)
+        vh = int(h if h is not None else 320)
+    else:
+        w = int(getattr(board_or_w, "display_width", 320) if board_or_w is not None else 320)
+        vh = int(getattr(board_or_w, "display_height", 320) if board_or_w is not None else 320)
+    compact = (w < 280) or (vh < 200)
+    if not compact and w == 320 and vh == 320:
+        return {
+            "w": 320, "h": 320, "compact": False,
+            "sb_h": 20, "fb_h": 44, "fb_y": 276,
+            "body_x": 4, "body_y": 24, "body_w": 312, "body_h": 248,
+            "desk_y": 22, "desk_h": 252,
+        }
+    sb_h = 14 if compact else 20
+    fb_h = 24 if compact else 44
+    fb_y = max(sb_h + 20, vh - fb_h)
+    pad_x = 2 if compact else 4
+    body_y = sb_h + (1 if compact else 4)
+    body_h = max(24, fb_y - body_y - (1 if compact else 4))
+    desk_y = sb_h + (1 if compact else 2)
+    desk_h = max(24, fb_y - desk_y - (1 if compact else 2))
+    return {
+        "w": w, "h": vh, "compact": compact,
+        "sb_h": sb_h, "fb_h": fb_h, "fb_y": fb_y,
+        "body_x": pad_x, "body_y": body_y, "body_w": max(40, w - pad_x * 2), "body_h": body_h,
+        "desk_y": desk_y, "desk_h": desk_h,
+    }
+
+
+def dialog_bounds(board, pref_w=288, pref_h=176):
+    """Return clamped centered (x, y, w, h) for a modal Dialog on any board viewport."""
+    w = int(getattr(board, "display_width", 320) if board is not None else 320)
+    h = int(getattr(board, "display_height", 320) if board is not None else 320)
+    dw = min(int(pref_w), max(80, w - 8))
+    dh = min(int(pref_h), max(64, h - 8))
+    dx = max(2, (w - dw) // 2)
+    dy = max(2, (h - dh) // 2)
+    return dx, dy, dw, dh
+
+
 def draw_pine_logo(board, x, y, col):
     """Draw the iconic 13x14 pixel PinhOS chevron pine-tree logo using board primitives."""
     cx = int(x) + 6
@@ -379,7 +426,11 @@ class ListMenu(Widget):
         self.last_redraw_rows = 0
         self.last_full_redraw = True
 
-    def visible_rows(self, row_h=19, header_h=20):
+    def visible_rows(self, row_h=None, header_h=None):
+        if row_h is None:
+            row_h = 14 if self.h < 140 else 19
+        if header_h is None:
+            header_h = 12 if self.h < 140 else 20
         avail = max(row_h, self.h - header_h - 4)
         return max(1, avail // row_h)
 
