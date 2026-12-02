@@ -33,11 +33,14 @@ class TUIBackend:
         bi = getattr(bar, "bat_info", None)
         lnk = bool(getattr(bar, "serial_link", False))
         web_on = bool(getattr(bar, "web_active", False))
+        ble_st = str(getattr(bar, "ble_state", "OFF") or "OFF").upper()
+        ble_show = ble_st in ("CONNECTED", "SCANNING", "CONNECTING", "IDLE")
         bat_w = 20 if bi is not None else 0
         wf_w = 17 if wl is not None else 0
         lnk_w = 24 if lnk else 0
         web_w = 24 if web_on else 0
-        max_left = max(1, (bar.w - left_x - right_w - bat_w - wf_w - lnk_w - web_w - 6) // 6)
+        ble_w = 24 if ble_show else 0
+        max_left = max(1, (bar.w - left_x - right_w - bat_w - wf_w - lnk_w - web_w - ble_w - 6) // 6)
         t_title = theme.format_header(bar.title) if hasattr(theme, "format_header") else str(bar.title)
 
         b.text(t_title[:max_left], left_x, bar.y + 4, c_acc)
@@ -55,6 +58,17 @@ class TUIBackend:
         if wl is not None:
             cur_x -= 13
             draw_wifi_icon(b, cur_x, bar.y + 3, wl, c_acc, c_bdr)
+            cur_x -= 4
+        if ble_show:
+            cur_x -= 20
+            if ble_st == "CONNECTED":
+                b.fill_rect(cur_x, bar.y + 2, 20, 11, theme.color("ok"))
+                b.text("BLE", cur_x + 1, bar.y + 4, c_bg)
+            elif ble_st in ("SCANNING", "CONNECTING"):
+                b.fill_rect(cur_x, bar.y + 2, 20, 11, theme.color("warn"))
+                b.text("BLE", cur_x + 1, bar.y + 4, c_bg)
+            else:
+                b.text("BLE", cur_x + 1, bar.y + 4, theme.color("text_muted"))
             cur_x -= 4
         if lnk:
             cur_x -= 20

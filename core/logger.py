@@ -314,7 +314,13 @@ class Logger:
             prev = {}
 
         prev_op = str(prev.get("op", "IDLE"))
-        if ((not is_wdt) or self._wdt_reported) and prev_op in ("IDLE", "CLEAN_EXIT", ""):
+        # On RP2350, machine.reset() triggers the silicon watchdog reset register,
+        # so reset_cause() reports WDT_RESET even on intentional clean reboots.
+        if prev_op == "CLEAN_EXIT":
+            self._wdt_reported = True
+            self.clear_breadcrumb("IDLE")
+            return None
+        if ((not is_wdt) or self._wdt_reported) and prev_op in ("IDLE", ""):
             if not prev:
                 self.clear_breadcrumb("IDLE")
             return None

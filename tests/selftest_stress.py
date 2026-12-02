@@ -3,6 +3,22 @@
 
 import gc
 import json
+import os
+import sys
+
+for _p in (".", "/", "/sd/pinhos"):
+    if _p in sys.path:
+        sys.path.remove(_p)
+    sys.path.insert(0, _p)
+if ".frozen" in sys.path:
+    try:
+        os.stat("/sd/pinhos/_pinhos_main.mpy")
+        _sd_overlay = True
+    except OSError:
+        _sd_overlay = False
+    if not _sd_overlay:
+        sys.path.remove(".frozen")
+        sys.path.insert(0, ".frozen")
 
 try:
     import uasyncio as asyncio
@@ -201,12 +217,87 @@ def test_stress_menu_walk(root="/sd/pinhos"):
     return "7 menus+5x theme/mode OK (min_blk={}KB)".format(min_blk // 1024)
 
 
+def test_stress_ble_wifi_coex(root="/sd/pinhos"):
+    """Gate 15: BLE 5.2 HID windowed scan + burst injection + disconnect while WebServer serves HTTP."""
+    import os
+    import sys
+    from boards import get_board, MOD_NONE
+    from core.config import load_version_manifest
+    from core.memutil import largest_free, unload_module
+    from net.ble import BleManager
+    from tests.selftest_p4 import _req_pipe
+    from tests.selftest_p6 import _MockBleRadio, _make_adv
+    from web.server import WebServer
+
+    board = get_board()
+    board.clear_input()
+    manifest = load_version_manifest(root=root)
+    ws = WebServer(board=board, manifest=manifest, root=root, host="0.0.0.0", port=8080)
+    tmp_ble = root.rstrip("/") + "/logs/_stress_ble.json"
+    _quiesce_web()
+    _start_ws(ws)
+    lp = asyncio.get_event_loop()
+    th = {"X-PinhOS-Token": ws.token}
+    try:
+        adv_kb = (1, b"\xAA\xBB\xCC\xDD\xEE\x11", 0, -55, _make_adv("StressKB", 0x1812, 0x03C1))
+        radio = _MockBleRadio(adv_items=[adv_kb])
+        ble = BleManager(cfg_path=tmp_ble, board=board, ble_iface=radio)
+        found = ble.scan(duration_ms=800, hid_only=True)
+        _assert(len(found) == 1 and "net._ble_scan" not in sys.modules, "BLE coex scan/unload failed")
+
+        c1, b1 = lp.run_until_complete(_req_pipe(ws, "GET", "/api/status", hdrs=th))
+        _assert(c1 == 200 and json.loads(b1.decode("utf-8")).get("ok"), "HTTP status during BLE failed")
+
+        ok, _ = ble.connect(found[0]["mac"], addr_type=1, name="StressKB", kind="kb")
+        _assert(ok and ble.connected, "BLE stress connect failed")
+
+        # 24-key barcode burst (3x8-key bursts drained cooperatively, <= MAX_RX_QUEUE=32) + modifier hold + sudden disconnect
+        got = 0
+        for idx in range(24):
+            u = 0x1E + (idx % 10)  # digits 1..0
+            radio.emit_notify(12, bytes([0x00, 0, u, 0, 0, 0, 0, 0]))
+            radio.emit_notify(12, bytes([0x00, 0, 0, 0, 0, 0, 0, 0]))
+            if (idx & 7) == 7:
+                while board.read_key() is not None:
+                    got += 1
+        while board.read_key() is not None:
+            got += 1
+        _assert(got == 24, "Expected 24 barcode keys, got {}".format(got))
+
+        radio.emit_notify(12, bytes([0x03, 0, 0, 0, 0, 0, 0, 0]))  # Ctrl+Shift held
+        ble.drain_reports(board=board)
+        radio.emit_disconnect()
+        _assert(board.get_modifiers() == MOD_NONE, "Modifiers stuck after stress BLE disconnect")
+
+        ws.step(10)
+        c2, _ = lp.run_until_complete(_req_pipe(ws, "GET", "/api/status", hdrs=th))
+        _assert(c2 == 200, "Post-BLE HTTP status failed: {}".format(c2))
+        ble.disable()
+        blk = largest_free(CAP_96K)
+        _assert(blk >= 16384, "largest_free {}B < 16KB after BLE+WiFi coex".format(blk))
+    finally:
+        ws.stop()
+        board.clear_input()
+        for p in (tmp_ble, tmp_ble + ".tmp"):
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+        for mod_name in ("net._ble_scan", "boards.hid", "net.ble", "tests.selftest_p6"):
+            unload_module(mod_name)
+        gc.collect()
+        gc.collect()
+    return "BLE+HTTP coex 24-key burst OK (blk={}KB)".format(blk // 1024)
+
+
 def run_stress(root="/sd/pinhos", deep=False):
     r13 = test_stress_sandbox_20x(root=root)
     gc.collect()
     r14 = test_stress_wifi_web_concurrent(root=root)
     gc.collect()
-    res = {"gate13": r13, "gate14": r14}
+    r15 = test_stress_ble_wifi_coex(root=root)
+    gc.collect()
+    res = {"gate13": r13, "gate14": r14, "gate15": r15}
     if deep:
         res["menu_walk"] = test_stress_menu_walk(root=root)
         gc.collect()

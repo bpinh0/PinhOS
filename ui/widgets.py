@@ -223,7 +223,7 @@ class Widget:
 class StatusBar(Widget):
     """Top status bar showing OS title, UI mode badge, and right-aligned telemetry."""
 
-    def __init__(self, x=0, y=0, w=320, h=20, title="PinhOS", mode_label="GUI", right_text="", wifi_level=None, bat_info=None, serial_link=False, web_active=False):
+    def __init__(self, x=0, y=0, w=320, h=20, title="PinhOS", mode_label="GUI", right_text="", wifi_level=None, bat_info=None, serial_link=False, web_active=False, ble_state="OFF"):
         super().__init__(x, y, w, h, focusable=False)
         self.title = str(title)
         self.mode_label = str(mode_label)
@@ -232,8 +232,9 @@ class StatusBar(Widget):
         self.bat_info = bat_info
         self.serial_link = bool(serial_link)
         self.web_active = bool(web_active)
+        self.ble_state = str(ble_state or "OFF").upper()
 
-    def update(self, title=None, mode_label=None, right_text=None, wifi_level="KEEP", bat_info="KEEP", serial_link="KEEP", web_active="KEEP"):
+    def update(self, title=None, mode_label=None, right_text=None, wifi_level="KEEP", bat_info="KEEP", serial_link="KEEP", web_active="KEEP", ble_state="KEEP"):
         changed = False
         if title is not None:
             s = str(title)
@@ -262,6 +263,11 @@ class StatusBar(Widget):
         if web_active != "KEEP" and bool(web_active) != self.web_active:
             self.web_active = bool(web_active)
             changed = True
+        if ble_state != "KEEP":
+            bs = str(ble_state or "OFF").upper()
+            if bs != self.ble_state:
+                self.ble_state = bs
+                changed = True
         if changed:
             self.mark_dirty(full=True)
         return changed

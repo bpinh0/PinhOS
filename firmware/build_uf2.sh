@@ -69,6 +69,42 @@ open(p, 'w').write(txt.replace(old, new, 1))
 "
 fi
 
+# 5c. Patch extmod/btstack/modbluetooth_btstack.c to register SM event handler & confirm Just-Works pairing
+BTSTACK_C="${BUILD_ROOT}/micropython/extmod/btstack/modbluetooth_btstack.c"
+if ! grep -q 'sm_just_works_confirm' "${BTSTACK_C}"; then
+    python3 -c "
+p = '${BTSTACK_C}'
+txt = open(p).read()
+# 1. Add sm_event_callback_registration right before hci_event_callback_registration
+old_reg = 'static btstack_packet_callback_registration_t hci_event_callback_registration = {'
+new_reg = 'static btstack_packet_callback_registration_t sm_event_callback_registration;\n' + old_reg
+assert old_reg in txt, 'Expected hci_event_callback_registration'
+txt = txt.replace(old_reg, new_reg, 1)
+
+# 2. Register sm_add_event_handler right after hci_add_event_handler
+old_add = 'hci_add_event_handler(&hci_event_callback_registration);'
+new_add = old_add + '\n    sm_event_callback_registration.callback = &btstack_packet_handler_generic;\n    sm_add_event_handler(&sm_event_callback_registration);'
+assert old_add in txt, 'Expected hci_add_event_handler'
+txt = txt.replace(old_add, new_add, 1)
+
+# 3. Auto-confirm Just-Works & Numeric Comparison SM requests for BLE HID keyboards
+old_sm = '} else if (event_type == SM_EVENT_AUTHORIZATION_RESULT ||'
+new_sm = '''} else if (event_type == SM_EVENT_JUST_WORKS_REQUEST) {
+        #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+        sm_just_works_confirm(sm_event_just_works_request_get_handle(packet));
+        #endif
+    } else if (event_type == SM_EVENT_NUMERIC_COMPARISON_REQUEST) {
+        #if MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING
+        sm_numeric_comparison_confirm(sm_event_numeric_comparison_request_get_handle(packet));
+        #endif
+    } else if (event_type == SM_EVENT_AUTHORIZATION_RESULT ||'''
+assert old_sm in txt, 'Expected SM_EVENT_AUTHORIZATION_RESULT'
+txt = txt.replace(old_sm, new_sm, 1)
+open(p, 'w').write(txt)
+print('[PinhOS UF2] Patched BTstack SM Just-Works pairing handler.')
+"
+fi
+
 # 6. Locate PicoCalc User C Module cmake files
 DRIVER_ROOT="${BUILD_ROOT}/PicoCalc-micropython-driver"
 USER_C_MODS=""
@@ -96,6 +132,12 @@ ALARM_POOL_SLOTS="${PICO_ALARM_POOL_MAX_TIMERS:-32}"
 BOARD_CMAKE="${BUILD_ROOT}/micropython/ports/rp2/boards/${BOARD}/mpconfigboard.cmake"
 if ! grep -q 'PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS' "${BOARD_CMAKE}"; then
     printf '\nadd_compile_definitions(PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=%s)\n' "${ALARM_POOL_SLOTS}" >> "${BOARD_CMAKE}"
+fi
+# Enable BTstack SMP pairing & bonding in mpconfigboard.h so QSTR gen + C compiler both see it
+BOARD_H="${BUILD_ROOT}/micropython/ports/rp2/boards/${BOARD}/mpconfigboard.h"
+sed -i '/MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING/d' "${BOARD_CMAKE}"
+if ! grep -q 'MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING' "${BOARD_H}"; then
+    printf '\n#define MICROPY_PY_BLUETOOTH_ENABLE_PAIRING_BONDING (1)\n' >> "${BOARD_H}"
 fi
 
 BUILD_DIR="${BUILD_ROOT}/micropython/ports/rp2/build-${BOARD}-pinhos"

@@ -27,6 +27,7 @@ def _list_logs(log_dir):
         ("wdt.log", "wdt.log (Watchdog)"),
         ("web.log", "web.log"),
         ("softap.log", "softap.log (SoftAP)"),
+        ("ble.log", "ble.log (Bluetooth)"),
     ]
     known_names = [k[0] for k in known]
     extra = []
