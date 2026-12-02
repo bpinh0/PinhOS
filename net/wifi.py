@@ -553,6 +553,12 @@ class WifiManager:
     def _radio_up(self, w, bounce=False):
         """Bring CYW43439 STA radio up with WLAN.PM_NONE (16) so incoming TCP/ARP never sleeps."""
         self._st_cache = None
+        if self._ap_active:
+            try:
+                self.stop_softap()
+                _sleep_ms(200)
+            except Exception:
+                pass
         if bounce and w.active():
             try:
                 if w.isconnected():

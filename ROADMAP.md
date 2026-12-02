@@ -203,10 +203,10 @@ def main(ctx):
   - [x] Left/Right arrow value adjustment in Settings menus (`#91`, clamped for numeric/step options, cycling for enums/toggles, no-op on action/submenu rows).
   - [x] Configurable GitHub repository URL in Settings (`#94`, defaulting to `bpinh0/PinhOS` with one-click reset) + curated `store_index.json` catalog (`#92`).
   - [x] Optional `min_os` / `sdk_version` compatibility gate in `SandboxRunner` (`APP_META`), minimal SD Diagnostic / App State Cleaner in Settings, 3rd reference Utility showcase app (`apps/quick_calc.py`), and verified MicroPython + brand/trademark attribution in `NOTICE` (`#95`).
-- [ ] **5.5.3 Hardware Self-Test & Frozen-Core RP2350 UF2 Rebuild (`#72`, `#89`, `#96`):**
+- [x] **5.5.3 Hardware Self-Test & Frozen-Core RP2350 UF2 Rebuild (`#72`, `#89`, `#96`):**
   - [x] Cap Gate 7 theme self-test to 3–4 themes instead of all installed themes (`#89`).
-  - [x] Full `v1.0.0` hardware gate sign-off (`.\picocalc.ps1 build`, `.\picocalc.ps1 lint`, `12/12` `.\picocalc.ps1 test` — verified on PicoCalc RP2350 in PR #101 with `52K–60K` contiguous blocks; re-run `.\picocalc.ps1 stress` after frozen-core UF2 flash).
-  - [ ] Rebuild & flash RP2350 UF2 with **frozen core OS modules** (`manifest.py` -> XIP Flash to reclaim ~150–200 KB SRAM), `PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=32` (`#72`, verifying `TwoStageWatchdog` `timer` mode), and frozen Blank-SD First-Time Network Installer (`#96`).
+  - [x] Full `v1.0.0` hardware gate sign-off (`.\picocalc.ps1 build`, `.\picocalc.ps1 lint`, `12/12` `.\picocalc.ps1 test -FrozenCore` with `286K–307K` free & `60K` blk across all 12 gates, `.\picocalc.ps1 stress -FrozenCore` with `274K` free & `96K` blk).
+  - [x] Rebuilt & flashed RP2350 Frozen-Core UF2 (`1.0.2-build-02122026`) with **frozen core OS modules** in XIP Flash (`334 KB` free / `96 KB` blk on boot), `PICO_TIME_DEFAULT_ALARM_POOL_MAX_TIMERS=32` + Core 0 `PRIMASK` unmask (`#72`, `machine.Timer(-1)` & `TwoStageWatchdog` `timer` mode verified), and frozen Blank-SD First-Time Network Installer (`#96`).
 
 ---
 

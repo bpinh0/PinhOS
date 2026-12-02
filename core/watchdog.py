@@ -63,6 +63,12 @@ class TwoStageWatchdog:
         self._sched_cb = self._on_soft_timeout
 
         if arm_hw and machine is not None and hasattr(machine, "WDT"):
+            # Guard against leaked PRIMASK=1 blocking RP2350 default_alarm_pool IRQ (#72)
+            try:
+                if hasattr(machine, "enable_irq"):
+                    machine.enable_irq(0)
+            except Exception:
+                pass
             # Try Stage 1 periodic timer BEFORE/independently of silicon WDT so an
             # exhausted RP2350 alarm pool (OSError 12 / ENOMEM) NEVER strands an unfed WDT.
             if hasattr(machine, "Timer"):
