@@ -1,17 +1,17 @@
 {
   "name": "PinhOS",
-  "version": "1.0.0-alpha.5.6",
-  "firmware_version": "1.0.2-build-02122026",
+  "version": "1.0.0",
+  "firmware_version": "1.0.3-build-03122026",
   "phase": "6.0",
-  "codename": "BLE 5.2 HID & Frozen-Core",
-  "build_timestamp": "2026-12-02T12:32:07Z",
-  "build_id": "20261202.2",
+  "codename": "v1.0.0 GA — Dual-Board Cyberdeck OS",
+  "build_timestamp": "2026-12-03T09:25:00Z",
+  "build_id": "20261203.1",
   "arch": "armv7emsp",
   "mcu": "RP2350",
   "sram_kb": 520,
   "board_default": "picocalc",
   "ota": {
-    "channel": "alpha",
+    "channel": "stable",
     "repo": "bpinh0/PinhOS",
     "branch": "main",
     "manifest_url": "https://raw.githubusercontent.com/bpinh0/PinhOS/main/version.json"

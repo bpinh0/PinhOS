@@ -90,6 +90,7 @@ $DeployManifest = @(
     @{ Local = "ui\_legal_view.py";     Remote = "/sd/pinhos/ui/_legal_view.py";    Mpy = $true },
     @{ Local = "ui\qr.py";              Remote = "/sd/pinhos/ui/qr.py";             Mpy = $true },
     @{ Local = "ui\_store.py";          Remote = "/sd/pinhos/ui/_store.py";         Mpy = $true },
+    @{ Local = "ui\_sync_browser.py";   Remote = "/sd/pinhos/ui/_sync_browser.py";  Mpy = $true },
     @{ Local = "ui\_wizard.py";         Remote = "/sd/pinhos/ui/_wizard.py";        Mpy = $true },
     @{ Local = "ui\_quick_settings.py"; Remote = "/sd/pinhos/ui/_quick_settings.py"; Mpy = $true },
     @{ Local = "ui\desktop.py";         Remote = "/sd/pinhos/ui/desktop.py";        Mpy = $true },
@@ -970,7 +971,7 @@ if picocalc and hasattr(picocalc, 'display'):
         _d = picocalc.display
         _d.fill(0)
         _d.rect(18, 118, 284, 64, 15)
-        _d.text('DEPLOYING PinhOS v1.0.0-alpha.5.6', 28, 134, 15)
+        _d.text('DEPLOYING PinhOS v1.0.0', 28, 134, 15)
         _d.rect(40, 154, 240, 12, 15)
         _d.show()
     except Exception:
