@@ -30,7 +30,7 @@
     },
     {
       "path": "themes/cyber_amber.json",
-      "sha256": "4316b2b12b5d5ffcd73bea5ff1ebcb3eb7c884ea8541afd4d336dd08526e2ba5"
+      "sha256": "cff0fbde6bc27e971d7d6b369b196257b54d43863aae6c3252bd64e41b42d4f8"
     },
     {
       "path": "themes/obsidian_amber.json",
@@ -38,15 +38,15 @@
     },
     {
       "path": "themes/phosphor_green.json",
-      "sha256": "4a5ddb1665e8cb9c5f6b293388a55dbf7f329281da3f897f422d974223249d48"
+      "sha256": "d04607f178ceec2502f6b48f542d312c316a38008b82772fcce90817b09f29e1"
     },
     {
       "path": "themes/arctic_daylight.json",
-      "sha256": "de8c675e2415e24b7bcce4fbe2582a1c2186ed0f83b57ac9a0eb17889cc0f4f4"
+      "sha256": "0196c1699758880b2fddce023b4951ba04627cc3c0765b454285ba620307873f"
     },
     {
       "path": "themes/synthwave_pulse.json",
-      "sha256": "ac62db1e362f178bc558d9e5db1b99c82f0f5dd93f444570bb3e973bec550a0a"
+      "sha256": "bc383d7f8ec9379f4f6bcafe9c08053e9a353fad87c4c1dd1769c6eac0d76331"
     },
     {
       "path": "tools/shell.py",
