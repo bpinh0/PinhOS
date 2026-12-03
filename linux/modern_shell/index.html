@@ -392,6 +392,12 @@ let dragSrcId = null;
 let cmdItems = [];
 let cmdSel = 0;
 
+function apiPost(url, payload) {
+  const headers = { "Content-Type": "application/json" };
+  if (window.__PINHOS_TOKEN__) headers["X-PinhOS-Token"] = window.__PINHOS_TOKEN__;
+  return fetch(url, { method: "POST", headers, body: JSON.stringify(payload || {}) });
+}
+
 function fmtKB(kb) {
   if (kb >= 1048576) return (kb / 1048576).toFixed(1) + " GB";
   if (kb >= 1024) return Math.round(kb / 1024) + " MB";
@@ -418,23 +424,29 @@ async function loadLayout() {
 }
 
 async function persistLayout() {
-  const r = await fetch("/api/layout", {
-    method: "POST", headers: {"Content-Type": "application/json"},
-    body: JSON.stringify({ layout })
-  });
+  const r = await apiPost("/api/layout", { layout });
   const d = await r.json();
   if (d.layout) layout = d.layout;
 }
 
 function renderWidgets() {
   const grid = document.getElementById("widgetGrid");
-  grid.innerHTML = (layout.widgets || []).map(w => {
+  grid.innerHTML = (layout.widgets || []).filter(w => w.enabled !== false).map(w => {
     const style = `grid-column: span ${w.w}; grid-row: span ${w.h};`;
     let inner = "";
     if (w.type === "clock") {
       inner = `<div class="clock-big" id="wClockTime">--:--</div><div class="clock-date" id="wClockDate">Loading...</div><div class="g-sub" id="wClockUp">Uptime --</div>`;
     } else if (w.type === "weather") {
       inner = `<div class="weather-row"><div><div class="weather-temp">${lastWeather.temp !== null ? lastWeather.temp + "°" + lastWeather.units : "--°"}</div><div class="g-sub">${lastWeather.city} &middot; ${lastWeather.condition}</div></div><div style="font-size:28px;">&#9925;</div></div>`;
+    } else if (w.type === "quick_controls") {
+      inner = `<div class="pinned-grid">
+        <button class="pin-tile" onclick="toggleQuickFlag('wifi')">Wi-Fi</button>
+        <button class="pin-tile" onclick="toggleQuickFlag('ble')">BLE</button>
+        <button class="pin-tile" onclick="toggleQuickFlag('muted')">Audio</button>
+        <button class="pin-tile" onclick="launchNativeOrWindow('terminal')">Terminal</button>
+        <button class="pin-tile" onclick="launchNativeOrWindow('files')">Files</button>
+        <button class="pin-tile" onclick="openWindow('apps')">Apps</button>
+      </div>`;
     } else if (w.type === "pinned_apps") {
       const pins = (cachedApps.length ? cachedApps.slice(0, 6) : [{id:"terminal",name:"Terminal"},{id:"files",name:"Files"},{id:"themes",name:"Themes"}]);
       inner = `<div class="pinned-grid">${pins.map(a => `<button class="pin-tile" onclick="openWindow('${a.id==='files'||a.id==='themes'||a.id==='terminal'?a.id:'apps'}')">${(a.name||a.id).slice(0,12)}</button>`).join("")}</div>`;
@@ -525,9 +537,18 @@ async function addWidget(type) {
   closeWindow();
 }
 async function resetLayoutNow() {
-  const r = await fetch("/api/layout", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({reset: true}) });
+  const r = await apiPost("/api/layout", { reset: true });
   const d = await r.json();
   if (d.layout) { layout = d.layout; applyWallpaper(layout.wallpaper); renderWidgets(); }
+}
+
+async function launchNativeOrWindow(target) {
+  try {
+    const r = await apiPost("/api/launch", { target });
+    const d = await r.json();
+    if (d.ok) return;
+  } catch (e) {}
+  openWindow(target === "files" ? "files" : "terminal");
 }
 
 /* Quick Controls Drawer */
@@ -543,17 +564,17 @@ function toggleEditMode() {
 async function toggleQuickFlag(key) {
   const cur = (lastTelem && lastTelem.quick_controls) || { wifi: true, ble: false, muted: false };
   const payload = {}; payload[key] = !cur[key];
-  await fetch("/api/quick-controls", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(payload) });
+  await apiPost("/api/quick-controls", payload);
   pollTelemetry();
 }
 async function setBrightness(val) {
   document.getElementById("blVal").textContent = val + "%";
-  await fetch("/api/quick-controls", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({brightness: Number(val)}) });
+  await apiPost("/api/quick-controls", { brightness: Number(val) });
 }
 async function setWallpaper(wp) {
   layout.wallpaper = wp;
   applyWallpaper(wp);
-  await fetch("/api/quick-controls", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({wallpaper: wp}) });
+  await apiPost("/api/quick-controls", { wallpaper: wp });
 }
 
 /* Command Bar (Ctrl+K / /) */
@@ -586,6 +607,7 @@ function execCommand(idx) {
   if (!it) return;
   const act = it.action || "";
   if (act.startsWith("window:")) openWindow(act.slice(7));
+  else if (act.startsWith("launch:")) launchNativeOrWindow(act.slice(7));
   else if (act === "quick:toggle") toggleQuickDrawer();
   else if (act.startsWith("mode:")) switchMode(act.slice(5));
   else if (act === "cloud:dex") window.open("https://pinhos.cloud", "_blank");
@@ -675,7 +697,7 @@ async function saveNotesNow() {
   const nb = document.getElementById("wNotesBox");
   if (!nb) return;
   notesText = nb.value;
-  const r = await fetch("/api/notes", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({lines: notesText.split("\n")}) });
+  const r = await apiPost("/api/notes", { lines: notesText.split("\n") });
   const d = await r.json();
   const st = document.getElementById("wNotesSt");
   if (st) st.textContent = d.ok ? "Saved" : "Error";
@@ -729,7 +751,7 @@ async function openWindow(kind) {
         <button class="pill-btn" onclick="resetLayoutNow();closeWindow()">Reset Default Layout</button>
       </div>
       <div class="app-grid">
-        ${[["clock","Clock & Date"],["weather","Weather"],["telemetry","System Telemetry"],["notes","Quick Notes"],["pinned_apps","Pinned App Tiles"]].map(([t,l]) => `
+        ${[["clock","Clock & Date"],["weather","Weather"],["quick_controls","Quick Controls"],["telemetry","System Telemetry"],["notes","Quick Notes"],["pinned_apps","Pinned App Tiles"]].map(([t,l]) => `
           <div class="app-tile" onclick="addWidget('${t}')"><div style="font-weight:800;">+ ${l}</div><div class="g-sub">Add to canvas</div></div>`).join("")}
       </div>`;
   } else if (kind === "settings") {
@@ -749,7 +771,7 @@ async function runTerm() {
   const inp = document.getElementById("termIn"), out = document.getElementById("termOut");
   const cmd = inp.value.trim(); if (!cmd) return; inp.value = "";
   out.textContent += `\n$ ${cmd}\n`;
-  const r = await fetch("/api/terminal", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({cmd}) });
+  const r = await apiPost("/api/terminal", { cmd });
   const d = await r.json();
   out.textContent += (d.output || "") + "\n"; out.scrollTop = out.scrollHeight;
 }
@@ -764,12 +786,12 @@ async function renderFiles(path) {
   document.getElementById("winBody").innerHTML = html;
 }
 async function applyTheme(id) {
-  await fetch("/api/theme", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({id}) });
+  await apiPost("/api/theme", { id });
   await pollTelemetry(); openWindow("themes"); openWindow("themes");
 }
 async function switchMode(mode) {
   if (mode !== "modern" && !confirm(`Switching to ${mode.toUpperCase()} requires session restart/reboot. Proceed?`)) return;
-  const r = await fetch("/api/mode", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({mode, trigger: mode !== "modern"}) });
+  const r = await apiPost("/api/mode", { mode, trigger: mode !== "modern" });
   const d = await r.json();
   const el = document.getElementById("modeStatus");
   if (el) el.textContent = d.ok ? `Saved UI Mode: ${d.ui_mode}` : (d.error || "Failed");

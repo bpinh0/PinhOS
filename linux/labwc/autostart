@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# PinhOS MODERN — labwc Wayland Compositor Autostart (linux/labwc/autostart)
+# Invoked automatically when labwc starts without an explicit `-s` startup command.
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PINHOS_REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+
+if [ "${PINHOS_LABWC_MANAGED:-0}" != "1" ]; then
+    "${PINHOS_REPO_DIR}/scripts/run_uconsole_modern.sh" >/dev/null 2>&1 &
+fi

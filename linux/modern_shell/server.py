@@ -9,9 +9,12 @@ as GUI and TUI modes.
 """
 
 import ast
+import hmac
 import json
 import os
 import platform
+import secrets
+import shutil
 import socket
 import subprocess
 import sys
@@ -92,11 +95,61 @@ def _discover_apps(repo_root, storage_root):
     return found
 
 
+# Explicit command allowlist for POST /api/launch (blocks arbitrary shell injection)
+LAUNCH_ALLOWLIST = {
+    "terminal": ("foot", "alacritty", "lxterminal", "xterm"),
+    "files": ("pcmanfm", "thunar", "nautilus", "dolphin"),
+    "applet": ("micropython", "python3"),
+}
+
+_FORBIDDEN_ARG_CHARS = set(";|&$`><\n\r")
+
+
+def validate_launch_request(target, app_id=None, storage_root=None, which_fn=None):
+    """
+    Validate a POST /api/launch request against LAUNCH_ALLOWLIST.
+    Returns (ok, argv_or_error_msg). Never invokes a shell.
+    """
+    t = str(target or "").strip().lower()
+    if t not in LAUNCH_ALLOWLIST:
+        return False, f"Launch target not allowed: {t!r}"
+
+    finder = which_fn or shutil.which
+    if t == "applet":
+        aid = str(app_id or "").strip()
+        if not aid or len(aid) > 64 or any(c in _FORBIDDEN_ARG_CHARS for c in aid) or "/" in aid or "\\" in aid or ".." in aid:
+            return False, "Invalid applet id"
+        # Resolve applet path strictly inside storage_root/apps or REPO_ROOT/apps
+        app_path = None
+        for base in (os.path.join(storage_root or PINHOS_ROOT, "apps"), os.path.join(REPO_ROOT, "apps")):
+            cand = os.path.join(base, aid + ".py")
+            if os.path.isfile(cand):
+                app_path = cand
+                break
+        if app_path is None:
+            return False, f"Applet not found: {aid}"
+        for runtime in LAUNCH_ALLOWLIST["applet"]:
+            exe = finder(runtime)
+            if exe:
+                return True, [exe, app_path]
+        return False, "No Python/MicroPython runtime found"
+
+    for bin_name in LAUNCH_ALLOWLIST[t]:
+        exe = finder(bin_name)
+        if exe:
+            if t == "files" and storage_root:
+                return True, [exe, str(storage_root)]
+            return True, [exe]
+    return False, f"No allowed binary installed for '{t}' ({', '.join(LAUNCH_ALLOWLIST[t])})"
+
+
 class ModernShellState:
     """Shared state bridge between PinhOS core services and the MODERN HTTP server."""
 
-    def __init__(self, board=None, cfg=None, theme_mgr=None, storage_root=None):
+    def __init__(self, board=None, cfg=None, theme_mgr=None, storage_root=None, session_token=None, dev_mode=False):
         self.storage_root = (storage_root or PINHOS_ROOT).rstrip("/") or "/"
+        self.session_token = str(session_token or os.environ.get("PINHOS_MODERN_TOKEN") or secrets.token_urlsafe(32))
+        self.dev_mode = bool(dev_mode or os.environ.get("PINHOS_MODERN_DEV") == "1")
         self.board = board or UConsoleBoard({"virtual_only": True, "storage_root": self.storage_root})
         if not self.board.initialized:
             self.board.init()
@@ -140,7 +193,8 @@ class ModernShellState:
             "board_name": self.board.name,
             "host_os": "{} {}".format(platform.system(), platform.machine()),
             "version": self.manifest.get("version", "1.1.0"),
-            "ui_mode": str(self.cfg.get("ui_mode", "modern")).upper(),
+            "ui_mode": "MODERN",
+            "configured_ui_mode": str(self.cfg.get("ui_mode", "modern")).upper(),
             "supported_ui_modes": list(self.board.supported_ui_modes()),
             "capabilities": {
                 "modern_ui": self.board.has_capability("modern_ui"),
@@ -273,6 +327,24 @@ class ModernShellState:
         except Exception as exc:
             return {"ok": False, "output": str(exc), "code": -1}
 
+    def launch_native(self, target, app_id=None, dry_run=False):
+        ok, res = validate_launch_request(target, app_id=app_id, storage_root=self.storage_root)
+        if not ok:
+            return {"ok": False, "error": res}
+        if dry_run:
+            return {"ok": True, "argv": res, "launched": False}
+        try:
+            proc = subprocess.Popen(
+                res,
+                cwd=self.storage_root,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            return {"ok": True, "argv": res, "pid": proc.pid, "launched": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
     def switch_mode(self, target_mode, trigger_transition=False):
         m = str(target_mode or "gui").strip().lower()
         allowed = [x.lower() for x in self.board.supported_ui_modes()]
@@ -308,6 +380,17 @@ def make_handler(state):
             except Exception:
                 return {}
 
+        def _verify_token(self):
+            """Require valid X-PinhOS-Token header on all mutating /api/* endpoints."""
+            supplied = self.headers.get("X-PinhOS-Token")
+            if not supplied:
+                self._send_json(401, {"ok": False, "error": "Missing X-PinhOS-Token"})
+                return False
+            if not hmac.compare_digest(str(supplied), state.session_token):
+                self._send_json(403, {"ok": False, "error": "Invalid X-PinhOS-Token"})
+                return False
+            return True
+
         def do_GET(self):
             parsed = urlparse(self.path)
             route = parsed.path
@@ -317,9 +400,15 @@ def make_handler(state):
                 html_path = os.path.join(SHELL_DIR, "index.html")
                 with open(html_path, "rb") as f:
                     body = f.read()
+                # In --dev mode (standalone browser testing), inject token; in production WebKitGTK
+                # host.py injects window.__PINHOS_TOKEN__ strictly via UserContentManager.
+                if state.dev_mode:
+                    inj = f"<script>window.__PINHOS_TOKEN__={json.dumps(state.session_token)};</script></head>".encode("utf-8")
+                    body = body.replace(b"</head>", inj, 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
+                self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(body)
                 return
@@ -377,6 +466,8 @@ def make_handler(state):
 
         def do_POST(self):
             route = urlparse(self.path).path
+            if route.startswith("/api/") and not self._verify_token():
+                return
             body = self._read_json_body()
 
             if route == "/api/notes":
@@ -434,14 +525,25 @@ def make_handler(state):
                 self._send_json(200, {"ok": True, "quick_controls": qc, "wallpaper": state.layout.get("wallpaper")})
                 return
 
+            if route == "/api/launch":
+                res = state.launch_native(
+                    body.get("target"),
+                    app_id=body.get("app_id"),
+                    dry_run=bool(body.get("dry_run", False)),
+                )
+                self._send_json(200 if res.get("ok") else 403, res)
+                return
+
             self._send_json(404, {"error": "Not found"})
 
     return ModernHandler
 
 
-def create_server(host="127.0.0.1", port=8765, state=None):
-    st = state or ModernShellState()
-    return ThreadingHTTPServer((host, int(port)), make_handler(st)), st
+def create_server(host="127.0.0.1", port=8765, state=None, dev_mode=False):
+    # Strictly bind localhost only (127.0.0.1) so LAN devices cannot access local IPC
+    safe_host = "127.0.0.1" if str(host or "").strip() in ("", "0.0.0.0", "::", "localhost", "127.0.0.1") else "127.0.0.1"
+    st = state or ModernShellState(dev_mode=dev_mode)
+    return ThreadingHTTPServer((safe_host, int(port)), make_handler(st)), st
 
 
 def main():

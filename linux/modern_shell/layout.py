@@ -1,8 +1,8 @@
 """
-PinhOS MODERN Mode Widget Layout Persistence & Command Bar Engine (linux/modern_shell/layout.py)
+PinhOS MODERN Mode Declarative Widget Layout & Command Bar Engine (linux/modern_shell/layout.py)
 Strictly isolated under linux/modern_shell/ (zero MCU firmware/SRAM footprint).
-Provides schema validation, serialization/deserialization for drag-and-drop home widgets,
-wallpaper presets, and fast command-bar filtering across APP_META applets & system actions.
+Portable JSON schema (modern_layout.json) decoupled from DOM internals so the same
+widget definitions can be reused across Linux WebKitGTK and future ESP32-P4 LVGL renderers.
 """
 
 import json
@@ -14,6 +14,17 @@ VALID_WIDGET_TYPES = (
     "telemetry",
     "notes",
     "pinned_apps",
+    "quick_controls",
+)
+
+# Singleton widget types deduplicated by default so widgets like pinned_apps never duplicate
+SINGLETON_WIDGET_TYPES = (
+    "clock",
+    "weather",
+    "telemetry",
+    "notes",
+    "pinned_apps",
+    "quick_controls",
 )
 
 VALID_WALLPAPERS = (
@@ -28,11 +39,11 @@ GRID_COLS = 12
 GRID_ROWS = 6
 
 DEFAULT_WIDGETS = [
-    {"id": "w_clock", "type": "clock", "x": 0, "y": 0, "w": 4, "h": 2, "config": {}},
-    {"id": "w_weather", "type": "weather", "x": 4, "y": 0, "w": 3, "h": 2, "config": {"city": "Local", "units": "C"}},
-    {"id": "w_pinned", "type": "pinned_apps", "x": 7, "y": 0, "w": 5, "h": 2, "config": {}},
-    {"id": "w_telemetry", "type": "telemetry", "x": 0, "y": 2, "w": 7, "h": 4, "config": {}},
-    {"id": "w_notes", "type": "notes", "x": 7, "y": 2, "w": 5, "h": 4, "config": {}},
+    {"id": "w_clock", "type": "clock", "x": 0, "y": 0, "w": 4, "h": 2, "enabled": True, "config": {}},
+    {"id": "w_weather", "type": "weather", "x": 4, "y": 0, "w": 3, "h": 2, "enabled": True, "config": {"city": "Local", "units": "C"}},
+    {"id": "w_quick", "type": "quick_controls", "x": 7, "y": 0, "w": 5, "h": 2, "enabled": True, "config": {}},
+    {"id": "w_telemetry", "type": "telemetry", "x": 0, "y": 2, "w": 7, "h": 4, "enabled": True, "config": {}},
+    {"id": "w_notes", "type": "notes", "x": 7, "y": 2, "w": 5, "h": 4, "enabled": True, "config": {}},
 ]
 
 DEFAULT_LAYOUT = {
@@ -55,7 +66,7 @@ def default_layout_copy():
 
 
 def validate_widget(raw, idx=0):
-    """Validate and clamp a single widget dict. Returns sanitized dict or None if invalid."""
+    """Validate and clamp a single declarative widget dict. Returns sanitized dict or None."""
     if not isinstance(raw, dict):
         return None
     wtype = str(raw.get("type", "")).strip().lower()
@@ -71,12 +82,16 @@ def validate_widget(raw, idx=0):
         y = max(0, min(GRID_ROWS - h, int(raw.get("y", 0))))
     except Exception:
         x, y, w, h = 0, 0, 4, 2
+    enabled = bool(raw.get("enabled", True))
     cfg = raw.get("config") if isinstance(raw.get("config"), dict) else {}
-    return {"id": wid, "type": wtype, "x": x, "y": y, "w": w, "h": h, "config": dict(cfg)}
+    return {"id": wid, "type": wtype, "x": x, "y": y, "w": w, "h": h, "enabled": enabled, "config": dict(cfg)}
 
 
-def validate_widget_layout(raw):
-    """Validate and sanitize a complete MODERN home canvas layout dict."""
+def validate_widget_layout(raw, deduplicate_singletons=True):
+    """
+    Validate and sanitize a complete MODERN home canvas layout dict.
+    Enforces unique widget IDs and deduplicates singleton widget types (e.g. pinned_apps).
+    """
     if not isinstance(raw, dict):
         return default_layout_copy()
     wp = str(raw.get("wallpaper", DEFAULT_LAYOUT["wallpaper"])).strip().lower()
@@ -86,11 +101,16 @@ def validate_widget_layout(raw):
     if not isinstance(raw_widgets, list):
         return dict(default_layout_copy(), wallpaper=wp)
     seen_ids = set()
+    seen_singletons = set()
     clean = []
     for idx, item in enumerate(raw_widgets[:24]):
         v = validate_widget(item, idx=idx)
         if v is None:
             continue
+        if deduplicate_singletons and v["type"] in SINGLETON_WIDGET_TYPES:
+            if v["type"] in seen_singletons:
+                continue
+            seen_singletons.add(v["type"])
         if v["id"] in seen_ids:
             v["id"] = f"{v['id']}_{idx}"
         seen_ids.add(v["id"])
@@ -130,7 +150,8 @@ def save_widget_layout(path, layout):
 
 
 SYSTEM_COMMANDS = (
-    {"id": "cmd:terminal", "title": "Open Terminal", "category": "System", "action": "window:terminal", "keywords": "bash shell cli repl micropython"},
+    {"id": "cmd:terminal", "title": "Open Terminal", "category": "System", "action": "window:terminal", "keywords": "bash shell cli repl micropython foot"},
+    {"id": "cmd:native_term", "title": "Launch Native Terminal (Wayland)", "category": "Native", "action": "launch:terminal", "keywords": "foot alacritty lxterminal wayland labwc"},
     {"id": "cmd:files", "title": "Open File Manager", "category": "System", "action": "window:files", "keywords": "browse explorer storage sd"},
     {"id": "cmd:apps", "title": "Open App Launcher", "category": "System", "action": "window:apps", "keywords": "applets programs drawer"},
     {"id": "cmd:themes", "title": "Themes & Appearance", "category": "Settings", "action": "window:themes", "keywords": "colors dark light amber wallpaper"},

@@ -14,6 +14,29 @@ All Linux/CM5-specific code is strictly encapsulated inside the `boards/` HAL:
 | `boards/_uconsole_display.py` | Direct `/dev/fb0` `mmap` blitting (`RGB565` 16bpp & `XRGB8888` 32bpp with fast row-scaled blitting), optional `ctypes` SDL2 windowed dev preview, pure-Python `GS4SoftwareCanvas` fallback |
 | `boards/_uconsole_input.py` | Non-blocking Linux `evdev` (`/dev/input/event*`) keyboard & optical trackball (`EV_KEY` + `EV_REL` accumulation/deadzone + pointer tracking), plus `stdin`/`termios` ANSI escape-sequence fallback for SSH/CI |
 | `scripts/run_uconsole.sh` | Launcher script locating `micropython`, configuring `MICROPYPATH` & `PINHOS_ROOT`, optionally switching TTY, and starting `main.py --board uconsole` |
+| `linux/modern_shell/` & `linux/labwc/` | Frameless `WebKitGTK` + `labwc` Wayland shell for `MODERN` mode (strictly isolated from MCU firmware builds) |
+
+---
+
+## Base OS Image Strategy: CM4 Wiki Reference vs. CM5 Overlay Setup
+
+Upstream Raspberry Pi OS and generic Debian ISOs do **not** ship ClockworkPi's uConsole MIPI-DSI panel driver, AXP228 PMIC overlays, or audio routing out of the box. Choose one of the two paths below when preparing your uConsole CM5 microSD/eMMC:
+
+### Recommended Fast Path: Layer PinhOS on a Proven CM5 Community Image
+1. **Start from a CM5-compatible Debian image** — such as Rex's community Debian Bookworm or Trixie builds that include the `ak-rex` kernel and device-tree overlay packages for the uConsole CM5 — rather than a stock Raspberry Pi OS / Debian ISO.
+2. **Pin kernel & firmware packages before upgrading** so `apt upgrade` never overwrites the custom MIPI-DSI display, AXP228 PMIC, or audio overlays:
+   ```bash
+   sudo apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712 2>/dev/null || true
+   ```
+3. **Layer PinhOS cleanly on top without rebuilding `.img` files:**
+   - **`MODERN` mode:** `labwc` (Wayland stacking compositor) + frameless Python `WebKitGTK` (`linux/modern_shell/host.py`).
+   - **`GUI` / `TUI` modes:** MicroPython `unix` port rendering directly to `/dev/fb0` via `boards/uconsole.py`.
+   - Because PinhOS runs entirely in user-space on top of the base OS, every PinhOS release can be updated via `git pull` / OTA without regenerating a full disk image.
+
+### Reference Path: Custom Full-Image / Rootfs Packaging (Future Turnkey Appliance)
+- ClockworkPi's official image-building guide — [How uConsole CM4 OS image is made](https://github.com/clockworkpi/uConsole/wiki/How-uConsole-CM4-OS-image-made) — is a valuable architectural blueprint showing how kernel patches, `/boot/firmware` device-tree overlays, and rootfs provisioning scripts are assembled.
+- **Important CM4 vs. CM5 Caveat:** That wiki specifically targets the **Raspberry Pi CM4** and **cannot be flashed directly onto a CM5** without CM5-specific kernel, EEPROM, and DSI panel support.
+- Treat the CM4 wiki workflow as the reference template if PinhOS later automates a turnkey/appliance `.img` builder for CM5 releases.
 
 ---
 
@@ -160,21 +183,77 @@ journalctl -u pinhos-uconsole.service -f
 
 ---
 
-## 6. `MODERN` Desktop Mode (`1280x720` True-Color Shell)
+## 6. `MODERN` Desktop Mode (Frameless `WebKitGTK` + `labwc` Wayland Shell)
 
 On high-end targets with `CAP_MODERN_UI` (ClockworkPi uConsole CM5 and future ESP32-P4), PinhOS exposes a third UI mode — **`MODERN`** — alongside classic **`GUI`** and **`TUI`**. (Constrained MCUs such as RP2350 PicoCalc and ESP32-S3 Cardputer-Adv remain strictly limited to `GUI` and `TUI` with zero `MODERN` code or assets in their firmware builds.)
 
-### Launching `MODERN` Mode
+### 6.1 Protect the Custom uConsole CM5 Kernel Before Installing Packages
+
+> **WARNING:** ClockworkPi uConsole CM5 images use a custom-patched Linux kernel for the 5" DSI panel and AXP228 PMIC. Protect your kernel packages before running `apt upgrade`:
+> ```bash
+> sudo apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712 2>/dev/null || true
+> ```
+
+### 6.2 Install Native `labwc` + `WebKitGTK` Dependencies
+
+```bash
+sudo apt update
+sudo apt install --no-install-recommends -y \
+  labwc python3-gi gir1.2-webkit2-4.1 foot
+```
+
+Optional (enables `GtkLayerShell` bottom-layer desktop pinning so native Wayland apps float above the PinhOS desktop canvas):
+
+```bash
+sudo apt install --no-install-recommends -y gir1.2-gtklayershell-0.1
+```
+
+### 6.3 Launching `MODERN` Mode
 
 ```bash
 chmod +x scripts/run_uconsole_modern.sh scripts/switch_ui_mode.sh
 ./scripts/run_uconsole_modern.sh
 ```
 
-- **On uConsole CM5 (console):** Installs `cage` + `chromium` for a borderless `1280x720` kiosk desktop (`sudo apt install -y cage chromium`).
-- **On WSL2 / Desktop Linux:** Automatically opens a crisp `1280x720` app window connected to the localhost PinhOS bridge (`http://127.0.0.1:8765`), sharing the exact same `config.json`, `themes/`, `apps/`, and `notes.txt` as `GUI` and `TUI`.
+- **Bare uConsole CM5 TTY (`multi-user.target`):** Automatically starts `labwc -C linux/labwc` and launches the frameless, fullscreen `1280×720` `WebKitGTK` shell (`linux/modern_shell/host.py`) with per-boot `X-PinhOS-Token` authentication, strict `127.0.0.1` origin locking, and allowlisted native Wayland app launching (`POST /api/launch`).
+- **Active Wayland / WSL2 Dev Session:** Launches `host.py` directly (pass `--dev` or `--windowed` to enable developer tools and a fixed `1280×720` window).
 
-### Switching Modes (`MODERN` <-> `GUI` <-> `TUI`)
+### 6.4 Systemd Service Unit for `MODERN` Mode (Rate-Limited)
+
+Create `/etc/systemd/system/pinhos-uconsole-modern.service` (runs strictly as an unprivileged user — never `root`):
+
+```ini
+[Unit]
+Description=PinhOS MODERN Desktop (labwc + WebKitGTK) on uConsole CM5
+After=local-fs.target systemd-udevd.service sound.target network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=pi
+Group=video
+SupplementaryGroups=input audio render
+WorkingDirectory=/opt/pinhos
+Environment=PINHOS_BOARD=uconsole
+Environment=PINHOS_ROOT=/var/lib/pinhos
+Environment=XDG_RUNTIME_DIR=/run/user/1000
+ExecStart=/opt/pinhos/scripts/run_uconsole_modern.sh
+Restart=on-failure
+RestartSec=3
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target
+```
+
+### 6.5 Switching Modes (`MODERN` <-> `GUI` <-> `TUI`)
 
 - `GUI` <-> `TUI` switches live in-process.
 - Switching into or out of `MODERN` prompts for confirmation, persists `ui_mode` to `config.json`, and invokes `scripts/switch_ui_mode.sh` to swap between `pinhos-uconsole.service` (`GUI`/`TUI`) and `pinhos-uconsole-modern.service` (`MODERN`).

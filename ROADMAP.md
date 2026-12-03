@@ -235,13 +235,32 @@ def main(ctx):
 
 ---
 
-## 4. Release `v1.1.0` — Power & Native Performance *(Next)*
+## 4. Release `v1.1.0` — Multi-Tier UI, Linux SBCs & Native Performance *(In Progress)*
 
-### Phase 7: Multi-UF2 Chainloader & Dynamic C `.mpy` Engine
-- [ ] **7.1 Multi-UF2 SD Card Chainloader:**
+### Phase 7A: Multi-Tier Capability-Gated UI (`TUI` | `GUI` | `MODERN`) & High-End Hardware Architecture
+- [x] **7A.1 Three-Tier Capability-Gated UI System (`boards/base.py`, `core/config.py`, `ui/engine.py`):**
+  - Strictly enforce `BoardBase.supported_ui_modes()` and `has_capability("modern_ui")` (`CAP_MODERN_UI`):
+    - **Constrained MCUs** (**RP2350 PicoCalc `320×320`** and **ESP32-S3 Cardputer-Adv `240×135`**) remain permanently limited to **`GUI`** and **`TUI`** with **zero** `MODERN` modules or assets in `.uf2` or `.bin` firmware builds.
+    - **High-End Targets** (**ClockworkPi uConsole CM5 Linux** now, **ESP32-P4 AMOLED** future) unlock **`MODERN`** alongside classic **`GUI`** and **`TUI`**.
+- [x] **7A.2 ClockworkPi uConsole CM5 HAL & Frameless `WebKitGTK` + `labwc` `MODERN` Shell (`boards/uconsole.py`, `linux/modern_shell/`, `linux/labwc/`):**
+  - Full `UConsoleBoard` HAL (`1280×720` integer-scaled `/dev/fb0` + SDL2 dev preview, non-blocking `evdev` keyboard/trackball + `stdin` fallback, `sysfs` AXP228 battery/thermal/cpufreq/backlight, real `/proc/meminfo` & `/proc/stat` telemetry, ALSA beep, BMP screenshots).
+  - **Linux SBC `MODERN` Backend:** Frameless, fullscreen Python `WebKitGTK` (`4.1` / `4.0`) native shell (`linux/modern_shell/host.py`) running under **`labwc`** (Wayland stacking compositor) with optional `GtkLayerShell` bottom-layer pinning so real native Wayland apps (`foot`, file manager, applets) float cleanly above the desktop canvas.
+  - **Kiosk Security Lockdown:** Localhost-only (`127.0.0.1`) IPC authenticated with a per-boot `secrets.token_urlsafe(32)` `X-PinhOS-Token` injected via `WebKit2.UserContentManager`, strict `decide-policy` origin lock (delegating external URLs to `gio open`/`xdg-open`), allowlisted `POST /api/launch`, and disabled context menus/dev shortcuts in production mode (`--dev` opt-in).
+  - **Portable Declarative JSON Widget Schema (`modern_layout.json`):** Glassmorphic drag-and-drop widget canvas (`clock`, `weather`, `quick_controls`, `telemetry`, `notes`, `pinned_apps`), pull-down Quick Control Panel (`Ctrl+Q`), and instant Command Bar (`Ctrl+K` / `Super+Space` / `/`).
+  - **CM5 OS Image & Kernel-Pinning Guide:** See [`docs/UCONSOLE_CM5.md`](docs/UCONSOLE_CM5.md) for base image provisioning (`ak-rex` CM5 Debian Bookworm/Trixie overlays, `apt-mark hold` kernel protection, CM4 wiki reference vs. CM5 setup, and `systemd` service templates).
+- [ ] **7A.3 High-End Embedded `MODERN` Target — ESP32-P4 AMOLED (Future):**
+  - Implement a native **LVGL + 2D PPA** hardware-accelerated renderer consuming the exact same declarative `modern_layout.json` widget schema and PinhOS visual design system (translucent alpha glass cards over pre-blurred/static wallpapers for smooth `30–60 FPS` PSRAM performance).
+- [ ] **7A.4 Optional Configurable Local Auth (`auth.enabled`):**
+  - Add optional local username + salted hashed password login prompt on boot/lock (`auth.enabled = false` by default for zero-friction cold boots), capability-aware across `PicoCalc`, `Cardputer-Adv`, and `uConsole CM5`.
+- [ ] **7A.5 Open-Core Ecosystem Split:**
+  - **Public Open-Source Core (`bpinh0/PinhOS`):** Core OS, `boards/` HAL, `TUI`/`GUI`/`MODERN` shells, App SDK, and local utilities.
+  - **Proprietary Cloud Ecosystem (`pinhos.cloud` / `relay.pinhos.cloud`):** 16:9 Cloud DeX workspace, AI co-pilot, and cloud packet/vulnerability analyzers connected cleanly from PinhOS without coupling core firmware to proprietary cloud code.
+
+### Phase 7B: Multi-UF2 Chainloader & Dynamic C `.mpy` Engine
+- [ ] **7B.1 Multi-UF2 SD Card Chainloader:**
   - Scan `/sd/firmwares/*.uf2`, parse UF2 block headers, target flash offsets, and RP2350 architecture family IDs (`0xe48bff59` ARM Cortex-M33 vs `0xe48bff5a` RISC-V Hazard3).
   - Implement safe flash loader stub to boot bare-metal C firmwares (emulators, Doom, standalone RF/logic tools) directly from SD, returning cleanly to PinhOS on power-cycle.
-- [ ] **7.2 Dynamic Native C Modules (`.mpy` / `py/dynruntime.h`):**
+- [ ] **7B.2 Dynamic Native C Modules (`.mpy` / `py/dynruntime.h`):**
   - Establish cross-compilation toolchain and manifest schema (`"arch": "armv7emsp"`) for drop-in `.mpy` native binaries stored alongside Python app wrappers in `/sd/pinhos/apps/<app>/`.
   - Deliver reference C-accelerated MP3 audio decoder (`mp3dec.mpy` + `apps/mp3_player.py` driving `machine.I2S` DMA), fast FFT spectrum visualizer, and checksum/crypto primitives.
 
