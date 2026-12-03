@@ -13,7 +13,7 @@
 
 | Desktop Home | App Drawer | Settings & Menus | System Telemetry |
 | :---: | :---: | :---: | :---: |
-| ![Desktop Home](docs/Screenshots/desktop.png) | ![App Drawer](docs/Screenshots/apps.png) | ![Settings & Menus](docs/Screenshots/menu.png) | ![System Telemetry](docs/Screenshots/telemetry.png) |
+| ![Desktop Home](docs/Screenshots/desktop.png?v=1.0.0) | ![App Drawer](docs/Screenshots/apps.png?v=1.0.0) | ![Settings & Menus](docs/Screenshots/menu.png?v=1.0.0) | ![System Telemetry](docs/Screenshots/telemetry.png?v=1.0.0) |
 
 *Real 320×320 on-device screenshots captured directly on the ClockworkPi PicoCalc via `CTRL+P`.*
 
