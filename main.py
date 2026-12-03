@@ -1252,6 +1252,64 @@ def _init_interactive_services(board, cfg, logger):
     return True
 
 
+def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None):
+    """Run core.ota.run_ota_update() inside a clamped progress Dialog with clean teardown."""
+    from core.memutil import reclaim
+    from ui.widgets import Dialog, dialog_bounds
+
+    reclaim(1, rs, keep=("boards.cardputer_adv",))
+    dx, dy, dw, dh = dialog_bounds(board, pref_w=288, pref_h=152)
+    _odlg = Dialog(
+        dx, dy, dw, dh,
+        title="SYSTEM UPDATE (OTA)",
+        lines=["Checking GitHub release...", "Streaming <= 1 KB + SHA-256", "", "Please wait..."],
+        footer="Do not power off",
+        kind="info",
+    )
+    ui.add_widget(_odlg)
+    ui.render(force=True)
+    _ota = None
+    try:
+        if ota_fn is None:
+            import core.ota as _ota
+            ota_fn = _ota.run_ota_update
+        def _ota_prog(m):
+            _odlg.set_content(lines=["Checking GitHub release...", str(m)[:34], "", "Please wait..."], kind="warn")
+            ui.render(force=False)
+        _ores = ota_fn(rs=rs, progress_cb=_ota_prog, logger=logger)
+        if not isinstance(_ores, dict):
+            _ores = {"ok": False, "message": str(_ores), "version": "?"}
+        _omsg = str(_ores.get("message", "Done"))
+        _odlg.set_content(
+            lines=[
+                "Result : " + ("OK" if _ores.get("ok") else "FAILED"),
+                "Detail : " + _omsg[:28],
+                "Version: v" + str(_ores.get("version", "?")),
+                "Reboot to apply if updated.",
+            ],
+            footer="[ENT / ESC] Close",
+            kind="ok" if _ores.get("ok") else "err",
+        )
+        ui.render(force=False)
+        board.beep(1500 if _ores.get("ok") else 700, 15)
+        board.clear_input()
+        _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+        while True:
+            feed_wdt()
+            _k = _pf() if _pf else None
+            if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
+                break
+            _sleep_ms(30)
+        return _omsg[:38], ("ok" if _ores.get("ok") else "err")
+    except Exception as _oe:
+        return "OTA err: " + str(_oe)[:28], "err"
+    finally:
+        ui.remove_widget(_odlg)
+        _odlg = None
+        _ota = None
+        reclaim(1, rs, keep=("boards.cardputer_adv",))
+
+
 def ui_loop(sel_action=0):
     """
     Interactive Phase 2 Dual-UI keyboard event loop.
@@ -1560,53 +1618,7 @@ def ui_loop(sel_action=0):
                 stop_softap_portal(logger=logger)
                 status_msg, status_kind = "SoftAP stopped", "info"
             elif res == "OPEN_OTA":
-                from core.memutil import reclaim
-                reclaim(1, runtime_state)
-                from ui.widgets import Dialog
-                _odlg = Dialog(
-                    16, 76, 288, 152,
-                    title="SYSTEM UPDATE (OTA)",
-                    lines=["Checking GitHub release...", "Streaming <= 1 KB + SHA-256", "", "Please wait..."],
-                    footer="Do not power off",
-                    kind="info",
-                )
-                ui.add_widget(_odlg)
-                ui.render(force=True)
-                import core.ota as _ota
-                try:
-                    def _ota_prog(m):
-                        _odlg.set_content(lines=["Checking GitHub release...", str(m)[:34], "", "Please wait..."], kind="warn")
-                        ui.render(force=False)
-                    _ores = _ota.run_ota_update(rs=runtime_state, progress_cb=_ota_prog, logger=logger)
-                    _omsg = str(_ores.get("message", "Done"))
-                    _odlg.set_content(
-                        lines=[
-                            "Result : " + ("OK" if _ores.get("ok") else "FAILED"),
-                            "Detail : " + _omsg[:28],
-                            "Version: v" + str(_ores.get("version", "?")),
-                            "Reboot to apply if updated.",
-                        ],
-                        footer="[ENT / ESC] Close",
-                        kind="ok" if _ores.get("ok") else "err",
-                    )
-                    ui.render(force=False)
-                    board.beep(1500 if _ores.get("ok") else 700, 15)
-                    board.clear_input()
-                    _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
-                    while True:
-                        feed_wdt()
-                        _k = _pf() if _pf else None
-                        if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
-                            break
-                        _sleep_ms(30)
-                    status_msg, status_kind = _omsg[:38], ("ok" if _ores.get("ok") else "err")
-                except Exception as _oe:
-                    status_msg, status_kind = "OTA err: " + str(_oe)[:28], "err"
-                finally:
-                    ui.remove_widget(_odlg)
-                    _odlg = None
-                    _ota = None
-                    reclaim(1, runtime_state)
+                status_msg, status_kind = _run_ota_with_dialog(board, ui, runtime_state, logger=logger)
             elif res == "RUN_TLS_BENCH":
                 from core.memutil import reclaim
                 reclaim(1, runtime_state)
@@ -1662,7 +1674,7 @@ def ui_loop(sel_action=0):
                     reclaim(1, runtime_state)
             elif res == "CHECK_FOR_UPDATES":
                 from core.memutil import prepare_for_tls, release_after_tls, reclaim
-                from ui.widgets import Dialog
+                from ui.widgets import Dialog, dialog_bounds
                 _pw = prepare_for_tls(runtime_state)
                 _want_ota = False
                 try:
@@ -1675,8 +1687,9 @@ def ui_loop(sel_action=0):
                         _is_new = bool(rv and rv != "ERR" and is_newer_version(rv, lv))
                     except Exception:
                         _is_new = bool(rv and rv != "ERR" and str(rv) != str(lv))
+                    _ux, _uy, _uw, _uh = dialog_bounds(board, pref_w=288, pref_h=152)
                     _udlg = Dialog(
-                        16, 76, 288, 152,
+                        _ux, _uy, _uw, _uh,
                         title="CHECK FOR UPDATES",
                         lines=[
                             "Installed : v" + str(lv)[:22],
@@ -1712,14 +1725,7 @@ def ui_loop(sel_action=0):
                     release_after_tls(runtime_state, _pw)
                     reclaim(1, runtime_state)
                 if _want_ota:
-                    import core.ota as _ota
-                    try:
-                        status_msg, status_kind = _ota.run_ota_update(
-                            board, ui, cfg=cfg, logger=logger, rs=runtime_state
-                        )
-                    finally:
-                        _ota = None
-                        reclaim(1, runtime_state)
+                    status_msg, status_kind = _run_ota_with_dialog(board, ui, runtime_state, logger=logger)
             elif res in ("SYNC_THEMES", "SYNC_APPS"):
                 from core.memutil import reclaim, unload_module
                 reclaim(1, runtime_state)
