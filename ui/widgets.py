@@ -896,13 +896,20 @@ def show_screenshot_toast(board, ui, fb=None, path=None, timeout_ticks=30):
     if fb is not None:
         fb.update(status=smsg, status_kind="ok")
     if ui is not None:
+        bw = int(getattr(board, "display_width", 320))
+        bh = int(getattr(board, "display_height", 320))
+        if bw == 320 and bh == 320:
+            dx, dy, dw, dh = 18, 92, 284, 128
+        else:
+            dx, dy, dw, dh = dialog_bounds(board, pref_w=284, pref_h=128)
+        shot_dir = getattr(board, "SCREENSHOT_DIR", "/sd/pinhos/screenshots")
         dlg = Dialog(
-            18, 92, 284, 128,
+            dx, dy, dw, dh,
             title="SCREENSHOT SAVED",
             lines=[
-                "320x320 4-bit Indexed BMP:",
+                "{}x{} 4-bit Indexed BMP:".format(bw, bh),
                 "  " + fname[:36],
-                "Dir: /sd/pinhos/screenshots/",
+                "Dir: " + str(shot_dir)[:34],
             ],
             footer="[ANY KEY / 1s] Continue",
             kind="ok",

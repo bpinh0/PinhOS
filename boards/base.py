@@ -15,6 +15,41 @@ CAP_AUDIO        = 1 << 7
 CAP_RTC          = 1 << 8
 CAP_WIFI         = 1 << 9
 CAP_BLE          = 1 << 10
+CAP_HIGH_RES     = 1 << 11
+CAP_LINUX_HOST   = 1 << 12
+CAP_MODERN_UI    = 1 << 13
+
+# String alias lookup for board.has_capability("has_wifi" | "is_linux_host" | ...)
+_CAP_NAME_MAP = {
+    "has_display": CAP_DISPLAY,
+    "display": CAP_DISPLAY,
+    "has_keyboard": CAP_KEYBOARD,
+    "keyboard": CAP_KEYBOARD,
+    "has_pointer": CAP_POINTER,
+    "pointer": CAP_POINTER,
+    "has_sdcard": CAP_SDCARD,
+    "sdcard": CAP_SDCARD,
+    "has_battery": CAP_BATTERY,
+    "battery": CAP_BATTERY,
+    "has_backlight": CAP_BACKLIGHT,
+    "backlight": CAP_BACKLIGHT,
+    "has_kb_backlight": CAP_KB_BACKLIGHT,
+    "kb_backlight": CAP_KB_BACKLIGHT,
+    "has_audio": CAP_AUDIO,
+    "audio": CAP_AUDIO,
+    "has_rtc": CAP_RTC,
+    "rtc": CAP_RTC,
+    "has_wifi": CAP_WIFI,
+    "wifi": CAP_WIFI,
+    "has_ble": CAP_BLE,
+    "ble": CAP_BLE,
+    "high_res": CAP_HIGH_RES,
+    "has_high_res": CAP_HIGH_RES,
+    "is_linux_host": CAP_LINUX_HOST,
+    "linux_host": CAP_LINUX_HOST,
+    "modern_ui": CAP_MODERN_UI,
+    "has_modern_ui": CAP_MODERN_UI,
+}
 
 # Keyboard modifier bitflags
 MOD_NONE  = 0
@@ -37,6 +72,9 @@ __all__ = [
     "CAP_RTC",
     "CAP_WIFI",
     "CAP_BLE",
+    "CAP_HIGH_RES",
+    "CAP_LINUX_HOST",
+    "CAP_MODERN_UI",
     "MOD_NONE",
     "MOD_SHIFT",
     "MOD_CTRL",
@@ -96,7 +134,30 @@ class BoardBase:
     # --- Lifecycle & Capabilities ---
 
     def has_capability(self, flag):
+        if isinstance(flag, str):
+            bit = _CAP_NAME_MAP.get(flag.strip().lower(), 0)
+            return bool(self.capabilities & bit) if bit else False
         return bool(self.capabilities & flag)
+
+    def supported_ui_modes(self):
+        """Return ordered tuple of UI modes supported by this board."""
+        if self.has_capability(CAP_MODERN_UI):
+            return ("MODERN", "GUI", "TUI")
+        return ("GUI", "TUI")
+
+    def get_system_memory(self):
+        """
+        Return real OS memory telemetry dict on Linux/high-end hosts, or None on MCUs
+        (where callers use MicroPython gc.mem_free()/gc.mem_alloc() SRAM stats).
+        """
+        return None
+
+    def request_ui_mode_transition(self, target_mode):
+        """
+        Optional board hook for out-of-process UI mode transitions (e.g. GUI <-> MODERN
+        session switch on Linux CM5). Returns True if a session switch was initiated.
+        """
+        return False
 
     def init(self):
         """Initialize board peripherals (display, input, RTC, backlights)."""

@@ -14,6 +14,9 @@ from boards.base import (
     CAP_RTC,
     CAP_WIFI,
     CAP_BLE,
+    CAP_HIGH_RES,
+    CAP_LINUX_HOST,
+    CAP_MODERN_UI,
     MOD_NONE,
     MOD_SHIFT,
     MOD_CTRL,
@@ -37,6 +40,9 @@ __all__ = [
     "CAP_RTC",
     "CAP_WIFI",
     "CAP_BLE",
+    "CAP_HIGH_RES",
+    "CAP_LINUX_HOST",
+    "CAP_MODERN_UI",
     "MOD_NONE",
     "MOD_SHIFT",
     "MOD_CTRL",
@@ -55,13 +61,40 @@ DEFAULT_BOARD_PROFILE = "picocalc"
 _active_board = None
 
 
+def _is_uconsole_linux_host():
+    """Return True only on Linux MicroPython unix port with uConsole/CM5 hardware markers."""
+    import sys
+    if getattr(sys, "platform", "") != "linux":
+        return False
+    # Check /proc/device-tree/model for ClockworkPi uConsole / Raspberry Pi CM5 markers
+    for dt_path in ("/proc/device-tree/model", "/sys/firmware/devicetree/base/model"):
+        try:
+            with open(dt_path, "rb") as f:
+                raw = f.read(128).decode("utf-8", "ignore").lower()
+            if ("uconsole" in raw) or ("clockwork" in raw) or ("compute module 5" in raw) or ("cm5" in raw):
+                return True
+        except Exception:
+            pass
+    return False
+
+
 def detect_board_profile():
     """Auto-detect board profile if not explicitly configured."""
+    import os
+    if hasattr(os, "getenv"):
+        try:
+            env_b = (os.getenv("PINHOS_BOARD") or "").strip().lower()
+            if env_b:
+                return env_b
+        except Exception:
+            pass
     try:
         import picocalc as _pc  # noqa: F401
         return "picocalc"
     except Exception:
         pass
+    if _is_uconsole_linux_host():
+        return "uconsole"
     return DEFAULT_BOARD_PROFILE
 
 
@@ -69,6 +102,10 @@ def create_board(profile=None, config=None):
     """Instantiate a board driver by profile name ('picocalc' default)."""
     cfg = config if isinstance(config, dict) else {}
     chosen = (profile or cfg.get("board") or DEFAULT_BOARD_PROFILE).strip().lower()
+
+    if chosen in ("uconsole", "uconsole_cm5", "clockworkpi_uconsole", "cm5"):
+        from boards.uconsole import UConsoleBoard
+        return UConsoleBoard(cfg)
 
     if chosen in ("cardputer_adv", "cardputer", "m5_cardputer_adv"):
         from boards.cardputer_adv import CardputerAdvBoard

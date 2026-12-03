@@ -106,7 +106,14 @@ def _sleep_ms(ms):
 def _resolve_boot_state_paths(state_path=None):
     if state_path:
         return [state_path]
-    return [FLASH_BOOT_STATE_PATH, SD_BOOT_STATE_PATH]
+    paths = [FLASH_BOOT_STATE_PATH, SD_BOOT_STATE_PATH]
+    try:
+        from core.config import PINHOS_ROOT
+        if PINHOS_ROOT and PINHOS_ROOT != "/sd/pinhos":
+            paths.insert(0, PINHOS_ROOT.rstrip("/") + "/boot_state.json")
+    except Exception:
+        pass
+    return paths
 
 
 def load_boot_state(state_path=None):
@@ -469,28 +476,35 @@ def show_bsod(board, title, exc, context="", interactive=True):
             board.text("[ENT/R]Rec [L]Log"[:max_ch], 8, bh - 23, 15)
             board.text("[Fn1]Safe [Q/ESC]REPL"[:max_ch], 8, bh - 13, 3)
         else:
-            board.rect(4, 4, 312, 312, 15)
-            board.fill_rect(6, 6, 308, 24, 15)
-            board.text("PINHOS KERNEL / UI FAULT (BSOD)", 28, 14, 4)
+            max_ch = max(36, (bw - 28) // 6)
+            board.rect(4, 4, bw - 8, bh - 8, 15)
+            board.fill_rect(6, 6, bw - 12, 24, 15)
+            hdr_t = "PINHOS KERNEL / UI FAULT (BSOD)"
+            hdr_x = 28 if bw == 320 else max(12, (bw - len(hdr_t) * 6) // 2)
+            board.text(hdr_t[:max_ch], hdr_x, 14, 4)
 
-            board.text("FAULT  : " + str(title)[:27], 14, 42, 3)
+            board.text("FAULT  : " + str(title)[:max_ch - 9], 14, 42, 3)
             if context:
-                board.text("CTX    : " + str(context)[:27], 14, 58, 15)
-            board.text("SRAM   : {} KB FREE".format(free_kb), 14, 74, 15)
-            board.hline(12, 92, 296, 15)
+                board.text("CTX    : " + str(context)[:max_ch - 9], 14, 58, 15)
+            board.text("SRAM   : {} KB FREE".format(free_kb)[:max_ch], 14, 74, 15)
+            board.hline(12, 92, bw - 24, 15)
 
             board.text("EXCEPTION:", 14, 102, 3)
             y = 118
-            for i in range(0, min(len(err_str), 144), 36):
-                board.text(err_str[i:i + 36], 14, y, 15)
+            bot_sep_y = 240 if bh == 320 else max(148, bh - 80)
+            for i in range(0, min(len(err_str), max_ch * 4), max_ch):
+                if y + 12 > bot_sep_y - 4:
+                    break
+                board.text(err_str[i:i + max_ch], 14, y, 15)
                 y += 14
 
-            board.hline(12, 240, 296, 15)
-            board.text("Display LUT & Refresh Reset OK.", 14, 250, 10)
-            board.fill_rect(10, 272, 300, 36, 0)
-            board.rect(10, 272, 300, 36, 15)
-            board.text("[ENT/R] Recover  [L] Crash Logs", 18, 280, 15)
-            board.text("[F1] Safe Mode   [Q/ESC] REPL", 18, 294, 3)
+            board.hline(12, bot_sep_y, bw - 24, 15)
+            board.text("Display LUT & Refresh Reset OK."[:max_ch], 14, bot_sep_y + 10, 10)
+            box_y = 272 if bh == 320 else max(bot_sep_y + 24, bh - 48)
+            board.fill_rect(10, box_y, bw - 20, 36, 0)
+            board.rect(10, box_y, bw - 20, 36, 15)
+            board.text("[ENT/R] Recover  [L] Crash Logs"[:max_ch], 18, box_y + 8, 15)
+            board.text("[F1] Safe Mode   [Q/ESC] REPL"[:max_ch], 18, box_y + 22, 3)
         board.show()
     except Exception as draw_exc:
         bp("[BSOD_DRAW_ERR]", repr(draw_exc))
@@ -719,7 +733,7 @@ class _DashboardView:
                 layout=layout,
             )
             self.telemetry_panel = TelemetryStrip(vp["body_x"], vp["body_y"] + grid_h + 2, vp["body_w"], strip_h, max_samples=12)
-        else:
+        elif vp["w"] == 320 and vp["h"] == 320:
             self.action_menu = MosaicGrid(
                 4, 23, 312, 218,
                 items=DASHBOARD_ACTIONS,
@@ -728,6 +742,17 @@ class _DashboardView:
                 layout=layout,
             )
             self.telemetry_panel = TelemetryStrip(4, 245, 312, 28, max_samples=16)
+        else:
+            strip_h = 28
+            grid_h = max(60, vp["body_h"] - strip_h - 4)
+            self.action_menu = MosaicGrid(
+                vp["body_x"], vp["body_y"], vp["body_w"], grid_h,
+                items=DASHBOARD_ACTIONS,
+                selected=sel_action,
+                cols=3,
+                layout=layout,
+            )
+            self.telemetry_panel = TelemetryStrip(vp["body_x"], vp["body_y"] + grid_h + 4, vp["body_w"], strip_h, max_samples=20)
         self.footer_bar = FooterBar(0, vp["fb_y"], vp["w"], vp["fb_h"], status="", status_kind="info", hints=_footer_hints(ui.board))
 
         ui.clear_widgets()
@@ -746,7 +771,7 @@ class _DashboardView:
             import machine
             cpu_mhz = machine.freq() // 1000000
         except Exception:
-            cpu_mhz = int(cfg.get("cpu_freq_mhz", 150) if cfg else 150)
+            cpu_mhz = board.get_cpu_freq_mhz() if (board and hasattr(board, "get_cpu_freq_mhz")) else int(cfg.get("cpu_freq_mhz", 150) if cfg else 150)
         self.telemetry_panel.push(free_kb, cpu_mhz, board.get_cpu_temp_c(), ok=stabilized)
         if not status_msg:
             status_msg = "App Drawer | {} [{}]".format(theme_name, self.ui.mode_badge)
@@ -2074,14 +2099,69 @@ def ui_loop(sel_action=0):
                     view.render(force=True)
 
                 elif (k == "F3" and not (ctrl or alt or shift)) or k == "TAB" or (ctrl and k == "M"):
-                    ui.toggle_mode(persist=True)
-                    if logger:
-                        logger.info("UI: Mode -> {}".format(ui.mode_badge))
-                    board.beep(1300, 12)
-                    status_msg = "Switched to {} Mode ({})".format(ui.mode_badge, ui.theme.name)
-                    status_kind = "ok"
-                    view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind, chg_phase=chg_phase)
-                    view.render(force=True)
+                    # On boards with CAP_MODERN_UI (uConsole CM5 / future ESP32-P4), F3 cycles
+                    # GUI -> TUI -> MODERN (with confirmation prompt before launching MODERN).
+                    # Constrained boards (PicoCalc, Cardputer-Adv) strictly toggle GUI <-> TUI live.
+                    can_modern = hasattr(board, "has_capability") and board.has_capability("modern_ui")
+                    if can_modern and ui.mode == "tui":
+                        from ui.widgets import Dialog, dialog_bounds
+                        dx, dy, dw, dh = dialog_bounds(board, pref_w=320, pref_h=136)
+                        dlg = Dialog(
+                            dx, dy, dw, dh,
+                            title="SWITCH TO MODERN MODE?",
+                            lines=[
+                                "Switching to MODERN desktop requires",
+                                "a session restart/reboot.",
+                                "Proceed now?",
+                            ],
+                            footer="[Y/ENT] Proceed  [N/ESC] Switch to GUI",
+                            kind="warn",
+                        )
+                        ui.add_widget(dlg)
+                        ui.render(force=False)
+                        proceed = False
+                        _pf = getattr(board, "poll_key", None) or getattr(board, "read_key", None)
+                        while True:
+                            feed_wdt()
+                            _ak = _pf() if _pf else None
+                            if _ak:
+                                _aku = str(_ak).upper()
+                                if _aku in ("Y", "ENTER", "RETURN"):
+                                    proceed = True
+                                    break
+                                if _aku in ("N", "ESC", "BACK", "BACKSPACE"):
+                                    proceed = False
+                                    break
+                            _sleep_ms(25)
+                        ui.remove_widget(dlg)
+                        ui.mark_all_dirty(True)
+                        board.clear_input()
+                        if proceed:
+                            if cfg is not None:
+                                cfg.set("ui_mode", "modern", save_now=True, board=board)
+                            if logger:
+                                logger.info("UI: Mode -> MODERN (session transition)")
+                            board.beep(1500, 15)
+                            if hasattr(board, "request_ui_mode_transition") and board.request_ui_mode_transition("modern"):
+                                break
+                            status_msg = "MODERN mode saved (restart session to apply)"
+                            status_kind = "warn"
+                        else:
+                            ui.set_mode("gui", persist=True)
+                            board.beep(1300, 12)
+                            status_msg = "Switched to GUI Mode ({})".format(ui.theme.name)
+                            status_kind = "ok"
+                        view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind, chg_phase=chg_phase)
+                        view.render(force=True)
+                    else:
+                        ui.toggle_mode(persist=True)
+                        if logger:
+                            logger.info("UI: Mode -> {}".format(ui.mode_badge))
+                        board.beep(1300, 12)
+                        status_msg = "Switched to {} Mode ({})".format(ui.mode_badge, ui.theme.name)
+                        status_kind = "ok"
+                        view.sync(board, boot_state, BOOT_STABLE_MS, True, status_msg, status_kind, chg_phase=chg_phase)
+                        view.render(force=True)
 
                 elif k == "F4" and not (ctrl or alt or shift):
                     _finish_menu_res(_run_action("cat:settings"))
@@ -2667,7 +2747,21 @@ def _boot_progress(pct, msg, pause_ms=0, clear_splash=False):
         pass
 
 
-def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_strike_increment=False, interactive=False):
+def parse_cli_board(argv=None):
+    """Parse optional '--board <name>' or '--board=<name>' CLI argument (for Linux/unix port)."""
+    args = list(argv) if argv is not None else list(getattr(sys, "argv", [])[1:])
+    i = 0
+    while i < len(args):
+        tok = str(args[i]).strip()
+        if tok == "--board" and (i + 1) < len(args):
+            return str(args[i + 1]).strip().lower() or None
+        if tok.startswith("--board="):
+            return tok.split("=", 1)[1].strip().lower() or None
+        i += 1
+    return None
+
+
+def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_strike_increment=False, interactive=False, board_profile=None):
     """
     Main boot sequence (Phase 1 + Phase 2 Dual-UI Engine & Unified Theme System):
     1. Increment persistent boot_strikes in flash BEFORE mounting SD or loading modules.
@@ -2700,8 +2794,10 @@ def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_st
             raise RuntimeError(str(simulate_fault))
 
         # Step 3: Initialize Board HAL, persistent UART0 dupterm, & mount SD card with retry logic
-        from boards import get_board
-        board = get_board()
+        from boards import get_board, detect_board_profile
+        explicit_board = (board_profile or parse_cli_board() or "").strip().lower() or None
+        init_profile = explicit_board or detect_board_profile()
+        board = get_board(profile=init_profile)
         if hasattr(board, "init_uart_bridge"):
             board.init_uart_bridge()
         board.mount_sd("/sd", retries=3)
@@ -2721,10 +2817,13 @@ def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_st
         cfg = ConfigManager()
 
         # Re-sync board profile, CPU clock (safe-guarded), & backlights from loaded config
-        desired_board = cfg.get("board", "picocalc")
+        desired_board = explicit_board or cfg.get("board", init_profile)
         if desired_board != board.id:
             board = get_board(profile=desired_board, config=cfg.as_dict(), force_new=True)
             runtime_state["board"] = board
+        # Enforce capability-gated settings (e.g. reject ui_mode='modern' on MCU boards)
+        if hasattr(cfg, "sanitize_for_board"):
+            cfg.sanitize_for_board(board, save_now=True)
         board.set_backlight(cfg.get("lcd_brightness", 80))
         board.set_kb_backlight(cfg.get("kb_brightness", 60))
         if hasattr(board, "set_idle_dim_timeout"):
@@ -2937,4 +3036,5 @@ if __name__ == "__main__":
     start(
         skip_strike_increment=bool(globals().get("_FLASH_GUARD_ACTIVE", False)),
         interactive=True,
+        board_profile=parse_cli_board(),
     )

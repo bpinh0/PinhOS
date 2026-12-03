@@ -250,6 +250,7 @@ class DesktopHome(Widget):
         self.free_kb = 256
         self.used_kb = 64
         self.blk_kb = 64
+        self._linux_ram = None
         self.cpu_mhz = 150
         self.cpu_temp = 28.0
         self.cpu_pct = 0
@@ -339,26 +340,42 @@ class DesktopHome(Widget):
             return
         self._sd_cache_ms = now or 1
         try:
-            if board is not None and hasattr(board, "is_sd_mounted") and not board.is_sd_mounted("/sd"):
+            mp = getattr(board, "_sd_mount_point", "/sd") if board is not None else "/sd"
+            if board is not None and hasattr(board, "is_sd_mounted") and not board.is_sd_mounted(mp):
                 self.sd_free_lbl = "N/A"
                 return
-            st = os.statvfs("/sd")
-            bs = int(st[1] or st[0])
-            self.sd_free_lbl = _fmt_sd_bytes(bs * int(st[3]))
+            if hasattr(os, "statvfs"):
+                st = os.statvfs(mp)
+                bs = int(st[1] or st[0])
+                self.sd_free_lbl = _fmt_sd_bytes(bs * int(st[3]))
+            else:
+                self.sd_free_lbl = "N/A"
         except Exception:
             self.sd_free_lbl = "N/A"
 
     def sync_telemetry(self, board, ui_mode="GUI", drawer_layout="GRID", stabilized=True, wifi_st=None, web_active=None, cpu_pct=None, cfg=None):
-        free_b = gc.mem_free() if hasattr(gc, "mem_free") else 262144
-        used_b = gc.mem_alloc() if hasattr(gc, "mem_alloc") else 65536
-        fk, uk = free_b // 1024, used_b // 1024
-        self.free_kb = fk
-        self.used_kb = uk
-        try:
-            from core.memutil import largest_free
-            self.blk_kb = largest_free(cap=98304, step=2048) // 1024
-        except Exception:
+        sys_mem = board.get_system_memory() if (board is not None and hasattr(board, "get_system_memory")) else None
+        self._linux_ram = sys_mem if isinstance(sys_mem, dict) else None
+        if self._linux_ram is not None:
+            fk = int(self._linux_ram.get("free_kb", 0))
+            uk = int(self._linux_ram.get("used_kb", 0))
+            tot_kb = max(1, int(self._linux_ram.get("total_kb", fk + uk)))
+            self.free_kb = fk
+            self.used_kb = uk
             self.blk_kb = fk
+            ram_used_x10 = (uk * 1000) // tot_kb
+        else:
+            free_b = gc.mem_free() if hasattr(gc, "mem_free") else 262144
+            used_b = gc.mem_alloc() if hasattr(gc, "mem_alloc") else 65536
+            fk, uk = free_b // 1024, used_b // 1024
+            self.free_kb = fk
+            self.used_kb = uk
+            try:
+                from core.memutil import largest_free
+                self.blk_kb = largest_free(cap=98304, step=2048) // 1024
+            except Exception:
+                self.blk_kb = fk
+            ram_used_x10 = (used_b * 1000) // max(1, free_b + used_b)
         if cfg is not None:
             try:
                 rw = max(10, min(90, int(cfg.get("ram_warn_pct", 40))))
@@ -372,8 +389,7 @@ class DesktopHome(Widget):
                 self.bat_warn_pct, self.bat_crit_pct = bw, bc
             except Exception:
                 pass
-        # Store fine-grained used RAM (0.1% of total heap, portable across boards) & CPU usage (0.1%)
-        ram_used_x10 = (used_b * 1000) // max(1, free_b + used_b)
+        # Store fine-grained used RAM (0.1% of total heap/OS RAM, portable across boards) & CPU usage (0.1%)
         self.ram_hist.append(ram_used_x10)
         if len(self.ram_hist) > self.max_samples:
             self.ram_hist.pop(0)
@@ -382,10 +398,12 @@ class DesktopHome(Widget):
             import machine
             self.cpu_mhz = machine.freq() // 1000000
         except Exception:
-            self.cpu_mhz = 150
+            self.cpu_mhz = board.get_cpu_freq_mhz() if (board and hasattr(board, "get_cpu_freq_mhz")) else 150
         self.cpu_temp = board.get_cpu_temp_c() if board else 28.0
-        if cpu_pct is not None:
+        if cpu_pct is not None and (self._linux_ram is None or int(cpu_pct) > 0):
             self.cpu_pct = max(0, min(100, int(cpu_pct)))
+        elif board is not None and hasattr(board, "get_cpu_usage_pct"):
+            self.cpu_pct = max(0, min(100, int(board.get_cpu_usage_pct())))
         self.cpu_hist.append(self.cpu_pct * 10)
         if len(self.cpu_hist) > self.max_samples:
             self.cpu_hist.pop(0)
@@ -397,14 +415,19 @@ class DesktopHome(Widget):
         self.lcd_bl = int(board.get_backlight()) if (board and hasattr(board, "get_backlight")) else 80
         self._refresh_sd_cache(board)
 
-        try:
-            from core.swap import get_swap_manager
-            sw = get_swap_manager().stats()
-            self.swap_used_kb = int(sw.get("used_kb", 0))
-            self.swap_max_kb = int(sw.get("max_kb", 512))
-            self.swap_pct = int(sw.get("pct", 0))
-        except Exception:
-            pass
+        if self._linux_ram is not None:
+            self.swap_used_kb = int(self._linux_ram.get("swap_used_kb", 0))
+            self.swap_max_kb = int(self._linux_ram.get("swap_total_kb", 0))
+            self.swap_pct = int(self._linux_ram.get("swap_pct", 0))
+        else:
+            try:
+                from core.swap import get_swap_manager
+                sw = get_swap_manager().stats()
+                self.swap_used_kb = int(sw.get("used_kb", 0))
+                self.swap_max_kb = int(sw.get("max_kb", 512))
+                self.swap_pct = int(sw.get("pct", 0))
+            except Exception:
+                pass
 
         if wifi_st is None:
             try:
@@ -458,9 +481,15 @@ class DesktopHome(Widget):
 
         sy = self.y + 2
         sh = 19
-        cw = 50
         gap = 2
-        sx = self.x + 5
+        if self.w == 320:
+            cw = 50
+            sx = self.x + 5
+        else:
+            n_pills = len(QUICK_STRIP)
+            cw = max(36, (self.w - 10 - gap * (n_pills - 1)) // n_pills)
+            total_w = cw * n_pills + gap * (n_pills - 1)
+            sx = self.x + max(4, (self.w - total_w) // 2)
 
         b.fill_rect(self.x, self.y, self.w, 23, c_bg)
         is_tabs = (strip_style == "tabs") and (not is_tui)
@@ -545,6 +574,7 @@ class DesktopHome(Widget):
         c_err = theme.color("err")
         bar_style = theme.style_token("bar_style", "solid") if hasattr(theme, "style_token") else "solid"
         row_w = lw - 10
+        max_c = max(16, (lw - 12) // 6)
 
         def _draw_dyn_spark(hist, x, y, w, h, warn_th, err_th, min_span, low_is_bad=False):
             if full:
@@ -571,24 +601,38 @@ class DesktopHome(Widget):
                         col = c_err if v >= err_th else (c_wrn if v >= warn_th else c_ok)
                     b.fill_rect(bx, y + h - 2 - bh, max(1, bw - 1), bh, col)
 
-        # SRAM text + dynamic Y-axis 20px sparkline (used % with configurable thresholds)
+        # RAM/SRAM text + dynamic Y-axis 20px sparkline (real Linux RAM on CM5, SRAM on MCUs)
         y0 = cy + 18
         _rup = (self.ram_hist[-1] // 10) if self.ram_hist else 0
-        self._draw_telem_row(b, "sram", "SRAM {}K/{}K {}%".format(self.used_kb, self.free_kb + self.used_kb, _rup)[:23], lx + 6, y0, row_w, c_inf, c_surf, full)
+        if self._linux_ram is not None:
+            ram_lbl = "RAM {}/{} {}%".format(
+                _fmt_sd_bytes(self.used_kb * 1024),
+                _fmt_sd_bytes((self.free_kb + self.used_kb) * 1024),
+                _rup,
+            )
+        else:
+            ram_lbl = "SRAM {}K/{}K {}%".format(self.used_kb, self.free_kb + self.used_kb, _rup)
+        self._draw_telem_row(b, "sram", ram_lbl[:max_c], lx + 6, y0, row_w, c_inf, c_surf, full)
         sp_x, sp_y, sp_w, sp_h = lx + 6, y0 + 9, lw - 12, 20
         _draw_dyn_spark(self.ram_hist, sp_x, sp_y, sp_w, sp_h, (100 - self.ram_warn_pct) * 10, (100 - self.ram_crit_pct) * 10, 30, low_is_bad=False)
 
         # CPU MHz + Temp + Usage % + dynamic Y-axis 20px sparkline (configurable CPU % thresholds)
         y1 = sp_y + sp_h + 3
         temp_i = int(round(self.cpu_temp))
-        self._draw_telem_row(b, "cpu", "CPU {}MHz {}C {}%".format(self.cpu_mhz, temp_i, self.cpu_pct)[:23], lx + 6, y1, row_w, c_txt, c_surf, full)
+        self._draw_telem_row(b, "cpu", "CPU {}MHz {}C {}%".format(self.cpu_mhz, temp_i, self.cpu_pct)[:max_c], lx + 6, y1, row_w, c_txt, c_surf, full)
         csp_y, csp_h = y1 + 9, 20
         _draw_dyn_spark(self.cpu_hist, sp_x, csp_y, sp_w, csp_h, self.cpu_warn_pct * 10, self.cpu_crit_pct * 10, 80, low_is_bad=False)
 
-        # SD Swap usage bar
+        # Swap usage bar (real Linux swap on CM5, SD swap on MCUs)
         y_sw = csp_y + csp_h + 4
-        sw_lbl = "SWAP {}K/{}K".format(self.swap_used_kb, self.swap_max_kb) if self.swap_max_kb > 0 else "SWAP OFF"
-        self._draw_telem_row(b, "swap", sw_lbl[:23], lx + 6, y_sw, row_w, c_acc if self.swap_max_kb > 0 else c_mut, c_surf, full)
+        if self._linux_ram is not None:
+            sw_lbl = "SWAP {}/{}".format(
+                _fmt_sd_bytes(self.swap_used_kb * 1024),
+                _fmt_sd_bytes(self.swap_max_kb * 1024),
+            ) if self.swap_max_kb > 0 else "SWAP OFF"
+        else:
+            sw_lbl = "SWAP {}K/{}K".format(self.swap_used_kb, self.swap_max_kb) if self.swap_max_kb > 0 else "SWAP OFF"
+        self._draw_telem_row(b, "swap", sw_lbl[:max_c], lx + 6, y_sw, row_w, c_acc if self.swap_max_kb > 0 else c_mut, c_surf, full)
         sw_bar_key = (self.swap_pct, c_acc if self.swap_pct < 80 else c_wrn, bar_style)
         if full or self._prev_telem.get("sw_bar") != sw_bar_key:
             self._prev_telem["sw_bar"] = sw_bar_key
@@ -598,7 +642,7 @@ class DesktopHome(Widget):
         y2 = y_sw + 19
         bat_lbl = "BAT {}% {}".format(self.bat_pct, "CHG" if self.bat_chg else "{:.1f}V".format(self.bat_mv / 1000.0))
         bat_col = c_ok if self.bat_chg else (c_err if self.bat_pct <= self.bat_crit_pct else (c_wrn if self.bat_pct <= self.bat_warn_pct else c_ok))
-        self._draw_telem_row(b, "bat", bat_lbl[:23], lx + 6, y2, row_w, bat_col, c_surf, full)
+        self._draw_telem_row(b, "bat", bat_lbl[:max_c], lx + 6, y2, row_w, bat_col, c_surf, full)
         bat_bar_key = (self.bat_pct, bat_col, bar_style)
         if full or self._prev_telem.get("bat_bar") != bat_bar_key:
             self._prev_telem["bat_bar"] = bat_bar_key
@@ -608,27 +652,34 @@ class DesktopHome(Widget):
         if full:
             b.hline(lx + 4, y2 + 19, lw - 8, c_bdr)
         y3 = y2 + 23
-        wf_lbl = "IP: {}".format(self.wifi_ip) if self.wifi_ok else "Offline"
-        self._draw_telem_row(b, "ip", wf_lbl[:23], lx + 6, y3, row_w, c_ok if self.wifi_ok else c_mut, c_surf, full)
+        if y3 + 10 <= cy + ch:
+            wf_lbl = "IP: {}".format(self.wifi_ip) if self.wifi_ok else "Offline"
+            self._draw_telem_row(b, "ip", wf_lbl[:max_c], lx + 6, y3, row_w, c_ok if self.wifi_ok else c_mut, c_surf, full)
 
         y4 = y3 + 11
-        if self.wifi_ok and self.wifi_rssi:
-            sig_lbl = "SIG {}dBm | {}".format(self.wifi_rssi, self.ui_mode)
-        else:
-            sig_lbl = "GUARD {} | {}".format("OK" if self.stabilized else "ARM", self.ui_mode)
-        self._draw_telem_row(b, "sig", sig_lbl[:23], lx + 6, y4, row_w, c_mut, c_surf, full)
+        if y4 + 10 <= cy + ch:
+            if self.wifi_ok and self.wifi_rssi:
+                sig_lbl = "SIG {}dBm | {}".format(self.wifi_rssi, self.ui_mode)
+            else:
+                sig_lbl = "GUARD {} | {}".format("OK" if self.stabilized else "ARM", self.ui_mode)
+            self._draw_telem_row(b, "sig", sig_lbl[:max_c], lx + 6, y4, row_w, c_mut, c_surf, full)
 
         y_blk = y4 + 11
-        blk_col = c_ok if self.blk_kb >= 32 else (c_wrn if self.blk_kb >= 16 else c_err)
-        self._draw_telem_row(b, "blk", "BLK: {}K contig".format(self.blk_kb)[:23], lx + 6, y_blk, row_w, blk_col, c_surf, full)
+        if y_blk + 10 <= cy + ch:
+            if self._linux_ram is not None:
+                self._draw_telem_row(b, "blk", "DSK: {} free".format(self.sd_free_lbl)[:max_c], lx + 6, y_blk, row_w, c_ok, c_surf, full)
+            else:
+                blk_col = c_ok if self.blk_kb >= 32 else (c_wrn if self.blk_kb >= 16 else c_err)
+                self._draw_telem_row(b, "blk", "BLK: {}K contig".format(self.blk_kb)[:max_c], lx + 6, y_blk, row_w, blk_col, c_surf, full)
 
         y5 = y_blk + 11
-        self._draw_telem_row(b, "web", "WEB ON [S-F6]" if self.web_on else "WEB OFF [S-F6]", lx + 6, y5, row_w, c_ok if self.web_on else c_mut, c_surf, full)
+        if y5 + 10 <= cy + ch:
+            self._draw_telem_row(b, "web", ("WEB ON [S-F6]" if self.web_on else "WEB OFF [S-F6]")[:max_c], lx + 6, y5, row_w, c_ok if self.web_on else c_mut, c_surf, full)
 
         y6 = y5 + 11
         if y6 + 10 <= cy + ch:
             bl_sd = "BL:{}% | SD:{}".format(self.lcd_bl, self.sd_free_lbl)
-            self._draw_telem_row(b, "bl_sd", bl_sd[:23], lx + 6, y6, row_w, c_mut, c_surf, full)
+            self._draw_telem_row(b, "bl_sd", bl_sd[:max_c], lx + 6, y6, row_w, c_mut, c_surf, full)
 
     def _render_compact(self, b, theme, is_tui, full=True):
         """Compact single-pane DesktopHome layout for small landscape displays (e.g. 240x135)."""
@@ -727,10 +778,17 @@ class DesktopHome(Widget):
             return
         cy = self.y + 25
         ch = max(140, self.h - 50)
-        lw = 154
-        rw = 154
-        lx = self.x + 4
-        rx = self.x + 162
+        if self.w == 320:
+            lw = 154
+            rw = 154
+            lx = self.x + 4
+            rx = self.x + 162
+        else:
+            gap_mid = 4
+            lx = self.x + 4
+            lw = max(120, (self.w - 8 - gap_mid) // 2)
+            rx = lx + lw + gap_mid
+            rw = max(120, (self.x + self.w - 4) - rx)
 
         if (not full) and (self._strip_dirty or self._telem_dirty):
             self.last_partial_strip = bool(self._strip_dirty)
@@ -777,24 +835,25 @@ class DesktopHome(Widget):
 
         ny = cy + 21
         max_note_rows = max(1, (ch - 38) // 13)
+        max_rc = max(16, (rw - 12) // 6)
         if banner_lines:
             for ln in banner_lines[:max_note_rows]:
-                b.text(str(ln)[:23], rx + 6, ny, c_acc)
+                b.text(str(ln)[:max_rc], rx + 6, ny, c_acc)
                 ny += 13
         else:
-            wrapped = _wrap_notes(self.notes, cols=23, max_rows=max_note_rows)
+            wrapped = _wrap_notes(self.notes, cols=max_rc, max_rows=max_note_rows)
             if not wrapped:
-                b.text("(No notes saved)", rx + 6, ny, c_mut)
-                b.text("Press [F5] quick add", rx + 6, ny + 16, c_txt)
-                b.text("Press [S-F9] editor", rx + 6, ny + 30, c_txt)
-                b.text("/sd/pinhos/notes.txt", rx + 6, ny + 48, c_mut)
+                b.text("(No notes saved)"[:max_rc], rx + 6, ny, c_mut)
+                b.text("Press [F5] quick add"[:max_rc], rx + 6, ny + 16, c_txt)
+                b.text("Press [S-F9] editor"[:max_rc], rx + 6, ny + 30, c_txt)
+                b.text(str(self.notes_path)[:max_rc], rx + 6, ny + 48, c_mut)
             else:
                 for ln in wrapped:
                     b.text(ln, rx + 6, ny, c_txt)
                     ny += 13
 
         b.hline(rx + 4, cy + ch - 15, rw - 8, c_bdr)
-        b.text("{} ln | <=1KB SD".format(len(self.notes))[:23], rx + 6, cy + ch - 11, c_mut)
+        b.text("{} ln | <=1KB SD".format(len(self.notes))[:max_rc], rx + 6, cy + ch - 11, c_mut)
 
         # 3. Bottom App Drawer Callout Strip
         self._draw_callout(b, theme, is_tui, cy, ch)
