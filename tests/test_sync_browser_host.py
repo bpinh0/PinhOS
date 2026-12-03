@@ -343,6 +343,29 @@ class TestSyncBrowserInteractiveAndViewport(unittest.TestCase):
         cp.init()
         self.assertEqual((cp.display_width, cp.display_height), (240, 135))
 
+    def test_ota_check_for_updates_dialog_no_typeerror_and_in_bounds(self):
+        import main as pinhos_main
+
+        calls = []
+
+        def _fake_ota(rs=None, root="/sd/pinhos", progress_cb=None, logger=None, allow_downgrade=False):
+            calls.append((rs, progress_cb is not None))
+            if progress_cb:
+                progress_cb("Streaming manifest...")
+            return {"ok": True, "updated": False, "version": "1.0.0", "message": "Up to date (v1.0.0)"}
+
+        for w, h in ((320, 320), (240, 135)):
+            board = _BoundsCheckBoard(w, h, keys=["ENTER"])
+            tm = ThemeManager(themes_dir=os.path.join(REPO_ROOT, "themes"), board=board)
+            tm.apply("obsidian_amber", persist=False)
+            ui = UIEngine(board=board, theme_manager=tm)
+            msg, kind = pinhos_main._run_ota_with_dialog(board, ui, rs={"config": None}, logger=None, ota_fn=_fake_ota)
+            self.assertEqual(kind, "ok")
+            self.assertIn("Up to date", msg)
+            self.assertEqual(board.oob, [], "OTA dialog OOB at {}x{}".format(w, h))
+            self.assertNotIn("core.ota", sys.modules)
+        self.assertEqual(len(calls), 2)
+
 
 if __name__ == "__main__":
     unittest.main()
