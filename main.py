@@ -1720,21 +1720,29 @@ def ui_loop(sel_action=0):
                     finally:
                         _ota = None
                         reclaim(1, runtime_state)
-            elif res in ("SYNC_THEMES", "SYNC_APPS", "SYNC_CHECK"):
+            elif res in ("SYNC_THEMES", "SYNC_APPS"):
+                from core.memutil import reclaim, unload_module
+                reclaim(1, runtime_state)
+                import ui._sync_browser as _sb_ui
+                try:
+                    status_msg, status_kind = _sb_ui.open_sync_browser(
+                        board, ui,
+                        kind=("themes" if res == "SYNC_THEMES" else "apps"),
+                        theme_mgr=theme_mgr, cfg=cfg, logger=logger, rs=runtime_state,
+                    )
+                finally:
+                    _sb_ui = None
+                    unload_module("ui._sync_browser")
+                    unload_module("net.sync")
+                    reclaim(1, runtime_state)
+            elif res == "SYNC_CHECK":
                 from core.memutil import prepare_for_tls, release_after_tls, reclaim
                 _pw = prepare_for_tls(runtime_state)
                 try:
                     import net.sync as _ns
-                    if res == "SYNC_THEMES":
-                        ok_n, sk_n = _ns.sync_themes(config=cfg, theme_mgr=theme_mgr)
-                        status_msg, status_kind = "Themes synced: {} OK ({} skip)".format(ok_n, sk_n), "ok"
-                    elif res == "SYNC_APPS":
-                        ok_n, sk_n = _ns.sync_apps(config=cfg)
-                        status_msg, status_kind = "Apps synced: {} OK ({} skip)".format(ok_n, sk_n), "ok"
-                    else:
-                        lv, rv, _rp = _ns.check_remote_version(config=cfg)
-                        status_msg = "GitHub v{} (local v{})".format(rv, lv)
-                        status_kind = "ok"
+                    lv, rv, _rp = _ns.check_remote_version(config=cfg)
+                    status_msg = "GitHub v{} (local v{})".format(rv, lv)
+                    status_kind = "ok"
                 except Exception as _se:
                     status_msg, status_kind = "Sync err: " + str(_se)[:28], "err"
                 finally:

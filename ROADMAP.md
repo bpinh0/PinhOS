@@ -1,7 +1,7 @@
 # 🌲 PinhOS — Architectural Specification & Engineering Roadmap
 
-> **Target Platform:** ClockworkPi PicoCalc (Raspberry Pi Pico 2W / RP2350 — Dual ARM Cortex-M33 @ 150 MHz, 520 KB SRAM, 4 MB Flash, CYW43439 Wi-Fi 4 + BLE 5.2, 320×320 SPI LCD, I2C STM32 Southbridge, SPI microSD).  
-> **Current Status:** Active Development — `v1.0.0-alpha.5.6` (`UF2: 1.0.2-build-02122026`, **Phases 1–6 Complete & Verified `13/13` on RP2350 Hardware** — Frozen-Core QSPI XIP Flash UF2 yielding **`~330 KB+` free SRAM / `96 KB` contiguous block on boot**, **BLE 5.2 HID Host & Peripherals** with BTstack SMP Just-Works pairing/bonding, Boot Protocol + normalized `board.push_event()` keyboard/mouse/barcode multiplexer, atomic `<= 1 KB` `/sd/pinhos/ble.json`, Wi-Fi+BLE coexistence, `BLE` StatusBar badge, lazy `NET -> Bluetooth >` (`F1–F5`), `/sd/pinhos/logs/ble.log`, RP2350 `CLEAN_EXIT` WDT fix, **13/13 Self-Test** & **Gates 13–15 + Menu Walk Stress PASS (`96 KB` blk)**, Blank-SD First-Time Network Installer (`#96`), `32`-slot alarm pool + `TwoStageWatchdog`, Obsidian Amber Theme v2 + `6×8` fonts, App SDK v1, `1.00×` DMA/Viper WAV Audio HAL, SoftAP Captive Portal + QR, Signed Atomic SHA-256 GitHub OTA, GitHub App/Theme/Font Store, and Hardened WebPortal IDE; follow-up `#109` for 6-digit Passkey Entry).
+> **Target Platforms:** ClockworkPi PicoCalc (Raspberry Pi Pico 2W / RP2350 — Dual ARM Cortex-M33 @ 150 MHz, 520 KB SRAM, 4 MB Flash, CYW43439 Wi-Fi 4 + BLE 5.2, 320×320 SPI LCD, I2C STM32 Southbridge, SPI microSD) **&** M5Stack Cardputer-Adv (ESP32-S3, 8 MB Flash, Wi-Fi 4 + BLE 5.0, 240×135 ST7789V2 SPI LCD, TCA8418 I2C Keyboard, SPI2 microSD).  
+> **Current Status:** **`v1.0.0` GA Released** (`RP2350 UF2: 1.0.3-build-03122026` · `ESP32-S3: pinhos-cardputer-adv.bin / -app.bin`) — **Phases 1–6.5 Complete!** Frozen-Core Flash firmware across both RP2350 (`~330 KB+` free SRAM / `96 KB` contiguous block on boot) and ESP32-S3, responsive `320×320` & `240×135` Dual-UI (GUI & TUI), **Dedicated GitHub Sync & Package Browser** (`ui/_sync_browser.py` + `net/sync.py` with `F1`–`F5` / `Fn+1`–`Fn+5` install/remove/details/category filter/re-sync & offline cache), **BLE 5.2 HID Host** (BTstack SMP Just-Works pairing/bonding + `NET -> Bluetooth >`), **13/13 Self-Test** + **Gates 13–15 Stress PASS** + **18/18 Host Unit Tests PASS**, Blank-SD First-Time Network Installer (`#96`), Two-Stage Watchdog (`32`-slot alarm pool), Obsidian Amber Theme v2 + `6×8` fonts, App SDK v1, `1.00×` DMA/Viper WAV Audio HAL, SoftAP Captive Portal + QR, Signed Atomic SHA-256 GitHub OTA, and Hardened WebPortal IDE. Next milestone: **`v1.1.0`**.
 
 ---
 
@@ -68,7 +68,7 @@ def main(ctx):
 
 ---
 
-## 3. Release `v1.0.0` — Foundation & Daily Driver *(Active)*
+## 3. Release `v1.0.0` — Foundation & Daily Driver *(Released ✅)*
 
 ### Phase 1: Hardware Abstraction, Boot Guard & Resilient Runtime
 - [x] **1.1 Canonical Filesystem & Manifest (`version.json`):**
@@ -220,7 +220,17 @@ def main(ctx):
 
 ---
 
-## 4. Release `v1.1.0` — Power & Native Performance
+### Phase 6.5: Multi-Board Support (M5Stack Cardputer-Adv ESP32-S3) & GitHub Sync Package Browser (`v1.0.0` GA)
+- [x] **6.5.1 M5Stack Cardputer-Adv ESP32-S3 HAL & Responsive `240×135` UI (`boards/cardputer_adv.py`, `ui/widgets.py`, `firmware/build_esp32s3.sh` — `#100`):**
+  - Full ST7789V2 `240×135` SPI LCD driver, TCA8418 I2C key matrix decoder (`Fn+; . , /` arrows, `Fn+1..5` → `F1..F5`, `Fn+BACKSPACE` → `ESC`), SPI2 microSD mount, and reproducible ESP-IDF v5.2.2 + MicroPython v1.25.0 frozen-core `.bin` / M5Launcher `-app.bin` builder.
+  - Responsive `viewport_metrics()` and `dialog_bounds()` clamping across Desktop Home, App Drawer, Menus, QR codes, Quick Settings, BSOD, and dialogs with zero out-of-bounds draws in both GUI and TUI modes.
+- [x] **6.5.2 Dedicated GitHub Sync & Package Browser (`ui/_sync_browser.py`, `net/sync.py`, `main.py`):**
+  - Replaced transient Sync Apps / Sync Themes footer toasts with a dedicated interactive catalog browser showing `[INST]` / `[UPD]` / `[AVAIL]` badges, offline cached catalog fallback with explicit error banner, and full `F1`–`F5` (`Fn+1`–`Fn+5`) bindings (`F1` atomic install/update, `F2` safe remove with `cyber_amber` default/active theme protection, `F3` clamped metadata details dialog, `F4` dynamic `APP_META["category"]` filter dialog, `F5` live re-sync with WDT feeding, `ESC` clean `unload_module()` teardown).
+  - Verified with `18/18` host unit tests (`test_sync_browser_host.py`, `test_cardputer_adv_host.py`, `test_ble_host.py`) and 100% frozen-core parity across RP2350 `.uf2` and ESP32-S3 `.bin` pipelines.
+
+---
+
+## 4. Release `v1.1.0` — Power & Native Performance *(Next)*
 
 ### Phase 7: Multi-UF2 Chainloader & Dynamic C `.mpy` Engine
 - [ ] **7.1 Multi-UF2 SD Card Chainloader:**

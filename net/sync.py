@@ -6,11 +6,14 @@
 import gc
 import json
 import os
+import sys
 
-from core.config import PINHOS_ROOT, load_version_manifest
+from core.config import PINHOS_ROOT, _mkdir_p, load_version_manifest
 
 DEFAULT_REPO = "bpinh0/PinhOS"
 DEFAULT_BRANCH = "main"
+DEFAULT_FALLBACK_THEME_ID = "cyber_amber"
+CHUNK_SIZE = 1024
 
 
 def get_repo_info(config=None):
@@ -259,3 +262,488 @@ def check_remote_version(config=None):
     local_ver = str(load_version_manifest().get("version", "?"))
     remote_ver = str(data.get("version", "?")) if isinstance(data, dict) else "?"
     return local_ver, remote_ver, repo + "@" + branch
+
+
+def _norm_kind(kind):
+    k = str(kind or "apps").strip().lower()
+    if k in ("theme", "themes"):
+        return "themes"
+    return "apps"
+
+
+def _safe_filename(name, kind):
+    k = _norm_kind(kind)
+    ext = ".py" if k == "apps" else ".json"
+    nm = str(name or "").strip().replace("\\", "/")
+    if not nm or "/" in nm or ".." in nm or nm.startswith("."):
+        raise ValueError("Invalid filename")
+    if not nm.endswith(ext):
+        raise ValueError("Expected {} file".format(ext))
+    if k == "apps" and nm.startswith("_"):
+        raise ValueError("Private app blocked")
+    return nm
+
+
+def _ver_tuple(ver_str):
+    """Normalize version strings ('2', '2.0', 'v1.0.1-alpha.1') into comparable tuples."""
+    s = str(ver_str or "").strip()
+    if not s:
+        return ()
+    if s.startswith(("v", "V")):
+        s = s[1:]
+    core, _, pre = s.partition("-")
+    parts = []
+    for tok in core.split(".")[:3]:
+        try:
+            parts.append(int(tok))
+        except ValueError:
+            parts.append(0)
+    while len(parts) < 3:
+        parts.append(0)
+    if not pre:
+        return (parts[0], parts[1], parts[2], 1, ())
+    pp = []
+    for tok in pre.split("."):
+        try:
+            pp.append((0, int(tok)))
+        except ValueError:
+            pp.append((1, tok))
+    return (parts[0], parts[1], parts[2], 0, tuple(pp))
+
+
+def _normalize_catalog_item(raw, kind, repo, branch):
+    """Normalize a store_index.json or GitHub Contents item into a compact dict."""
+    k = _norm_kind(kind)
+    ext = ".py" if k == "apps" else ".json"
+    subdir = "apps" if k == "apps" else "themes"
+    fn = str(raw.get("filename") or raw.get("name") or "").strip()
+    if not fn.endswith(ext):
+        if raw.get("id"):
+            fn = str(raw.get("id")).strip() + ext
+    fn = _safe_filename(fn, k)
+    stem = fn[:-len(ext)]
+    item_id = str(raw.get("id") or stem).strip().lower()
+    disp_name = str(raw.get("name") or stem.replace("_", " ").title()).strip()
+    if disp_name.endswith(ext):
+        disp_name = stem.replace("_", " ").title()
+    ver = str(raw.get("version") or "1.0").strip()
+    cat = str(raw.get("category") or "").strip()
+    if not cat:
+        if k == "themes":
+            vt = _ver_tuple(ver)
+            cat = "Schema v2" if (vt and vt[0] >= 2) else "Schema v1"
+        else:
+            cat = "General"
+    url = str(raw.get("url") or raw.get("download_url") or "").strip()
+    if not url:
+        url = "https://raw.githubusercontent.com/{}/{}/{}/{}".format(repo, branch, subdir, fn)
+    modes = raw.get("ui_modes")
+    if isinstance(modes, (list, tuple)) and modes:
+        ui_modes = [str(m) for m in modes]
+    else:
+        ui_modes = ["gui", "tui"]
+    try:
+        min_sram = int(raw.get("min_sram", 16384 if k == "apps" else 0))
+    except Exception:
+        min_sram = 16384 if k == "apps" else 0
+    return {
+        "type": "app" if k == "apps" else "theme",
+        "id": item_id,
+        "name": disp_name,
+        "filename": fn,
+        "version": ver,
+        "category": cat,
+        "author": str(raw.get("author") or "bpinh0").strip(),
+        "description": str(raw.get("description") or "").strip(),
+        "min_sram": min_sram,
+        "ui_modes": ui_modes,
+        "url": url,
+        "sha256": str(raw.get("sha256") or "").strip().lower(),
+    }
+
+
+def _cache_path(kind, root=PINHOS_ROOT):
+    return root.rstrip("/") + "/logs/sync_cache_{}.json".format(_norm_kind(kind))
+
+
+def save_cached_catalog(kind, items, root=PINHOS_ROOT):
+    """Atomically cache compact catalog entries on SD for offline browsing."""
+    try:
+        r = root.rstrip("/")
+        _mkdir_p(r + "/logs")
+        dst = _cache_path(kind, root=r)
+        tmp = dst + ".tmp"
+        compact = []
+        for it in (items or []):
+            compact.append({
+                "type": it.get("type", "app" if _norm_kind(kind) == "apps" else "theme"),
+                "id": it.get("id", ""),
+                "name": it.get("name", ""),
+                "filename": it.get("filename", ""),
+                "version": it.get("version", ""),
+                "category": it.get("category", ""),
+                "author": it.get("author", "bpinh0"),
+                "description": it.get("description", ""),
+                "min_sram": it.get("min_sram", 0),
+                "ui_modes": it.get("ui_modes", ["gui", "tui"]),
+                "url": it.get("url", ""),
+                "sha256": it.get("sha256", ""),
+            })
+        with open(tmp, "w") as f:
+            json.dump({"kind": _norm_kind(kind), "items": compact}, f)
+        try:
+            os.remove(dst)
+        except OSError:
+            pass
+        os.rename(tmp, dst)
+        return True
+    except Exception:
+        return False
+    finally:
+        gc.collect()
+
+
+def load_cached_catalog(kind, root=PINHOS_ROOT):
+    """Load cached catalog entries from SD (returns [] if missing or corrupt)."""
+    try:
+        with open(_cache_path(kind, root=root), "r") as f:
+            data = json.load(f)
+        if isinstance(data, dict) and isinstance(data.get("items"), list):
+            return list(data["items"])
+    except Exception:
+        pass
+    return []
+
+
+def fetch_catalog(kind, config=None, root=PINHOS_ROOT, rs=None, use_cache_on_error=True):
+    """
+    Fetch remote Apps or Themes catalog from GitHub (store_index.json -> Contents API fallback).
+    Streams in <= 1 KB chunks, feeds __pinhos_wdt__, caches on success, and falls back to
+    cached catalog on offline/network errors when use_cache_on_error=True.
+    Returns (items_list, from_cache_bool, error_str_or_None).
+    """
+    k = _norm_kind(kind)
+    want_type = "app" if k == "apps" else "theme"
+    subdir = "apps" if k == "apps" else "themes"
+    ext = ".py" if k == "apps" else ".json"
+    repo, branch = get_repo_info(config)
+
+    _feed_wdt()
+    gc.collect()
+    try:
+        _check_wifi()
+        items = []
+
+        # 1. Primary: compact store_index.json manifest
+        idx_url = "https://raw.githubusercontent.com/{}/{}/store_index.json".format(repo, branch)
+        try:
+            _feed_wdt()
+            txt = _http_get_stream(idx_url, dst_path=None, max_bytes=24576)
+            data = json.loads(txt)
+            txt = None
+            if isinstance(data, dict) and isinstance(data.get("items"), list):
+                for raw in data["items"]:
+                    if isinstance(raw, dict) and str(raw.get("type", "")).lower() == want_type:
+                        try:
+                            items.append(_normalize_catalog_item(raw, k, repo, branch))
+                        except Exception:
+                            pass
+            data = None
+            gc.collect()
+        except Exception:
+            items = []
+
+        # 2. Fallback: GitHub Contents API directory listing
+        if not items:
+            _feed_wdt()
+            raw_list = _list_github_dir(repo, branch, subdir)
+            for ent in raw_list:
+                if not isinstance(ent, dict):
+                    continue
+                nm = str(ent.get("name", ""))
+                dl = ent.get("download_url")
+                if not nm.endswith(ext) or not dl or nm.startswith("."):
+                    continue
+                if k == "apps" and nm.startswith("_"):
+                    continue
+                try:
+                    items.append(_normalize_catalog_item({
+                        "filename": nm,
+                        "name": nm[:-len(ext)].replace("_", " ").title(),
+                        "version": "1.0",
+                        "url": str(dl),
+                    }, k, repo, branch))
+                except Exception:
+                    pass
+            raw_list = None
+            gc.collect()
+
+        if items:
+            save_cached_catalog(k, items, root=root)
+        return items, False, None
+    except Exception as e:
+        err_s = str(e) or "Sync failed"
+        if use_cache_on_error:
+            cached = load_cached_catalog(k, root=root)
+            return cached, bool(cached), err_s
+        return [], False, err_s
+    finally:
+        gc.collect()
+
+
+def _read_local_meta(item, kind, root=PINHOS_ROOT, inspect_fn=None):
+    """Read local installed app APP_META or theme JSON metadata (returns dict or None)."""
+    k = _norm_kind(kind)
+    subdir = "apps" if k == "apps" else "themes"
+    try:
+        fn = _safe_filename(item.get("filename") or item.get("name", ""), k)
+    except Exception:
+        return None
+    lpath = root.rstrip("/") + "/" + subdir + "/" + fn
+    try:
+        os.stat(lpath)
+    except OSError:
+        return None
+
+    if k == "apps":
+        if inspect_fn is None:
+            from core.sandbox import inspect_app
+            inspect_fn = inspect_app
+        try:
+            meta = inspect_fn(lpath)
+            return meta if isinstance(meta, dict) else {}
+        except Exception:
+            return {}
+    else:
+        try:
+            with open(lpath, "r") as f:
+                data = json.load(f)
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+
+def classify_item(item, kind=None, root=PINHOS_ROOT, inspect_fn=None):
+    """
+    Classify a catalog item against local /sd/pinhos/{apps,themes}/ state:
+      - 'inst'  -> badge '[INST]', prefix '*'
+      - 'upd'   -> badge '[UPD]',  prefix '^'  (remote version differs from local)
+      - 'avail' -> badge '[AVAIL]', prefix ' '
+    Also enriches missing metadata from local APP_META / theme JSON when installed.
+    """
+    k = _norm_kind(kind or ("themes" if item.get("type") == "theme" else "apps"))
+    local_meta = _read_local_meta(item, k, root=root, inspect_fn=inspect_fn)
+    if local_meta is None:
+        info = {
+            "status": "avail",
+            "badge": "[AVAIL]",
+            "prefix": " ",
+            "local_version": None,
+        }
+        item.update(info)
+        return info
+
+    # Enrich item metadata from local file when remote manifest omitted fields
+    if local_meta:
+        if not item.get("id") and local_meta.get("id"):
+            item["id"] = str(local_meta["id"])
+        if local_meta.get("category") and item.get("category") in ("", "General"):
+            item["category"] = str(local_meta["category"])
+        if local_meta.get("author") and item.get("author") in ("", "bpinh0"):
+            item["author"] = str(local_meta["author"])
+        if local_meta.get("description") and not item.get("description"):
+            item["description"] = str(local_meta["description"])
+        if local_meta.get("min_sram") and not item.get("min_sram"):
+            try:
+                item["min_sram"] = int(local_meta["min_sram"])
+            except Exception:
+                pass
+        if isinstance(local_meta.get("ui_modes"), (list, tuple)) and local_meta["ui_modes"]:
+            item["ui_modes"] = [str(m) for m in local_meta["ui_modes"]]
+
+    lver = str(local_meta.get("version") or "").strip() if local_meta else ""
+    rver = str(item.get("version") or "").strip()
+    if lver and rver and _ver_tuple(rver) != _ver_tuple(lver):
+        info = {
+            "status": "upd",
+            "badge": "[UPD]",
+            "prefix": "^",
+            "local_version": lver,
+        }
+    else:
+        info = {
+            "status": "inst",
+            "badge": "[INST]",
+            "prefix": "*",
+            "local_version": lver or rver or "1.0",
+        }
+    item.update(info)
+    return info
+
+
+def classify_catalog(items, kind, root=PINHOS_ROOT):
+    """Classify all items in a catalog in one pass, unloading core.sandbox afterwards."""
+    k = _norm_kind(kind)
+    inspect_fn = None
+    loaded_sbx = False
+    if k == "apps" and items:
+        was_loaded = "core.sandbox" in sys.modules
+        try:
+            from core.sandbox import inspect_app
+            inspect_fn = inspect_app
+            loaded_sbx = not was_loaded
+        except Exception:
+            inspect_fn = None
+    try:
+        for it in (items or []):
+            classify_item(it, kind=k, root=root, inspect_fn=inspect_fn)
+    finally:
+        if loaded_sbx:
+            inspect_fn = None
+            try:
+                from core.memutil import unload_module
+                unload_module("core.sandbox")
+            except Exception:
+                sys.modules.pop("core.sandbox", None)
+            gc.collect()
+    return items
+
+
+def install_catalog_item(item, kind=None, config=None, root=PINHOS_ROOT, theme_mgr=None, progress_cb=None, local_src=None):
+    """
+    Stream (<= 1 KB chunks), validate, and atomically install (.tmp -> os.rename) a
+    single app or theme into /sd/pinhos/{apps,themes}/. Feeds __pinhos_wdt__ & calls gc.collect().
+    Returns (ok_bool, message_str).
+    """
+    k = _norm_kind(kind or ("themes" if item.get("type") == "theme" else "apps"))
+    subdir = "apps" if k == "apps" else "themes"
+    try:
+        fn = _safe_filename(item.get("filename") or item.get("name", ""), k)
+    except Exception as e:
+        return False, "Bad name: " + str(e)[:24]
+
+    r = root.rstrip("/")
+    tdir = r + "/" + subdir
+    _mkdir_p(tdir)
+    dst = tdir + "/" + fn
+    tmp = dst + ".tmp"
+    _feed_wdt()
+    gc.collect()
+
+    try:
+        if local_src is not None:
+            if progress_cb:
+                progress_cb("Staging " + fn[:22])
+            with open(local_src, "rb") as sf, open(tmp, "wb") as df:
+                while True:
+                    _feed_wdt()
+                    ch = sf.read(CHUNK_SIZE)
+                    if not ch:
+                        break
+                    df.write(ch)
+        else:
+            _check_wifi()
+            url = str(item.get("url") or "").strip()
+            if not url:
+                repo, branch = get_repo_info(config)
+                url = "https://raw.githubusercontent.com/{}/{}/{}/{}".format(repo, branch, subdir, fn)
+            if progress_cb:
+                progress_cb("Downloading " + fn[:20])
+            _http_get_stream(url, dst_path=tmp, max_bytes=32768 if k == "apps" else 8192)
+
+        if progress_cb:
+            progress_cb("Validating " + fn[:20])
+        _feed_wdt()
+
+        if k == "apps":
+            was_sbx = "core.sandbox" in sys.modules
+            from core.sandbox import inspect_app
+            try:
+                meta = inspect_app(tmp, strict=True)
+                if meta.get("version"):
+                    item["version"] = str(meta["version"])
+            finally:
+                if not was_sbx:
+                    try:
+                        from core.memutil import unload_module
+                        unload_module("core.sandbox")
+                    except Exception:
+                        sys.modules.pop("core.sandbox", None)
+        else:
+            from core.theme import load_theme_file
+            load_theme_file(tmp, strict=True)
+
+        # Atomic swap (.tmp -> dst)
+        try:
+            os.remove(dst)
+        except OSError:
+            pass
+        os.rename(tmp, dst)
+
+        if k == "themes" and theme_mgr is not None:
+            try:
+                theme_mgr.refresh_catalog()
+            except Exception:
+                pass
+
+        classify_item(item, kind=k, root=r)
+        return True, "Installed {}".format(str(item.get("name", fn))[:22])
+    except Exception as e:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False, "Install err: " + str(e)[:26]
+    finally:
+        gc.collect()
+
+
+def remove_catalog_item(item, kind=None, root=PINHOS_ROOT, theme_mgr=None, fallback_theme=DEFAULT_FALLBACK_THEME_ID):
+    """
+    Safely remove an installed app or theme from /sd/pinhos/{apps,themes}/.
+    Protects the built-in fallback theme ('cyber_amber') from deletion and falls back
+    to the default theme if the currently active theme is removed.
+    Returns (ok_bool, message_str).
+    """
+    k = _norm_kind(kind or ("themes" if item.get("type") == "theme" else "apps"))
+    subdir = "apps" if k == "apps" else "themes"
+    try:
+        fn = _safe_filename(item.get("filename") or item.get("name", ""), k)
+    except Exception as e:
+        return False, "Bad name: " + str(e)[:24]
+
+    r = root.rstrip("/")
+    dst = r + "/" + subdir + "/" + fn
+
+    if k == "themes":
+        tid = fn[:-5].lower()
+        fb_id = str(fallback_theme or DEFAULT_FALLBACK_THEME_ID).strip().lower()
+        if tid == fb_id:
+            return False, "Cannot remove default theme"
+
+    try:
+        os.stat(dst)
+    except OSError:
+        classify_item(item, kind=k, root=r)
+        return False, "Not installed"
+
+    try:
+        os.remove(dst)
+        if k == "themes" and theme_mgr is not None:
+            fb_id = str(fallback_theme or DEFAULT_FALLBACK_THEME_ID).strip().lower()
+            act_id = str(getattr(getattr(theme_mgr, "active", None), "id", "") or "").lower()
+            try:
+                theme_mgr.refresh_catalog()
+            except Exception:
+                pass
+            if act_id == fn[:-5].lower():
+                try:
+                    theme_mgr.apply(fb_id, persist=True)
+                except Exception:
+                    pass
+        classify_item(item, kind=k, root=r)
+        return True, "Removed {}".format(str(item.get("name", fn))[:22])
+    except Exception as e:
+        return False, "Remove err: " + str(e)[:26]
+    finally:
+        gc.collect()
