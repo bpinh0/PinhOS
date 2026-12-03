@@ -70,6 +70,9 @@ def main(ctx):
 
 ## 3. Release `v1.0.0` — Foundation & Daily Driver *(Released ✅)*
 
+<details>
+<summary><b>✅ Completed v1.0.0 Milestones (Phases 1 – 6.5)</b> — click to expand</summary>
+
 ### Phase 1: Hardware Abstraction, Boot Guard & Resilient Runtime
 - [x] **1.1 Canonical Filesystem & Manifest (`version.json`):**
   - Initialize `/sd/pinhos/` directory hierarchy (`boards/`, `core/`, `ui/`, `net/`, `web/`, `tools/`, `apps/`, `themes/`, `.swap/`, `logs/`, `screenshots/`).
@@ -227,6 +230,8 @@ def main(ctx):
 - [x] **6.5.2 Dedicated GitHub Sync & Package Browser (`ui/_sync_browser.py`, `net/sync.py`, `main.py`):**
   - Replaced transient Sync Apps / Sync Themes footer toasts with a dedicated interactive catalog browser showing `[INST]` / `[UPD]` / `[AVAIL]` badges, offline cached catalog fallback with explicit error banner, and full `F1`–`F5` (`Fn+1`–`Fn+5`) bindings (`F1` atomic install/update, `F2` safe remove with `cyber_amber` default/active theme protection, `F3` clamped metadata details dialog, `F4` dynamic `APP_META["category"]` filter dialog, `F5` live re-sync with WDT feeding, `ESC` clean `unload_module()` teardown).
   - Verified with `18/18` host unit tests (`test_sync_browser_host.py`, `test_cardputer_adv_host.py`, `test_ble_host.py`) and 100% frozen-core parity across RP2350 `.uf2` and ESP32-S3 `.bin` pipelines.
+
+</details>
 
 ---
 
