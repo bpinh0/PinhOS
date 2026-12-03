@@ -4,6 +4,7 @@
 import hashlib
 import json
 import os
+import subprocess
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
@@ -36,15 +37,24 @@ OTA_FILES = (
 )
 
 
-def sha256_file(path):
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        while True:
-            ch = f.read(4096)
-            if not ch:
-                break
-            h.update(ch)
-    return h.hexdigest()
+def sha256_git_blob(rel_path):
+    """Hash exact Git blob bytes served by raw.githubusercontent.com (immune to Windows CRLF)."""
+    try:
+        blob = subprocess.check_output(
+            ["git", "-C", REPO_ROOT, "show", "HEAD:" + rel_path],
+            stderr=subprocess.DEVNULL,
+        )
+        return hashlib.sha256(blob).hexdigest()
+    except Exception:
+        full = os.path.join(REPO_ROOT, rel_path.replace("/", os.sep))
+        h = hashlib.sha256()
+        with open(full, "rb") as f:
+            while True:
+                ch = f.read(4096)
+                if not ch:
+                    break
+                h.update(ch)
+        return h.hexdigest()
 
 
 def main():
@@ -58,7 +68,7 @@ def main():
             raise FileNotFoundError("Missing OTA file: " + rel)
         entries.append({
             "path": rel,
-            "sha256": sha256_file(full),
+            "sha256": sha256_git_blob(rel),
         })
 
     manifest = {
