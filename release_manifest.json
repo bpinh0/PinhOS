@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "version": "1.0.0",
+  "build_id": "20261203.3",
+  "firmware_version": "1.0.3-build-03122026",
+  "files": [
+    {
+      "path": "LICENSE",
+      "sha256": "8056712ad3936bfc5c0cab472a7d99dda0d49370b25ecd69e07b270804485edf"
+    },
+    {
+      "path": "NOTICE",
+      "sha256": "afa9fdcc83159dc87ca973f2b4fdf6b2b98f39316f0413b2aa2cf4a813c42fc5"
+    },
+    {
+      "path": "store_index.json",
+      "sha256": "af7d866e33968c0f9c94a1bb46f59fc8e7361ce9e4e9deeca99baaafefb67a08"
+    },
+    {
+      "path": "web/static/index.html",
+      "sha256": "4fb39b848f43a1be3ab663d7ac9f56ff238df840e353a707c310ce42d44dd90b"
+    },
+    {
+      "path": "web/static/style.css",
+      "sha256": "64ba34099d593e87e251305c5ade70bbe2789c8400461b86100ae7c1fe2c870a"
+    },
+    {
+      "path": "web/static/app.js",
+      "sha256": "25cd5064ed304ee4c62eb378e6cb9469f51da9963a2bc042fb247c2000ca742f"
+    },
+    {
+      "path": "themes/cyber_amber.json",
+      "sha256": "4316b2b12b5d5ffcd73bea5ff1ebcb3eb7c884ea8541afd4d336dd08526e2ba5"
+    },
+    {
+      "path": "themes/obsidian_amber.json",
+      "sha256": "8edb4cc6ca567b8357126dd0a435922e9769a73cff2782cf3e4f4c376a4e6a5c"
+    },
+    {
+      "path": "themes/phosphor_green.json",
+      "sha256": "4a5ddb1665e8cb9c5f6b293388a55dbf7f329281da3f897f422d974223249d48"
+    },
+    {
+      "path": "themes/arctic_daylight.json",
+      "sha256": "de8c675e2415e24b7bcce4fbe2582a1c2186ed0f83b57ac9a0eb17889cc0f4f4"
+    },
+    {
+      "path": "themes/synthwave_pulse.json",
+      "sha256": "ac62db1e362f178bc558d9e5db1b99c82f0f5dd93f444570bb3e973bec550a0a"
+    },
+    {
+      "path": "tools/shell.py",
+      "sha256": "6fce46bc34d6ad55a09dd5a396c569a3347eea7bedace5c117f1e4cf18380f72"
+    },
+    {
+      "path": "tools/_shell_cmds.py",
+      "sha256": "efd51bfc8d84b4b759fc1ebbade6eae3c2c5fa1204a09f5770a69dcc282349f6"
+    },
+    {
+      "path": "tools/editor.py",
+      "sha256": "c28dfcd63268263967d1b796cd3407a75204c8af04dddbb05ab14f4f52bf8f23"
+    },
+    {
+      "path": "tools/files.py",
+      "sha256": "1ea57f9ec4737df427f7f5ee03f5de9f506b5179c42d90742d3dd989cc92c493"
+    },
+    {
+      "path": "tools/net_tools.py",
+      "sha256": "837b13bffe99514a2e55eccfb7893e740b6437701dbeb69ff813fb69f4a47a99"
+    },
+    {
+      "path": "tools/uart_term.py",
+      "sha256": "606bab6d6609f6c7884444f21e5481df7954f31f2ec570f83d7d37114e6bd194"
+    },
+    {
+      "path": "tools/sysmon.py",
+      "sha256": "0fa3bd1289201b6b8e7eb3e3ba8937f9fdaafb66f73a16094e241c3996323508"
+    },
+    {
+      "path": "apps/hello_world.py",
+      "sha256": "470c2d806f420821471c3ad175557ea07c83cb74c5ec423a4ffe745772e96635"
+    },
+    {
+      "path": "apps/matrix_deck.py",
+      "sha256": "2965d2fa1813833582254c831b96d941b62b49f4b3b0f5e083e32d62d3486662"
+    },
+    {
+      "path": "apps/wifi_spectrum.py",
+      "sha256": "23ec2f30b8e306c78b8edf078cc10fe28482200eb52722691fa9d7f66ae618b6"
+    },
+    {
+      "path": "apps/audio_player.py",
+      "sha256": "e81088fd5a5c7179ee63e9f5e5e19610295174e102518882730ffc0df86b0190"
+    },
+    {
+      "path": "apps/quick_calc.py",
+      "sha256": "99404075503e0ba0bc9207b7d9152b6ef0b2efad840ca3749d42c9f8df93d02f"
+    },
+    {
+      "path": "version.json",
+      "sha256": "beedc143c9759a77650b3776d98066af9fe9f09099f687f3b3235c811d05cc83"
+    }
+  ]
+}
