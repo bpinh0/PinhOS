@@ -564,6 +564,9 @@ def run_ota_update(rs=None, root=PINHOS_ROOT, progress_cb=None, logger=None, all
             dl_url = ent.get("url") or "https://raw.githubusercontent.com/{}/{}/{}".format(repo, branch, rel_p)
             exp_sha = str(ent.get("sha256", "")).strip().lower()
             tmp_p = r + "/" + rel_p + ".tmp"
+            parent = "/".join(tmp_p.split("/")[:-1])
+            if parent:
+                _mkdir_p(parent)
             if progress_cb:
                 progress_cb("[{}/{}] {}".format(idx, len(files), rel_p[-22:]))
             stream_https_to_file(dl_url, tmp_p, expected_sha256=(exp_sha or None), rs=rs)

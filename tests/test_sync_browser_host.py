@@ -345,10 +345,21 @@ class TestSyncBrowserInteractiveAndViewport(unittest.TestCase):
 
     def test_ota_check_for_updates_dialog_no_typeerror_and_in_bounds(self):
         import main as pinhos_main
+        import core.ota as ota_mod
 
+        # 1. Verify release_manifest.json integrity & SHA-256 bundle against an older version
+        with open(os.path.join(REPO_ROOT, "release_manifest.json"), "r") as f:
+            rman = json.load(f)
+        ok_m, _m_msg = ota_mod.verify_manifest_integrity(rman, current_version="1.0.0-alpha.5.6")
+        self.assertTrue(ok_m)
+        self.assertGreaterEqual(len(rman.get("files", [])), 20)
+        self.assertEqual(rman["files"][-1]["path"], "version.json")
+
+        # 2. Verify updated=False + ENTER does NOT reboot
+        reboots = []
         calls = []
 
-        def _fake_ota(rs=None, root="/sd/pinhos", progress_cb=None, logger=None, allow_downgrade=False):
+        def _fake_ota_noop(rs=None, root="/sd/pinhos", progress_cb=None, logger=None, allow_downgrade=False):
             calls.append((rs, progress_cb is not None))
             if progress_cb:
                 progress_cb("Streaming manifest...")
@@ -359,12 +370,40 @@ class TestSyncBrowserInteractiveAndViewport(unittest.TestCase):
             tm = ThemeManager(themes_dir=os.path.join(REPO_ROOT, "themes"), board=board)
             tm.apply("obsidian_amber", persist=False)
             ui = UIEngine(board=board, theme_manager=tm)
-            msg, kind = pinhos_main._run_ota_with_dialog(board, ui, rs={"config": None}, logger=None, ota_fn=_fake_ota)
+            msg, kind = pinhos_main._run_ota_with_dialog(
+                board, ui, rs={"config": None}, logger=None,
+                ota_fn=_fake_ota_noop, reset_fn=lambda: reboots.append(1),
+            )
             self.assertEqual(kind, "ok")
             self.assertIn("Up to date", msg)
             self.assertEqual(board.oob, [], "OTA dialog OOB at {}x{}".format(w, h))
             self.assertNotIn("core.ota", sys.modules)
         self.assertEqual(len(calls), 2)
+        self.assertEqual(len(reboots), 0)
+
+        # 3. Verify updated=True + ESC does NOT reboot, while updated=True + ENTER DOES reboot
+        def _fake_ota_applied(rs=None, root="/sd/pinhos", progress_cb=None, logger=None, allow_downgrade=False):
+            return {"ok": True, "updated": True, "version": "1.0.0", "message": "OTA applied (24 file(s))"}
+
+        board_esc = _BoundsCheckBoard(320, 320, keys=["ESC"])
+        tm_esc = ThemeManager(themes_dir=os.path.join(REPO_ROOT, "themes"), board=board_esc)
+        ui_esc = UIEngine(board=board_esc, theme_manager=tm_esc)
+        pinhos_main._run_ota_with_dialog(
+            board_esc, ui_esc, rs={"config": None},
+            ota_fn=_fake_ota_applied, reset_fn=lambda: reboots.append(1),
+        )
+        self.assertEqual(len(reboots), 0)
+        self.assertTrue(any("Reboot now" in t[0] for t in board_esc.texts))
+
+        board_ent = _BoundsCheckBoard(240, 135, keys=["ENTER"])
+        tm_ent = ThemeManager(themes_dir=os.path.join(REPO_ROOT, "themes"), board=board_ent)
+        ui_ent = UIEngine(board=board_ent, theme_manager=tm_ent)
+        pinhos_main._run_ota_with_dialog(
+            board_ent, ui_ent, rs={"config": None},
+            ota_fn=_fake_ota_applied, reset_fn=lambda: reboots.append(1),
+        )
+        self.assertEqual(len(reboots), 1)
+        self.assertEqual(board_ent.oob, [])
 
 
 if __name__ == "__main__":

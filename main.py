@@ -1252,8 +1252,8 @@ def _init_interactive_services(board, cfg, logger):
     return True
 
 
-def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None):
-    """Run core.ota.run_ota_update() inside a clamped progress Dialog with clean teardown."""
+def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None, reset_fn=None):
+    """Run core.ota.run_ota_update() inside a clamped progress Dialog with reboot prompt."""
     from core.memutil import reclaim
     from ui.widgets import Dialog, dialog_bounds
 
@@ -1269,6 +1269,7 @@ def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None):
     ui.add_widget(_odlg)
     ui.render(force=True)
     _ota = None
+    _do_reboot = False
     try:
         if ota_fn is None:
             import core.ota as _ota
@@ -1278,16 +1279,17 @@ def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None):
             ui.render(force=False)
         _ores = ota_fn(rs=rs, progress_cb=_ota_prog, logger=logger)
         if not isinstance(_ores, dict):
-            _ores = {"ok": False, "message": str(_ores), "version": "?"}
+            _ores = {"ok": False, "updated": False, "message": str(_ores), "version": "?"}
         _omsg = str(_ores.get("message", "Done"))
+        _updated = bool(_ores.get("ok") and _ores.get("updated"))
         _odlg.set_content(
             lines=[
-                "Result : " + ("OK" if _ores.get("ok") else "FAILED"),
+                "Result : " + ("UPDATED!" if _updated else ("OK" if _ores.get("ok") else "FAILED")),
                 "Detail : " + _omsg[:28],
                 "Version: v" + str(_ores.get("version", "?")),
-                "Reboot to apply if updated.",
+                "Reboot now to apply update?" if _updated else "Press ENTER or ESC to close.",
             ],
-            footer="[ENT / ESC] Close",
+            footer="[ENT] Reboot Now  [ESC] Later" if _updated else "[ENT / ESC] Close",
             kind="ok" if _ores.get("ok") else "err",
         )
         ui.render(force=False)
@@ -1297,17 +1299,41 @@ def _run_ota_with_dialog(board, ui, rs=None, logger=None, ota_fn=None):
         while True:
             feed_wdt()
             _k = _pf() if _pf else None
-            if _k and str(_k).upper() in ("ENTER", "ESC", "SPACE", " ", "BACKSPACE"):
-                break
+            if _k:
+                _ku = str(_k).upper()
+                if _updated and _ku in ("ENTER", "RETURN", "Y"):
+                    _do_reboot = True
+                    break
+                if _ku in ("ENTER", "RETURN", "ESC", "SPACE", " ", "BACK", "BACKSPACE", "N"):
+                    break
             _sleep_ms(30)
-        return _omsg[:38], ("ok" if _ores.get("ok") else "err")
+        res_pair = (_omsg[:38], ("ok" if _ores.get("ok") else "err"))
     except Exception as _oe:
-        return "OTA err: " + str(_oe)[:28], "err"
+        res_pair = ("OTA err: " + str(_oe)[:28], "err")
     finally:
         ui.remove_widget(_odlg)
         _odlg = None
         _ota = None
         reclaim(1, rs, keep=("boards.cardputer_adv",))
+
+    if _do_reboot:
+        try:
+            from core.config import save_rtc_state
+            save_rtc_state(board)
+        except Exception:
+            pass
+        if logger:
+            try:
+                logger.info("OTA: Rebooting to apply update")
+                logger.clear_breadcrumb("CLEAN_EXIT")
+            except Exception:
+                pass
+        if callable(reset_fn):
+            reset_fn()
+        else:
+            import machine
+            machine.reset()
+    return res_pair
 
 
 def ui_loop(sel_action=0):
