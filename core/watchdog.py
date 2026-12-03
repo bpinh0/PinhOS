@@ -62,7 +62,13 @@ class TwoStageWatchdog:
         self._timer_cb = self._on_timer
         self._sched_cb = self._on_soft_timeout
 
-        if arm_hw and machine is not None and hasattr(machine, "WDT"):
+        # Never touch MCU hardware WDT registers on Linux unix port / host boards
+        is_linux_host = (
+            getattr(sys, "platform", "") == "linux"
+            or (board is not None and hasattr(board, "has_capability") and board.has_capability("is_linux_host"))
+        )
+
+        if arm_hw and (not is_linux_host) and machine is not None and hasattr(machine, "WDT"):
             # Guard against leaked PRIMASK=1 blocking RP2350 default_alarm_pool IRQ (#72)
             try:
                 if hasattr(machine, "enable_irq"):
@@ -162,18 +168,26 @@ class TwoStageWatchdog:
         if b is None:
             return
         try:
-            b.fill_rect(14, 72, 292, 168, 0)
-            b.rect(14, 72, 292, 168, 11)
-            b.fill_rect(16, 74, 288, 22, 11)
-            b.text("NOT RESPONDING (SOFT WDT)", 24, 81, 0)
-            b.text("No heartbeat for {}s".format(elapsed_s), 24, 106, 15)
-            b.text(("Op: " + self._last_op)[:42], 24, 122, 6)
-            b.hline(20, 140, 280, 11)
-            b.text("[W / ENT] Wait another {}s".format(max(15, self.get_soft_timeout_s())), 24, 150, 10)
-            b.text("[ESC / A] Abort to Desktop", 24, 168, 11)
-            b.text("[R]       Reboot PinhOS", 24, 186, 9)
-            b.hline(20, 208, 280, 11)
-            b.text("Stage 2 8s HW WDT stays active", 24, 218, 6)
+            bw = int(getattr(b, "display_width", 320))
+            bh = int(getattr(b, "display_height", 320))
+            dw = min(292, max(160, bw - 8))
+            dh = min(168, max(112, bh - 8))
+            dx = 14 if (bw == 320 and bh == 320) else max(4, (bw - dw) // 2)
+            dy = 72 if (bw == 320 and bh == 320) else max(4, (bh - dh) // 2)
+            max_ch = max(18, (dw - 20) // 6)
+            b.fill_rect(dx, dy, dw, dh, 0)
+            b.rect(dx, dy, dw, dh, 11)
+            b.fill_rect(dx + 2, dy + 2, dw - 4, 22, 11)
+            b.text("NOT RESPONDING (SOFT WDT)"[:max_ch], dx + 10, dy + 9, 0)
+            b.text("No heartbeat for {}s".format(elapsed_s)[:max_ch], dx + 10, dy + 34, 15)
+            b.text(("Op: " + self._last_op)[:max_ch], dx + 10, dy + 50, 6)
+            b.hline(dx + 6, dy + 68, dw - 12, 11)
+            b.text("[W / ENT] Wait another {}s".format(max(15, self.get_soft_timeout_s()))[:max_ch], dx + 10, dy + 78, 10)
+            b.text("[ESC / A] Abort to Desktop"[:max_ch], dx + 10, dy + 96, 11)
+            b.text("[R]       Reboot PinhOS"[:max_ch], dx + 10, dy + 114, 9)
+            if dh >= 156:
+                b.hline(dx + 6, dy + 136, dw - 12, 11)
+                b.text("Stage 2 8s HW WDT stays active"[:max_ch], dx + 10, dy + 146, 6)
             b.show()
         except Exception:
             pass

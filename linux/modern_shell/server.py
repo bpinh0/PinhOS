@@ -1,0 +1,462 @@
+#!/usr/bin/env python3
+"""
+PinhOS MODERN Mode Localhost Backend Bridge (linux/modern_shell/server.py)
+Strictly isolated under linux/modern_shell/ (zero MCU firmware/SRAM footprint).
+Exposes PinhOS ConfigManager, UConsoleBoard real Linux telemetry, APP_META catalog,
+ThemeManager, Quick Notes, File Browser, Terminal, and UI Mode transition over
+127.0.0.1 HTTP+JSON so the 1280x720 MODERN desktop shares the exact same state
+as GUI and TUI modes.
+"""
+
+import ast
+import json
+import os
+import platform
+import socket
+import subprocess
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlparse
+
+SHELL_DIR = os.path.dirname(os.path.abspath(__file__))
+REPO_ROOT = os.path.abspath(os.path.join(SHELL_DIR, "..", ".."))
+if REPO_ROOT not in sys.path:
+    sys.path.insert(0, REPO_ROOT)
+
+from boards.uconsole import UConsoleBoard
+from core.config import ConfigManager, PINHOS_ROOT, ensure_canonical_dirs, load_version_manifest
+from core.theme import ThemeManager
+from ui.desktop import load_notes, save_notes
+from linux.modern_shell.layout import (
+    VALID_WALLPAPERS,
+    VALID_WIDGET_TYPES,
+    build_command_index,
+    default_layout_copy,
+    filter_commands,
+    load_widget_layout,
+    save_widget_layout,
+)
+
+
+def _read_uptime_s():
+    try:
+        with open("/proc/uptime", "r", encoding="utf-8") as f:
+            return int(float(f.read().split()[0]))
+    except Exception:
+        return 0
+
+
+def _read_host_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.connect(("1.1.1.1", 80))
+            return s.getsockname()[0]
+        finally:
+            s.close()
+    except Exception:
+        return "127.0.0.1"
+
+
+def _discover_apps(repo_root, storage_root):
+    """Safely parse APP_META dicts from repo apps/ and PINHOS_ROOT/apps/ using ast."""
+    found = []
+    seen = set()
+    for base in (os.path.join(storage_root, "apps"), os.path.join(repo_root, "apps")):
+        if not os.path.isdir(base):
+            continue
+        for fname in sorted(os.listdir(base)):
+            if not fname.endswith(".py") or fname.startswith("_"):
+                continue
+            fpath = os.path.join(base, fname)
+            app_id = fname[:-3]
+            if app_id in seen:
+                continue
+            meta = {"id": app_id, "name": app_id.replace("_", " ").title(), "version": "1.0.0", "category": "apps", "description": ""}
+            try:
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    tree = ast.parse(f.read(8192), filename=fpath)
+                for node in tree.body:
+                    if isinstance(node, ast.Assign):
+                        for tgt in node.targets:
+                            if isinstance(tgt, ast.Name) and tgt.id == "APP_META":
+                                parsed = ast.literal_eval(node.value)
+                                if isinstance(parsed, dict):
+                                    meta.update(parsed)
+            except Exception:
+                pass
+            meta["path"] = fpath
+            found.append(meta)
+            seen.add(app_id)
+    return found
+
+
+class ModernShellState:
+    """Shared state bridge between PinhOS core services and the MODERN HTTP server."""
+
+    def __init__(self, board=None, cfg=None, theme_mgr=None, storage_root=None):
+        self.storage_root = (storage_root or PINHOS_ROOT).rstrip("/") or "/"
+        self.board = board or UConsoleBoard({"virtual_only": True, "storage_root": self.storage_root})
+        if not self.board.initialized:
+            self.board.init()
+        self.board.mount_sd()
+        ensure_canonical_dirs(root=self.storage_root)
+        self.cfg = cfg or ConfigManager(config_path=os.path.join(self.storage_root, "config.json"))
+        self.manifest = load_version_manifest(root=self.storage_root)
+        themes_dir = os.path.join(self.storage_root, "themes")
+        if not os.path.isdir(themes_dir) or not os.listdir(themes_dir):
+            themes_dir = os.path.join(REPO_ROOT, "themes")
+        self.theme_mgr = theme_mgr or ThemeManager(themes_dir=themes_dir, config=self.cfg, board=self.board)
+        self.notes_path = os.path.join(self.storage_root, "notes.txt")
+        self.layout_path = os.path.join(self.storage_root, "modern_layout.json")
+        self.layout = load_widget_layout(self.layout_path)
+        self.quick_state = {
+            "wifi": True,
+            "ble": False,
+            "muted": not bool(self.cfg.get("sound", True)),
+            "brightness": int(self.cfg.get("lcd_brightness", 80)),
+        }
+        self.cpu_hist = []
+        self.ram_hist = []
+
+    def get_telemetry(self):
+        mem = self.board.get_system_memory() or {
+            "total_kb": 0, "free_kb": 0, "used_kb": 0, "used_pct": 0,
+            "swap_total_kb": 0, "swap_used_kb": 0, "swap_pct": 0, "is_linux_ram": True,
+        }
+        cpu_pct = self.board.get_cpu_usage_pct()
+        self.cpu_hist.append(cpu_pct)
+        self.ram_hist.append(int(mem.get("used_pct", 0)))
+        if len(self.cpu_hist) > 30:
+            self.cpu_hist.pop(0)
+        if len(self.ram_hist) > 30:
+            self.ram_hist.pop(0)
+        sd = self.board.get_sd_stats()
+        bat = self.board.get_battery()
+        th = self.theme_mgr.active
+        return {
+            "board": self.board.id,
+            "board_name": self.board.name,
+            "host_os": "{} {}".format(platform.system(), platform.machine()),
+            "version": self.manifest.get("version", "1.1.0"),
+            "ui_mode": str(self.cfg.get("ui_mode", "modern")).upper(),
+            "supported_ui_modes": list(self.board.supported_ui_modes()),
+            "capabilities": {
+                "modern_ui": self.board.has_capability("modern_ui"),
+                "has_wifi": self.board.has_capability("has_wifi"),
+                "has_ble": self.board.has_capability("has_ble"),
+                "has_pointer": self.board.has_capability("has_pointer"),
+                "high_res": self.board.has_capability("high_res"),
+                "is_linux_host": self.board.has_capability("is_linux_host"),
+            },
+            "cpu_mhz": self.board.get_cpu_freq_mhz(),
+            "cpu_temp_c": self.board.get_cpu_temp_c(),
+            "cpu_pct": cpu_pct,
+            "cpu_hist": list(self.cpu_hist),
+            "memory": mem,
+            "ram_hist": list(self.ram_hist),
+            "storage": sd,
+            "battery": bat,
+            "backlight_pct": self.board.get_backlight(),
+            "ip": _read_host_ip(),
+            "uptime_s": _read_uptime_s(),
+            "theme": {
+                "id": th.id,
+                "name": th.name,
+                "accent": th.raw.get("colors", {}).get("accent", "#F59E0B") if isinstance(getattr(th, "raw", None), dict) else "#F59E0B",
+            },
+            "storage_root": self.storage_root,
+            "quick_controls": dict(self.quick_state),
+            "wallpaper": self.layout.get("wallpaper", "aurora_amber"),
+        }
+
+    def get_layout(self):
+        return self.layout
+
+    def update_layout(self, raw_layout):
+        self.layout = save_widget_layout(self.layout_path, raw_layout)
+        return self.layout
+
+    def reset_layout(self):
+        self.layout = save_widget_layout(self.layout_path, default_layout_copy())
+        return self.layout
+
+    def search_commands(self, query=""):
+        apps = _discover_apps(REPO_ROOT, self.storage_root)
+        idx = build_command_index(apps)
+        return filter_commands(query, idx, limit=14)
+
+    def get_weather(self):
+        """Return lightweight local/offline weather summary (graceful offline fallback)."""
+        city = "Local"
+        units = "C"
+        for w in self.layout.get("widgets", []):
+            if w.get("type") == "weather":
+                cfg = w.get("config") or {}
+                city = str(cfg.get("city") or "Local")
+                units = str(cfg.get("units") or "C").upper()
+                break
+        return {
+            "city": city,
+            "units": units,
+            "configured": False,
+            "temp": None,
+            "condition": "Offline / Local",
+            "hint": "Set city in Weather widget or connect Wi-Fi",
+        }
+
+    def apply_quick_controls(self, payload):
+        if not isinstance(payload, dict):
+            return dict(self.quick_state)
+        if "wifi" in payload:
+            self.quick_state["wifi"] = bool(payload["wifi"])
+        if "ble" in payload:
+            self.quick_state["ble"] = bool(payload["ble"])
+        if "muted" in payload:
+            muted = bool(payload["muted"])
+            self.quick_state["muted"] = muted
+            self.cfg.set("sound", not muted, save_now=True, board=self.board)
+            if isinstance(self.board.config, dict):
+                self.board.config["sound"] = not muted
+        if "brightness" in payload:
+            bl = max(5, min(100, int(payload["brightness"])))
+            self.quick_state["brightness"] = bl
+            self.board.set_backlight(bl)
+            self.cfg.set("lcd_brightness", bl, save_now=True, board=self.board)
+        if "wallpaper" in payload:
+            wp = str(payload["wallpaper"]).strip().lower()
+            if wp in VALID_WALLPAPERS:
+                self.layout["wallpaper"] = wp
+                self.layout = save_widget_layout(self.layout_path, self.layout)
+        return dict(self.quick_state)
+
+    def list_files(self, rel_path=""):
+        clean = str(rel_path or "").replace("\\", "/").lstrip("/")
+        if ".." in clean.split("/"):
+            return {"error": "Invalid path", "entries": []}
+        target = os.path.abspath(os.path.join(self.storage_root, clean))
+        root_abs = os.path.abspath(self.storage_root)
+        if not target.startswith(root_abs):
+            return {"error": "Access denied", "entries": []}
+        if not os.path.isdir(target):
+            return {"error": "Not a directory", "entries": []}
+        entries = []
+        for name in sorted(os.listdir(target)):
+            fp = os.path.join(target, name)
+            try:
+                st = os.stat(fp)
+                entries.append({
+                    "name": name,
+                    "is_dir": os.path.isdir(fp),
+                    "size": st.st_size,
+                    "path": (clean + "/" + name).lstrip("/"),
+                })
+            except Exception:
+                pass
+        return {"path": clean, "entries": entries}
+
+    def run_terminal_cmd(self, cmd):
+        c = str(cmd or "").strip()
+        if not c:
+            return {"ok": True, "output": "", "code": 0}
+        try:
+            proc = subprocess.run(
+                ["bash", "-lc", c],
+                cwd=self.storage_root,
+                capture_output=True,
+                text=True,
+                timeout=8,
+            )
+            out = (proc.stdout or "") + (proc.stderr or "")
+            return {"ok": proc.returncode == 0, "output": out[:8192], "code": proc.returncode}
+        except Exception as exc:
+            return {"ok": False, "output": str(exc), "code": -1}
+
+    def switch_mode(self, target_mode, trigger_transition=False):
+        m = str(target_mode or "gui").strip().lower()
+        allowed = [x.lower() for x in self.board.supported_ui_modes()]
+        if m not in allowed:
+            return {"ok": False, "error": "Unsupported mode: " + m, "allowed": allowed}
+        self.cfg.set("ui_mode", m, save_now=True, board=self.board)
+        triggered = False
+        if trigger_transition and m != "modern":
+            triggered = bool(self.board.request_ui_mode_transition(m))
+        return {"ok": True, "ui_mode": m.upper(), "transition_triggered": triggered}
+
+
+def make_handler(state):
+    class ModernHandler(BaseHTTPRequestHandler):
+        def log_message(self, fmt, *args):
+            pass  # Quiet console logs
+
+        def _send_json(self, code, payload):
+            raw = json.dumps(payload).encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _read_json_body(self):
+            clen = int(self.headers.get("Content-Length", "0") or 0)
+            if clen <= 0 or clen > 65536:
+                return {}
+            try:
+                return json.loads(self.rfile.read(clen).decode("utf-8", "ignore"))
+            except Exception:
+                return {}
+
+        def do_GET(self):
+            parsed = urlparse(self.path)
+            route = parsed.path
+            qs = parse_qs(parsed.query)
+
+            if route in ("/", "/index.html"):
+                html_path = os.path.join(SHELL_DIR, "index.html")
+                with open(html_path, "rb") as f:
+                    body = f.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
+
+            if route == "/api/telemetry":
+                self._send_json(200, state.get_telemetry())
+                return
+
+            if route == "/api/config":
+                self._send_json(200, {"config": dict(state.cfg.data), "supported_ui_modes": list(state.board.supported_ui_modes())})
+                return
+
+            if route == "/api/notes":
+                self._send_json(200, {"lines": load_notes(path=state.notes_path), "path": state.notes_path})
+                return
+
+            if route == "/api/apps":
+                self._send_json(200, {"apps": _discover_apps(REPO_ROOT, state.storage_root)})
+                return
+
+            if route == "/api/themes":
+                themes = []
+                for tid in state.theme_mgr.list_ids():
+                    t = state.theme_mgr.get(tid)
+                    accent = "#F59E0B"
+                    if t and isinstance(getattr(t, "raw", None), dict):
+                        accent = t.raw.get("colors", {}).get("accent", accent)
+                    themes.append({"id": tid, "name": t.name if t else tid, "accent": accent, "active": tid == state.theme_mgr.active.id})
+                self._send_json(200, {"themes": themes, "active": state.theme_mgr.active.id})
+                return
+
+            if route == "/api/files":
+                rel = qs.get("path", [""])[0]
+                self._send_json(200, state.list_files(rel))
+                return
+
+            if route == "/api/layout":
+                self._send_json(200, {
+                    "layout": state.get_layout(),
+                    "widget_types": list(VALID_WIDGET_TYPES),
+                    "wallpapers": list(VALID_WALLPAPERS),
+                })
+                return
+
+            if route == "/api/commands":
+                q = qs.get("q", [""])[0]
+                self._send_json(200, {"query": q, "items": state.search_commands(q)})
+                return
+
+            if route == "/api/weather":
+                self._send_json(200, state.get_weather())
+                return
+
+            self._send_json(404, {"error": "Not found"})
+
+        def do_POST(self):
+            route = urlparse(self.path).path
+            body = self._read_json_body()
+
+            if route == "/api/notes":
+                lines = body.get("lines")
+                if isinstance(lines, str):
+                    lines = lines.splitlines()
+                if not isinstance(lines, list):
+                    self._send_json(400, {"ok": False, "error": "lines required"})
+                    return
+                ok = save_notes(lines, path=state.notes_path)
+                self._send_json(200, {"ok": ok, "lines": load_notes(path=state.notes_path)})
+                return
+
+            if route == "/api/config":
+                updates = body.get("config") if isinstance(body.get("config"), dict) else body
+                for k, v in updates.items():
+                    if k in state.cfg.defaults:
+                        state.cfg.set(k, v, save_now=False, board=state.board)
+                state.cfg.save()
+                if "lcd_brightness" in updates:
+                    state.board.set_backlight(updates["lcd_brightness"])
+                self._send_json(200, {"ok": True, "config": dict(state.cfg.data)})
+                return
+
+            if route == "/api/theme":
+                tid = str(body.get("id", "")).strip()
+                if tid:
+                    state.theme_mgr.apply(tid, persist=True)
+                self._send_json(200, {"ok": True, "active": state.theme_mgr.active.id, "name": state.theme_mgr.active.name})
+                return
+
+            if route == "/api/mode":
+                target = body.get("mode", "gui")
+                trigger = bool(body.get("trigger", False))
+                res = state.switch_mode(target, trigger_transition=trigger)
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/terminal":
+                res = state.run_terminal_cmd(body.get("cmd", ""))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/layout":
+                if body.get("reset"):
+                    clean = state.reset_layout()
+                else:
+                    raw_l = body.get("layout") if isinstance(body.get("layout"), dict) else body
+                    clean = state.update_layout(raw_l)
+                self._send_json(200, {"ok": True, "layout": clean})
+                return
+
+            if route == "/api/quick-controls":
+                qc = state.apply_quick_controls(body)
+                self._send_json(200, {"ok": True, "quick_controls": qc, "wallpaper": state.layout.get("wallpaper")})
+                return
+
+            self._send_json(404, {"error": "Not found"})
+
+    return ModernHandler
+
+
+def create_server(host="127.0.0.1", port=8765, state=None):
+    st = state or ModernShellState()
+    return ThreadingHTTPServer((host, int(port)), make_handler(st)), st
+
+
+def main():
+    host = os.environ.get("PINHOS_MODERN_HOST", "127.0.0.1")
+    port = int(os.environ.get("PINHOS_MODERN_PORT", "8765"))
+    srv, st = create_server(host=host, port=port)
+    print(f"[PinhOS MODERN] Listening on http://{host}:{port} (root={st.storage_root})", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        srv.server_close()
+        st.board.deinit()
+
+
+if __name__ == "__main__":
+    main()

@@ -4,7 +4,18 @@
 import os
 import json
 
-PINHOS_ROOT = "/sd/pinhos"
+def _resolve_pinhos_root():
+    if hasattr(os, "getenv"):
+        try:
+            env_root = (os.getenv("PINHOS_ROOT") or "").strip()
+            if env_root:
+                return env_root.rstrip("/") or "/"
+        except Exception:
+            pass
+    return "/sd/pinhos"
+
+
+PINHOS_ROOT = _resolve_pinhos_root()
 
 CANONICAL_SUBDIRS = (
     "boards",
@@ -299,6 +310,18 @@ def load_version_manifest(root=PINHOS_ROOT):
     return manifest
 
 
+def validate_ui_mode(mode, board=None):
+    """
+    Validate and normalize ui_mode against board capabilities.
+    Constrained boards (PicoCalc, Cardputer-Adv) strictly reject 'modern' and fall back to 'gui'.
+    """
+    m = str(mode or "gui").strip().lower()
+    allowed = tuple(x.lower() for x in (board.supported_ui_modes() if (board is not None and hasattr(board, "supported_ui_modes")) else ("gui", "tui")))
+    if m in allowed:
+        return m
+    return "gui"
+
+
 class ConfigManager:
     """Lightweight persistent JSON configuration manager backed by /sd/pinhos/config.json."""
 
@@ -354,11 +377,24 @@ class ConfigManager:
             return default
         return self.defaults.get(key)
 
-    def set(self, key, value, save_now=True):
+    def set(self, key, value, save_now=True, board=None):
+        if key == "ui_mode" and board is not None:
+            value = validate_ui_mode(value, board=board)
         self.data[key] = value
         if save_now:
             return self.save()
         return True
+
+    def sanitize_for_board(self, board, save_now=True):
+        """Clamp capability-gated settings (e.g. ui_mode='modern') on unsupported boards."""
+        cur = str(self.data.get("ui_mode", "gui")).strip().lower()
+        safe = validate_ui_mode(cur, board=board)
+        if safe != cur:
+            self.data["ui_mode"] = safe
+            if save_now:
+                self.save()
+            return True
+        return False
 
     def update(self, mapping, save_now=True):
         if isinstance(mapping, dict):

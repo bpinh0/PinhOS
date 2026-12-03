@@ -10,9 +10,10 @@ import json
 import array
 
 from boards.base import rgb565, rgb565_swap
+from core.config import PINHOS_ROOT
 
-DEFAULT_THEMES_DIR = "/sd/pinhos/themes"
-DEFAULT_BANNERS_DIR = "/sd/pinhos/banners"
+DEFAULT_THEMES_DIR = PINHOS_ROOT + "/themes"
+DEFAULT_BANNERS_DIR = PINHOS_ROOT + "/banners"
 
 CANONICAL_THEME_IDS = (
     "cyber_amber",

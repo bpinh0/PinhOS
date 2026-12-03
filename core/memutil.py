@@ -102,17 +102,78 @@ def reclaim(level=1, rs=None, keep=()):
     return max(0, (gc.mem_free() if hasattr(gc, "mem_free") else 0) - b0)
 
 
+def _mem_free(default=262144):
+    return gc.mem_free() if hasattr(gc, "mem_free") else int(default)
+
+
+def _mem_alloc(default=0):
+    return gc.mem_alloc() if hasattr(gc, "mem_alloc") else int(default)
+
+
+def mem_info(probe_cap=98304):
+    """
+    Return real heap statistics from gc.mem_free()/gc.mem_alloc() on MicroPython
+    (both MCU and unix ports), with safe fallback on CPython hosts.
+    """
+    gc.collect()
+    has_mp_gc = hasattr(gc, "mem_free") and hasattr(gc, "mem_alloc")
+    free_b = _mem_free(default=262144)
+    alloc_b = _mem_alloc(default=65536)
+    total_b = free_b + alloc_b
+    blk_b = largest_free(cap=probe_cap) if has_mp_gc else min(int(probe_cap), free_b)
+    return {
+        "free": free_b,
+        "alloc": alloc_b,
+        "total": total_b,
+        "largest_free": blk_b,
+        "free_kb": free_b // 1024,
+        "alloc_kb": alloc_b // 1024,
+        "total_kb": total_b // 1024,
+        "micropython_gc": has_mp_gc,
+    }
+
+
 def ensure_heap(rs=None, min_free=98304, min_blk=32768, keep=()):
     """Pre-flight: guarantee free SRAM + contiguous block before heavy ops. Returns (free_bytes, ok)."""
     gc.collect()
-    if gc.mem_free() >= min_free and largest_free(min_blk) >= min_blk:
-        return gc.mem_free(), True
+    free_b = _mem_free(default=max(int(min_free), 262144))
+    if free_b >= min_free and largest_free(min_blk) >= min_blk:
+        return free_b, True
     reclaim(1, rs, keep)
-    if gc.mem_free() >= min_free and largest_free(min_blk) >= min_blk:
-        return gc.mem_free(), True
+    free_b = _mem_free(default=max(int(min_free), 262144))
+    if free_b >= min_free and largest_free(min_blk) >= min_blk:
+        return free_b, True
     reclaim(2, rs, keep)
-    ok = gc.mem_free() >= min_free // 2 and largest_free(min_blk) >= min_blk
-    return gc.mem_free(), ok
+    free_b = _mem_free(default=max(int(min_free), 262144))
+    ok = free_b >= min_free // 2 and largest_free(min_blk) >= min_blk
+    return free_b, ok
+
+
+class MemGuard:
+    """
+    Context manager & helper wrapping reclaim()/ensure_heap()/mem_info() cleanly
+    across RP2350, ESP32-S3, and MicroPython unix port.
+    """
+
+    def __init__(self, rs=None, min_free=65536, min_blk=16384, keep=(), level=1):
+        self.rs = rs
+        self.min_free = int(min_free)
+        self.min_blk = int(min_blk)
+        self.keep = tuple(keep or ())
+        self.level = int(level)
+        self.before = None
+        self.after = None
+        self.ok = True
+
+    def __enter__(self):
+        self.before = mem_info()
+        _, self.ok = ensure_heap(rs=self.rs, min_free=self.min_free, min_blk=self.min_blk, keep=self.keep)
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        reclaim(self.level, rs=self.rs, keep=self.keep)
+        self.after = mem_info()
+        return False
 
 
 def prepare_for_tls(rs=None, keep=()):

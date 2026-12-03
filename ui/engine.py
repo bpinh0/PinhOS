@@ -7,6 +7,7 @@ import gc
 import sys
 
 VALID_UI_MODES = ("gui", "tui")
+ALL_UI_MODES = ("modern", "gui", "tui")
 
 _MODE_ALIASES = {
     "native": "gui",
@@ -15,14 +16,19 @@ _MODE_ALIASES = {
     "terminal": "tui",
     "text": "tui",
     "cli": "tui",
+    "desktop": "modern",
 }
 
 
-def normalize_ui_mode(mode):
+def normalize_ui_mode(mode, board=None):
     if not mode:
         return "gui"
     m = str(mode).strip().lower()
     m = _MODE_ALIASES.get(m, m)
+    if m == "modern":
+        if board is not None and hasattr(board, "has_capability") and board.has_capability("modern_ui"):
+            return "modern"
+        return "gui"
     return m if m in VALID_UI_MODES else "gui"
 
 
@@ -43,10 +49,14 @@ class UIEngine:
         self.last_drawn_count = 0
 
         if mode is not None:
-            initial_mode = normalize_ui_mode(mode)
+            initial_mode = normalize_ui_mode(mode, board=board)
         elif config is not None:
-            initial_mode = normalize_ui_mode(config.get("ui_mode", "gui"))
+            initial_mode = normalize_ui_mode(config.get("ui_mode", "gui"), board=board)
         else:
+            initial_mode = "gui"
+
+        # In-process framebuffer engine renders 'gui' or 'tui'; 'modern' uses external desktop shell
+        if initial_mode not in VALID_UI_MODES:
             initial_mode = "gui"
 
         self.mode = initial_mode
@@ -85,9 +95,16 @@ class UIEngine:
     def _on_theme_changed(self, _new_theme):
         self.mark_all_dirty(full_clear=True)
 
+    def supported_modes(self):
+        if self.board is not None and hasattr(self.board, "supported_ui_modes"):
+            return self.board.supported_ui_modes()
+        return ("GUI", "TUI")
+
     def set_mode(self, mode, persist=True):
         """Switch rendering backend between 'gui' and 'tui' with deterministic cleanup."""
-        target = normalize_ui_mode(mode)
+        target = normalize_ui_mode(mode, board=self.board)
+        if target not in VALID_UI_MODES:
+            target = "gui"
         if target == self.mode and self.backend is not None:
             return self.mode
 

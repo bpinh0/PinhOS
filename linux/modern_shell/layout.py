@@ -1,0 +1,195 @@
+"""
+PinhOS MODERN Mode Widget Layout Persistence & Command Bar Engine (linux/modern_shell/layout.py)
+Strictly isolated under linux/modern_shell/ (zero MCU firmware/SRAM footprint).
+Provides schema validation, serialization/deserialization for drag-and-drop home widgets,
+wallpaper presets, and fast command-bar filtering across APP_META applets & system actions.
+"""
+
+import json
+import os
+
+VALID_WIDGET_TYPES = (
+    "clock",
+    "weather",
+    "telemetry",
+    "notes",
+    "pinned_apps",
+)
+
+VALID_WALLPAPERS = (
+    "aurora_amber",
+    "midnight_mesh",
+    "emerald_pulse",
+    "arctic_glass",
+    "obsidian_minimal",
+)
+
+GRID_COLS = 12
+GRID_ROWS = 6
+
+DEFAULT_WIDGETS = [
+    {"id": "w_clock", "type": "clock", "x": 0, "y": 0, "w": 4, "h": 2, "config": {}},
+    {"id": "w_weather", "type": "weather", "x": 4, "y": 0, "w": 3, "h": 2, "config": {"city": "Local", "units": "C"}},
+    {"id": "w_pinned", "type": "pinned_apps", "x": 7, "y": 0, "w": 5, "h": 2, "config": {}},
+    {"id": "w_telemetry", "type": "telemetry", "x": 0, "y": 2, "w": 7, "h": 4, "config": {}},
+    {"id": "w_notes", "type": "notes", "x": 7, "y": 2, "w": 5, "h": 4, "config": {}},
+]
+
+DEFAULT_LAYOUT = {
+    "version": 1,
+    "wallpaper": "aurora_amber",
+    "cols": GRID_COLS,
+    "rows": GRID_ROWS,
+    "widgets": DEFAULT_WIDGETS,
+}
+
+
+def default_layout_copy():
+    return {
+        "version": 1,
+        "wallpaper": DEFAULT_LAYOUT["wallpaper"],
+        "cols": GRID_COLS,
+        "rows": GRID_ROWS,
+        "widgets": [dict(w, config=dict(w.get("config", {}))) for w in DEFAULT_WIDGETS],
+    }
+
+
+def validate_widget(raw, idx=0):
+    """Validate and clamp a single widget dict. Returns sanitized dict or None if invalid."""
+    if not isinstance(raw, dict):
+        return None
+    wtype = str(raw.get("type", "")).strip().lower()
+    if wtype not in VALID_WIDGET_TYPES:
+        return None
+    wid = str(raw.get("id") or f"w_{wtype}_{idx}").strip()[:40]
+    if not wid:
+        wid = f"w_{wtype}_{idx}"
+    try:
+        w = max(2, min(GRID_COLS, int(raw.get("w", 4))))
+        h = max(2, min(GRID_ROWS, int(raw.get("h", 2))))
+        x = max(0, min(GRID_COLS - w, int(raw.get("x", 0))))
+        y = max(0, min(GRID_ROWS - h, int(raw.get("y", 0))))
+    except Exception:
+        x, y, w, h = 0, 0, 4, 2
+    cfg = raw.get("config") if isinstance(raw.get("config"), dict) else {}
+    return {"id": wid, "type": wtype, "x": x, "y": y, "w": w, "h": h, "config": dict(cfg)}
+
+
+def validate_widget_layout(raw):
+    """Validate and sanitize a complete MODERN home canvas layout dict."""
+    if not isinstance(raw, dict):
+        return default_layout_copy()
+    wp = str(raw.get("wallpaper", DEFAULT_LAYOUT["wallpaper"])).strip().lower()
+    if wp not in VALID_WALLPAPERS:
+        wp = DEFAULT_LAYOUT["wallpaper"]
+    raw_widgets = raw.get("widgets")
+    if not isinstance(raw_widgets, list):
+        return dict(default_layout_copy(), wallpaper=wp)
+    seen_ids = set()
+    clean = []
+    for idx, item in enumerate(raw_widgets[:24]):
+        v = validate_widget(item, idx=idx)
+        if v is None:
+            continue
+        if v["id"] in seen_ids:
+            v["id"] = f"{v['id']}_{idx}"
+        seen_ids.add(v["id"])
+        clean.append(v)
+    return {
+        "version": 1,
+        "wallpaper": wp,
+        "cols": GRID_COLS,
+        "rows": GRID_ROWS,
+        "widgets": clean,
+    }
+
+
+def load_widget_layout(path):
+    """Load persisted MODERN widget layout from JSON file, falling back cleanly to defaults."""
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+        return validate_widget_layout(raw)
+    except Exception:
+        return default_layout_copy()
+
+
+def save_widget_layout(path, layout):
+    """Validate and atomically save MODERN widget layout JSON."""
+    clean = validate_widget_layout(layout)
+    parent = os.path.dirname(path)
+    if parent:
+        os.makedirs(parent, exist_ok=True)
+    tmp = path + ".tmp"
+    payload = json.dumps(clean, indent=2)
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(payload)
+        f.flush()
+    os.replace(tmp, path)
+    return clean
+
+
+SYSTEM_COMMANDS = (
+    {"id": "cmd:terminal", "title": "Open Terminal", "category": "System", "action": "window:terminal", "keywords": "bash shell cli repl micropython"},
+    {"id": "cmd:files", "title": "Open File Manager", "category": "System", "action": "window:files", "keywords": "browse explorer storage sd"},
+    {"id": "cmd:apps", "title": "Open App Launcher", "category": "System", "action": "window:apps", "keywords": "applets programs drawer"},
+    {"id": "cmd:themes", "title": "Themes & Appearance", "category": "Settings", "action": "window:themes", "keywords": "colors dark light amber wallpaper"},
+    {"id": "cmd:settings", "title": "System Settings & UI Mode", "category": "Settings", "action": "window:settings", "keywords": "config mode modern gui tui"},
+    {"id": "cmd:quick", "title": "Toggle Quick Control Panel", "category": "System", "action": "quick:toggle", "keywords": "wifi bluetooth brightness volume power"},
+    {"id": "cmd:add_widget", "title": "Customize Widgets (Add / Reset)", "category": "Desktop", "action": "window:widgets", "keywords": "canvas clock weather notes telemetry drag"},
+    {"id": "cmd:mode_gui", "title": "Switch to Classic GUI Mode", "category": "Session", "action": "mode:gui", "keywords": "retro framebuffer picocalc"},
+    {"id": "cmd:mode_tui", "title": "Switch to TUI Terminal Mode", "category": "Session", "action": "mode:tui", "keywords": "text console ssh"},
+    {"id": "cmd:cloud_dex", "title": "Open Cloud DeX / WebPortal", "category": "Cloud", "action": "cloud:dex", "keywords": "pinhos.cloud ide web"},
+)
+
+
+def build_command_index(apps=None):
+    """Build unified command-bar index combining PinhOS APP_META applets and system actions."""
+    items = []
+    for app in (apps or []):
+        if not isinstance(app, dict):
+            continue
+        aid = str(app.get("id", "")).strip()
+        if not aid:
+            continue
+        items.append({
+            "id": "app:" + aid,
+            "title": str(app.get("name") or aid),
+            "category": str(app.get("category") or "App").title(),
+            "action": "app:" + aid,
+            "subtitle": str(app.get("description") or f"v{app.get('version', '1.0')}"),
+            "keywords": f"{aid} {app.get('description', '')} {app.get('category', '')}".lower(),
+        })
+    for cmd in SYSTEM_COMMANDS:
+        items.append(dict(cmd, subtitle=cmd["category"]))
+    return items
+
+
+def filter_commands(query, items, limit=12):
+    """
+    Case-insensitive prefix + token-substring ranker for the MODERN Command Bar.
+    Prioritizes exact/prefix title matches, then substring title matches, then keyword matches.
+    """
+    q = str(query or "").strip().lower()
+    if not q:
+        return list(items[:limit])
+    tokens = [t for t in q.split() if t]
+    scored = []
+    for item in items:
+        title = str(item.get("title", "")).lower()
+        cat = str(item.get("category", "")).lower()
+        kw = str(item.get("keywords", "")).lower()
+        hay = f"{title} {cat} {kw}"
+        if not all(tok in hay for tok in tokens):
+            continue
+        if title.startswith(q):
+            rank = 0
+        elif q in title:
+            rank = 1
+        elif any(title.startswith(tok) for tok in tokens):
+            rank = 2
+        else:
+            rank = 3
+        scored.append((rank, title, item))
+    scored.sort(key=lambda pair: (pair[0], pair[1]))
+    return [pair[2] for pair in scored[:limit]]

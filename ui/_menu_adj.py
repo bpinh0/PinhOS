@@ -20,6 +20,18 @@ def step_menu_option(aid, step, board, ui, cfg=None, wrap=False):
     Returns (status_msg, status_kind) if aid is an adjustable option, or None for action/submenu rows.
     """
     if aid == "set:mode":
+        modes = tuple(m.lower() for m in (board.supported_ui_modes() if (board is not None and hasattr(board, "supported_ui_modes")) else ("gui", "tui")))
+        if "modern" in modes:
+            cur = str(cfg.get("ui_mode", ui.mode) if cfg else ui.mode).lower()
+            nxt = _step_from_tuple(modes, cur, step, wrap=True)
+            if nxt == "modern":
+                if cfg:
+                    cfg.set("ui_mode", "modern", save_now=True, board=board)
+                if hasattr(board, "request_ui_mode_transition"):
+                    board.request_ui_mode_transition("modern")
+                return "UI Mode: MODERN (restart session)", "warn"
+            ui.set_mode(nxt, persist=True)
+            return "UI Mode: " + ui.mode_badge, "ok"
         ui.toggle_mode(persist=True)
         return "UI Mode: " + ui.mode_badge, "ok"
     if aid == "set:layout":
