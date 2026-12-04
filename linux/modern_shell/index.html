@@ -518,6 +518,26 @@
   .dock-btn:hover, .dock-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
   .kbd { font-size: 10px; padding: 1px 5px; border-radius: 5px; background: rgba(128,128,128,0.22); color: var(--muted); }
 
+  /* Debian/GDM-Style Obsidian Amber Login / Lock Screen */
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 150; display: none;
+    flex-direction: column; align-items: center; justify-content: center; gap: 18px;
+    background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.14), transparent 55%), #050608;
+  }
+  .login-overlay.open { display: flex; }
+  .login-card {
+    width: 380px; max-width: calc(100vw - 32px);
+    background: rgba(18, 20, 26, 0.96); border: 1.5px solid rgba(245, 158, 11, 0.55);
+    border-radius: 22px; padding: 28px 26px; box-shadow: 0 28px 80px rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; align-items: center; gap: 14px;
+  }
+  .login-avatar {
+    width: 72px; height: 72px; border-radius: 50%;
+    background: rgba(245, 158, 11, 0.14); border: 2px solid #f59e0b;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .login-clock { font-size: 46px; font-weight: 700; letter-spacing: -1px; color: #f8fafc; }
+
   /* Full-Screen Obsidian Amber Graphical First-Boot Wizard */
   .fb-overlay {
     position: fixed; inset: 0; z-index: 100; display: none;
@@ -823,6 +843,26 @@
 
   <!-- OLED Black Screen Sleep Curtain -->
   <div class="sleep-curtain" id="sleepCurtain" onclick="setScreenSleep(false)">Press any key or tap to wake</div>
+
+  <!-- Debian/GDM-Style Obsidian Amber Login / Lock Screen -->
+  <div class="login-overlay" id="loginOverlay" role="dialog" aria-label="PinhOS Sign In">
+    <div class="login-clock" id="loginClock">--:--</div>
+    <div class="login-card">
+      <div class="login-avatar">
+        <svg class="ico" style="width:34px;height:34px;color:#ffb020;" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+      </div>
+      <div style="text-align:center;">
+        <div style="font-size:18px;font-weight:700;" id="loginUser">pinhos</div>
+        <div class="g-sub" id="loginHost">PinhOS · uConsole CM5</div>
+      </div>
+      <div class="term-in-row" style="width:100%;">
+        <input class="cfg-in" id="loginPassIn" type="password" placeholder="Enter password..." onkeydown="if(event.key==='Enter')submitLoginUnlock()" />
+        <button class="btn-primary" onclick="submitLoginUnlock()">Sign In</button>
+      </div>
+      <div class="g-sub" id="loginErr" style="color:#fca5a5;min-height:16px;"></div>
+    </div>
+    <button class="pill-btn" onclick="openPowerDialog()">Power Options</button>
+  </div>
 
   <!-- Full-Screen Obsidian Amber Graphical First-Boot Wizard -->
   <div class="fb-overlay" id="fbOverlay" role="dialog" aria-label="PinhOS First-Boot Setup">
@@ -1156,8 +1196,9 @@ function updateClock() {
   const use24 = sysCardCfg ? sysCardCfg.clock_24h !== false : true;
   const hm = use24 ? d.toTimeString().slice(0, 5) : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   document.getElementById("clockSmall").textContent = hm;
-  const ct = document.getElementById("wClockTime"), cd = document.getElementById("wClockDate");
+  const ct = document.getElementById("wClockTime"), cd = document.getElementById("wClockDate"), lc = document.getElementById("loginClock");
   if (ct) ct.textContent = hm;
+  if (lc) lc.textContent = hm;
   if (cd) cd.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 function paintTelemetry(t) {
@@ -1274,12 +1315,14 @@ async function loadInitialData() {
   loadLayout();
   pollTelemetry();
   try {
-    const [nr, ar, fr] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/firstboot")]);
+    const [nr, ar, fr, authR] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/firstboot"), fetch("/api/auth/status")]);
     notesText = ((await nr.json()).lines || []).join("\n");
     cachedApps = (await ar.json()).apps || [];
     const fb = await fr.json();
+    const auth = await authR.json();
     if (fb && fb.defaults) Object.assign(fbData, fb.defaults);
     if (fb && fb.pending) openFirstBootWizard();
+    else if (auth && auth.locked) openLoginScreen(auth);
   } catch (e) {}
   fetch("/api/weather").then(r => r.json()).then(w => {
     if (w) { lastWeather = w; if (lastTelem) paintTelemetry(lastTelem); renderWidgets(); }
@@ -2254,6 +2297,29 @@ const fbData = {
   auth_enabled: false, password: "", wifi_country: "PT", wifi_ssid: "", wifi_psk: "",
   weather_city: "Porto, Portugal", weather_units: "C", ui_mode: "modern", theme: "obsidian_amber",
 };
+
+function openLoginScreen(auth) {
+  const el = document.getElementById("loginOverlay"); if (!el) return;
+  const u = document.getElementById("loginUser"); if (u && auth && auth.username) u.textContent = auth.username;
+  const h = document.getElementById("loginHost"); if (h && auth && auth.hostname) h.textContent = `PinhOS · ${auth.hostname}`;
+  const err = document.getElementById("loginErr"); if (err) err.textContent = "";
+  el.classList.add("open");
+  const inp = document.getElementById("loginPassIn"); if (inp) { inp.value = ""; inp.focus(); }
+}
+async function submitLoginUnlock() {
+  const inp = document.getElementById("loginPassIn");
+  const err = document.getElementById("loginErr");
+  const r = await apiPost("/api/auth/unlock", { password: inp ? inp.value : "" });
+  const d = await r.json();
+  if (d.ok && !d.locked) {
+    document.getElementById("loginOverlay").classList.remove("open");
+    if (inp) inp.value = "";
+    showToast("Signed in");
+  } else {
+    if (err) err.textContent = d.error || "Incorrect password";
+    if (inp) { inp.value = ""; inp.focus(); }
+  }
+}
 
 function openFirstBootWizard() {
   fbStep = 0;
