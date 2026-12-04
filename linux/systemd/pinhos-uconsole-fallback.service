@@ -1,0 +1,10 @@
+[Unit]
+Description=PinhOS uConsole CM5 Safe-Mode Fallback (TTY + Recovery Prompt)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'printf "\n[PinhOS SAFE FALLBACK] MODERN desktop failed to start.\nRun: sudo pinhos-ota rollback   (restore PinhOS)\nRun: sudo pinhos-ota apt-rollback (restore Debian pkgs)\nSSH remains active. Starting tty1 login...\n" > /dev/tty1 2>/dev/null || true'
+ExecStart=/bin/systemctl start getty@tty1.service
+StandardOutput=journal
+StandardError=journal

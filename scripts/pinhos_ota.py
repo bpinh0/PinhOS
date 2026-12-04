@@ -14,6 +14,7 @@ Atomic swap guarantees:
 """
 
 import argparse
+import fnmatch
 import hashlib
 import hmac
 import json
@@ -24,6 +25,16 @@ import sys
 import tarfile
 import time
 import urllib.request
+
+# Hardware-critical CM5 packages automatically held before Debian security upgrades
+HELD_HW_PATTERNS = (
+    "linux-image-*",
+    "linux-headers-*",
+    "raspi-firmware",
+    "raspberrypi-kernel*",
+    "raspberrypi-bootloader*",
+    "clockworkpi-*",
+)
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
@@ -93,11 +104,20 @@ def _atomic_write_json(path, data):
 class LinuxOtaManager:
     """FHS-compliant atomic OTA updater with automatic rollback for uConsole CM5."""
 
-    def __init__(self, root_prefix="", health_check_fn=None, service_restart_fn=None, dry_run=False):
+    def __init__(
+        self,
+        root_prefix="",
+        health_check_fn=None,
+        service_restart_fn=None,
+        cmd_runner=None,
+        dry_run=False,
+    ):
         self.fhs = FHSPaths(root_prefix=root_prefix)
         self.health_check_fn = health_check_fn
         self.service_restart_fn = service_restart_fn
+        self.cmd_runner = cmd_runner
         self.dry_run = bool(dry_run)
+        self.apt_snapshot_path = os.path.join(self.fhs.ota_dir, "apt_pre_upgrade.json")
 
     def _log(self, msg):
         try:
@@ -148,6 +168,7 @@ class LinuxOtaManager:
             "installed_version": self.get_installed_version(),
             "opt_dir": self.fhs.opt_dir,
             "has_rollback_snapshot": os.path.isdir(self.fhs.ota_prev_dir),
+            "has_apt_snapshot": os.path.isfile(self.apt_snapshot_path),
             "current_record": cur,
         }
 
@@ -301,6 +322,195 @@ class LinuxOtaManager:
         self._log(f"APPLY_OK version={new_ver} sha256={hash_info[:12]}")
         return {"ok": True, "version": new_ver, "sha256": hash_info, "rolled_back": False}
 
+    def apply_remote(self, tarball_url=None, expected_sha256=None):
+        """Download latest PinhOS release tarball from GitHub and apply it atomically."""
+        self.fhs.ensure_dirs()
+        conf = self.load_ota_conf()
+        repo = str(conf.get("repo") or "bpinh0/PinhOS").strip()
+        branch = str(conf.get("branch") or "main").strip()
+        url = tarball_url or f"https://github.com/{repo}/archive/refs/heads/{branch}.tar.gz"
+        dl_dir = os.path.join(self.fhs.ota_dir, "downloads")
+        os.makedirs(dl_dir, exist_ok=True)
+        tar_path = os.path.join(dl_dir, "pinhos-remote.tar.gz")
+        self._log(f"DOWNLOAD_START url={url}")
+        try:
+            with urllib.request.urlopen(url, timeout=30) as resp, open(tar_path, "wb") as out:
+                while True:
+                    chunk = resp.read(65536)
+                    if not chunk:
+                        break
+                    out.write(chunk)
+        except Exception as exc:
+            self._log(f"DOWNLOAD_ERR {exc}")
+            return {"ok": False, "error": f"Download failed: {exc}", "rolled_back": False}
+
+        digest = expected_sha256 or compute_sha256(tar_path)
+        return self.apply(tar_path, digest)
+
+    # ------------------------------------------------------------------
+    # Guarded Debian Security Updates (apt-check / apt-apply / apt-rollback)
+    # ------------------------------------------------------------------
+    def _run_cmd(self, argv, timeout=120, env=None):
+        if self.cmd_runner is not None:
+            return self.cmd_runner(argv, timeout=timeout, env=env)
+        proc_env = os.environ.copy()
+        if env:
+            proc_env.update(env)
+        cp = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=proc_env)
+        return cp.returncode, cp.stdout or "", cp.stderr or ""
+
+    def _query_dpkg_versions(self):
+        rc, out, _ = self._run_cmd(
+            ["dpkg-query", "-W", "-f=${Package}\t${Version}\n"],
+            timeout=30,
+        )
+        if rc != 0:
+            return {}
+        pkgs = {}
+        for line in out.splitlines():
+            if "\t" in line:
+                name, ver = line.split("\t", 1)
+                name = name.strip()
+                if name:
+                    pkgs[name] = ver.strip()
+        return pkgs
+
+    def _hold_hardware_packages(self, installed_pkgs):
+        held = []
+        for name in sorted(installed_pkgs.keys()):
+            if any(fnmatch.fnmatch(name, pat) for pat in HELD_HW_PATTERNS):
+                held.append(name)
+        if held:
+            self._run_cmd(["apt-mark", "hold"] + held, timeout=30)
+        return held
+
+    def apt_check(self):
+        """Refresh apt package lists and return pending upgradable packages + held hardware guard list."""
+        rc, _, err = self._run_cmd(["apt-get", "update", "-qq"], timeout=60)
+        if rc != 0:
+            self._log(f"APT_CHECK_ERR {err.strip()}")
+            return {
+                "ok": False,
+                "error": (err.strip() or "apt-get update failed"),
+                "packages": [],
+                "has_apt_snapshot": os.path.isfile(self.apt_snapshot_path),
+            }
+        rc_l, out_l, err_l = self._run_cmd(["apt", "list", "--upgradable"], timeout=30)
+        if rc_l != 0:
+            return {
+                "ok": False,
+                "error": (err_l.strip() or "apt list failed"),
+                "packages": [],
+                "has_apt_snapshot": os.path.isfile(self.apt_snapshot_path),
+            }
+        packages = []
+        held_skipped = []
+        for raw in out_l.splitlines():
+            line = raw.strip()
+            if not line or line.startswith("Listing"):
+                continue
+            # Format: pkg/suite new_ver arch [upgradable from: old_ver]
+            pkg_name = line.split("/", 1)[0].strip()
+            if not pkg_name:
+                continue
+            if any(fnmatch.fnmatch(pkg_name, pat) for pat in HELD_HW_PATTERNS):
+                held_skipped.append(pkg_name)
+                continue
+            packages.append({"name": pkg_name, "summary": line})
+        self._log(f"APT_CHECK upgradable={len(packages)} held_hw={len(held_skipped)}")
+        return {
+            "ok": True,
+            "count": len(packages),
+            "packages": packages,
+            "held_hardware": held_skipped,
+            "has_apt_snapshot": os.path.isfile(self.apt_snapshot_path),
+        }
+
+    def apt_apply(self):
+        """
+        Guarded Debian security/package upgrade:
+          1. Hold CM5 hardware/kernel/DSI packages automatically
+          2. Snapshot exact dpkg package versions to /var/lib/pinhos/ota/apt_pre_upgrade.json
+          3. Run non-interactive apt-get upgrade (preserving /var/cache/apt/archives)
+        """
+        self.fhs.ensure_dirs()
+        before = self._query_dpkg_versions()
+        held = self._hold_hardware_packages(before)
+        _atomic_write_json(self.apt_snapshot_path, {
+            "captured_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+            "held_hardware": held,
+            "packages": before,
+        })
+        self._log(f"APT_SNAPSHOT saved={len(before)} held_hw={len(held)}")
+
+        rc, out, err = self._run_cmd(
+            [
+                "apt-get", "upgrade", "-y",
+                "-o", "Dpkg::Options::=--force-confdef",
+                "-o", "Dpkg::Options::=--force-confold",
+            ],
+            timeout=600,
+            env={"DEBIAN_FRONTEND": "noninteractive"},
+        )
+        after = self._query_dpkg_versions()
+        changed = []
+        for name, new_ver in sorted(after.items()):
+            old_ver = before.get(name)
+            if old_ver and old_ver != new_ver:
+                changed.append({"name": name, "from": old_ver, "to": new_ver})
+        if rc != 0:
+            self._log(f"APT_APPLY_ERR rc={rc} changed={len(changed)} err={err.strip()[:160]}")
+            return {
+                "ok": False,
+                "error": (err.strip() or out.strip() or f"apt-get upgrade exited {rc}")[-240:],
+                "held_hardware": held,
+                "upgraded": changed,
+                "has_apt_snapshot": True,
+            }
+        self._log(f"APT_APPLY_OK upgraded={len(changed)} held_hw={len(held)}")
+        return {
+            "ok": True,
+            "upgraded_count": len(changed),
+            "upgraded": changed,
+            "held_hardware": held,
+            "has_apt_snapshot": True,
+        }
+
+    def apt_rollback(self):
+        """Attempt to downgrade Debian packages modified since the last apt_pre_upgrade.json snapshot."""
+        if not os.path.isfile(self.apt_snapshot_path):
+            return {"ok": False, "error": "No pre-upgrade apt snapshot found"}
+        try:
+            with open(self.apt_snapshot_path, "r", encoding="utf-8") as f:
+                snap = json.load(f)
+            before = snap.get("packages") or {}
+        except Exception as exc:
+            return {"ok": False, "error": f"Invalid apt snapshot: {exc}"}
+
+        current = self._query_dpkg_versions()
+        specs = []
+        for name, cur_ver in sorted(current.items()):
+            old_ver = before.get(name)
+            if old_ver and old_ver != cur_ver:
+                specs.append(f"{name}={old_ver}")
+        if not specs:
+            return {"ok": True, "downgraded_count": 0, "message": "No packages differ from pre-upgrade snapshot"}
+
+        rc, out, err = self._run_cmd(
+            ["apt-get", "install", "-y", "--allow-downgrades"] + specs,
+            timeout=600,
+            env={"DEBIAN_FRONTEND": "noninteractive"},
+        )
+        if rc != 0:
+            self._log(f"APT_ROLLBACK_ERR rc={rc} specs={len(specs)}")
+            return {
+                "ok": False,
+                "error": (err.strip() or out.strip() or f"apt-get downgrade exited {rc}")[-240:],
+                "attempted": specs,
+            }
+        self._log(f"APT_ROLLBACK_OK downgraded={len(specs)}")
+        return {"ok": True, "downgraded_count": len(specs), "downgraded": specs}
+
 
 def parse_args(argv=None):
     p = argparse.ArgumentParser(prog="pinhos-ota", description="PinhOS uConsole CM5 Safe Atomic OTA Updater")
@@ -309,10 +519,13 @@ def parse_args(argv=None):
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="Show installed version and rollback snapshot status")
     sub.add_parser("check", help="Check remote manifest for newer PinhOS version")
-    p_app = sub.add_parser("apply", help="Verify SHA-256 and atomically apply a release tarball")
-    p_app.add_argument("--tarball", required=True, help="Path to local release .tar.gz archive")
-    p_app.add_argument("--sha256", required=True, help="Expected 64-char hex SHA-256 digest")
+    p_app = sub.add_parser("apply", help="Download latest release (or verify local tarball) and apply atomically")
+    p_app.add_argument("--tarball", default="", help="Optional path to local release .tar.gz archive")
+    p_app.add_argument("--sha256", default="", help="Optional expected 64-char hex SHA-256 digest")
     sub.add_parser("rollback", help="Roll back /opt/pinhos to /var/lib/pinhos/ota/prev")
+    sub.add_parser("apt-check", help="Check pending Debian security/package updates")
+    sub.add_parser("apt-apply", help="Apply guarded Debian security updates (holds CM5 hardware packages)")
+    sub.add_parser("apt-rollback", help="Attempt to downgrade packages changed since last apt-apply")
     return p.parse_args(argv)
 
 
@@ -324,9 +537,18 @@ def main(argv=None):
     elif args.cmd == "check":
         res = mgr.check()
     elif args.cmd == "apply":
-        res = mgr.apply(args.tarball, args.sha256)
+        if args.tarball:
+            res = mgr.apply(args.tarball, args.sha256)
+        else:
+            res = mgr.apply_remote()
     elif args.cmd == "rollback":
         res = mgr.rollback(reason="cli")
+    elif args.cmd == "apt-check":
+        res = mgr.apt_check()
+    elif args.cmd == "apt-apply":
+        res = mgr.apt_apply()
+    elif args.cmd == "apt-rollback":
+        res = mgr.apt_rollback()
     else:
         res = {"ok": False, "error": "Unknown command"}
     print(json.dumps(res, indent=2))

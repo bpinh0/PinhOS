@@ -387,6 +387,56 @@ class ModernShellState:
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
+    def _invoke_pinhos_ota(self, subcmd, timeout=300):
+        allowed = ("apply", "rollback", "apt-check", "apt-apply", "apt-rollback")
+        if subcmd not in allowed:
+            return {"ok": False, "error": f"Disallowed OTA action: {subcmd!r}"}
+        runner = getattr(self, "ota_runner", None)
+        if runner is not None:
+            return runner(subcmd)
+        ota_bin = "/usr/local/bin/pinhos-ota"
+        if os.path.isfile(ota_bin):
+            is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+            argv = [ota_bin, subcmd] if is_root else ["sudo", "-n", ota_bin, subcmd]
+        else:
+            argv = [sys.executable, os.path.join(REPO_ROOT, "scripts", "pinhos_ota.py"), subcmd]
+        try:
+            cp = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+            raw_out = (cp.stdout or "").strip()
+            if raw_out:
+                try:
+                    data = json.loads(raw_out)
+                    if isinstance(data, dict):
+                        return data
+                except Exception:
+                    pass
+            err_msg = (cp.stderr or raw_out or f"pinhos-ota {subcmd} exited {cp.returncode}").strip()
+            if "password is required" in err_msg.lower() or "a terminal is required" in err_msg.lower():
+                err_msg = "Scoped sudoers rule /etc/sudoers.d/pinhos-ota is not installed. Run: sudo pinhos-ota " + subcmd
+            return {"ok": cp.returncode == 0, "error": err_msg[-240:]}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def apply_ota_update(self):
+        return self._invoke_pinhos_ota("apply", timeout=300)
+
+    def rollback_ota_update(self):
+        return self._invoke_pinhos_ota("rollback", timeout=120)
+
+    def check_apt_security(self):
+        return self._invoke_pinhos_ota("apt-check", timeout=120)
+
+    def apply_apt_security(self, confirmed=False):
+        if not confirmed:
+            return {
+                "ok": False,
+                "error": "Explicit user confirmation required before applying Debian security updates.",
+            }
+        return self._invoke_pinhos_ota("apt-apply", timeout=600)
+
+    def rollback_apt_security(self):
+        return self._invoke_pinhos_ota("apt-rollback", timeout=600)
+
     def get_firstboot_status(self):
         """Return whether the graphical Obsidian Amber First-Boot Wizard should display."""
         from linux.fhs import FIRSTBOOT_PENDING
@@ -762,6 +812,34 @@ def make_handler(state):
             if route == "/api/ota/check":
                 res = state.check_ota_update()
                 self._send_json(200 if res.get("ok") else 502, res)
+                return
+
+            if route == "/api/ota/apply":
+                res = state.apply_ota_update()
+                self._send_json(200 if res.get("ok") else 500, res)
+                return
+
+            if route == "/api/ota/rollback":
+                res = state.rollback_ota_update()
+                self._send_json(200 if res.get("ok") else 500, res)
+                return
+
+            if route == "/api/ota/apt/check":
+                res = state.check_apt_security()
+                self._send_json(200 if res.get("ok") else 502, res)
+                return
+
+            if route == "/api/ota/apt/apply":
+                if not bool(body.get("confirmed")):
+                    self._send_json(400, state.apply_apt_security(confirmed=False))
+                    return
+                res = state.apply_apt_security(confirmed=True)
+                self._send_json(200 if res.get("ok") else 500, res)
+                return
+
+            if route == "/api/ota/apt/rollback":
+                res = state.rollback_apt_security()
+                self._send_json(200 if res.get("ok") else 500, res)
                 return
 
             if route == "/api/firstboot":
