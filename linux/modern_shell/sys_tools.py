@@ -312,6 +312,18 @@ def ssh_toggle(enable, runner=None):
     return {"ok": True, "active": bool(enable)}
 
 
+def ssh_set_boot(enable, runner=None):
+    """Enable or disable OpenSSH auto-start on boot without changing current running state."""
+    run = runner or _default_run
+    action = ["enable", "ssh"] if enable else ["disable", "ssh"]
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    argv = (["systemctl"] if is_root else ["sudo", "-n", "systemctl"]) + action
+    rc, out, err = run(argv, timeout=15)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "systemctl ssh boot toggle failed")[-200:]}
+    return {"ok": True, "enabled": bool(enable)}
+
+
 # ---------------------------------------------------------------------------
 # 5. COM / Serial Console (LNK Parity)
 # ---------------------------------------------------------------------------
@@ -479,3 +491,49 @@ def capture_screenshot(repo_root=None, home_dir=None, run_dir="/run/pinhos", run
             pass
 
     return {"ok": True, "path": dst, "method": method, "mirrors": mirrors}
+
+
+# ---------------------------------------------------------------------------
+# 7. Android-Style Power Button Controller (Short Press = Sleep, Hold = Dialog)
+# ---------------------------------------------------------------------------
+class PowerButtonController:
+    """
+    Distinguishes short press (< long_press_s -> screen sleep/wake toggle)
+    from press-and-hold (>= long_press_s -> Android-style Power Menu dialog).
+    """
+
+    def __init__(self, long_press_s=0.8, on_short_press=None, on_long_press=None, now_fn=None):
+        self.long_press_s = float(long_press_s)
+        self.on_short_press = on_short_press
+        self.on_long_press = on_long_press
+        self.now_fn = now_fn or time.monotonic
+        self._down_ts = None
+        self._long_fired = False
+
+    def handle_key_down(self):
+        if self._down_ts is None:
+            self._down_ts = float(self.now_fn())
+            self._long_fired = False
+        elif (not self._long_fired) and (float(self.now_fn()) - self._down_ts) >= self.long_press_s:
+            self._long_fired = True
+            if self.on_long_press:
+                self.on_long_press()
+            return "long_press"
+        return "down"
+
+    def handle_key_up(self):
+        if self._down_ts is None:
+            return "ignored"
+        elapsed = float(self.now_fn()) - self._down_ts
+        was_long = self._long_fired
+        self._down_ts = None
+        self._long_fired = False
+        if was_long:
+            return "long_press_already_fired"
+        if elapsed >= self.long_press_s:
+            if self.on_long_press:
+                self.on_long_press()
+            return "long_press"
+        if self.on_short_press:
+            self.on_short_press()
+        return "short_press"

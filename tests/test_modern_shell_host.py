@@ -378,6 +378,59 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(tmp, ".tmp", "latest_modern_screenshot.png")))
             b.deinit()
 
+    def test_power_button_short_sleep_and_long_dialog_plus_boot_toggles(self):
+        from linux.modern_shell.sys_tools import PowerButtonController, ssh_set_boot
+
+        # 1. PowerButtonController distinguishes short press (<0.8s) vs long press (>=0.8s)
+        t_now = [10.0]
+        events = []
+        pbc = PowerButtonController(
+            long_press_s=0.8,
+            on_short_press=lambda: events.append("short"),
+            on_long_press=lambda: events.append("long"),
+            now_fn=lambda: t_now[0],
+        )
+        pbc.handle_key_down()
+        t_now[0] = 10.3
+        self.assertEqual(pbc.handle_key_up(), "short_press")
+        pbc.handle_key_down()
+        t_now[0] = 11.2
+        self.assertEqual(pbc.handle_key_up(), "long_press")
+        self.assertEqual(events, ["short", "long"])
+
+        # 2. Screen sleep/wake + sleep_timeout_s + com_auto_boot persist cleanly
+        with tempfile.TemporaryDirectory() as tmp:
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            st.set_screen_sleep(True)
+            self.assertTrue(st.screen_asleep)
+            st.set_power_dialog(True)
+            self.assertTrue(st.power_dialog_open)
+            self.assertFalse(st.screen_asleep)  # Opening Power Dialog wakes screen
+
+            sc = st.update_system_card({
+                "sleep_timeout_s": 180,
+                "com_auto_boot": True,
+                "com_boot_port": "/dev/ttyUSB0",
+                "com_boot_baud": 115200,
+            })
+            self.assertEqual(sc["sleep_timeout_s"], 180)
+            self.assertTrue(sc["com_auto_boot"])
+            self.assertEqual(sc["com_boot_port"], "/dev/ttyUSB0")
+            b.deinit()
+
+        # 3. ssh_set_boot invokes allowlisted systemctl enable/disable
+        cmds = []
+        r_en = ssh_set_boot(True, runner=lambda argv, timeout=15: (cmds.append(argv) or (0, "", "")))
+        self.assertTrue(r_en["ok"])
+        self.assertIn("enable", cmds[0])
+        self.assertIn("ssh", cmds[0])
+
+        # 4. logind power-key override exists and is wired in build_uconsole_img.sh
+        self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, "linux", "etc", "logind-pinhos.conf")))
+        with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:
+            self.assertIn("pinhos-power.conf", f.read())
+
 
 if __name__ == "__main__":
     unittest.main()

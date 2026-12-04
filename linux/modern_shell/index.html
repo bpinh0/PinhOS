@@ -383,6 +383,79 @@
     opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 120;
   }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* Android-Style Power Dialog & Screen Sleep Curtain */
+  .pwr-backdrop {
+    position: fixed; inset: 0; z-index: 110; display: none;
+    align-items: center; justify-content: center;
+    background: rgba(4, 6, 10, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  }
+  .pwr-backdrop.open { display: flex; }
+  .pwr-card {
+    width: 440px; max-width: calc(100vw - 32px);
+    background: rgba(16, 18, 24, 0.98); border: 1.5px solid #f59e0b;
+    border-radius: 22px; padding: 22px 24px; box-shadow: 0 28px 80px rgba(0,0,0,0.85);
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .pwr-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pwr-btn {
+    cursor: pointer; padding: 18px 10px; border-radius: 16px;
+    background: var(--tile-bg); border: 1px solid var(--border); color: var(--text);
+    display: flex; flex-direction: column; align-items: center; gap: 9px;
+    font-size: 13px; font-weight: 700; transition: all 0.15s;
+  }
+  .pwr-btn:hover, .pwr-btn:focus-visible { border-color: #f59e0b; background: rgba(245,158,11,0.16); transform: translateY(-2px); }
+  .pwr-btn.danger:hover, .pwr-btn.danger:focus-visible { border-color: #ef4444; background: rgba(239,68,68,0.18); color: #fecaca; }
+  .sleep-curtain {
+    position: fixed; inset: 0; z-index: 200; display: none;
+    background: #000000; align-items: center; justify-content: center;
+    color: rgba(255,255,255,0.22); font-size: 13px; cursor: pointer;
+  }
+  .sleep-curtain.open { display: flex; }
+
+  /* Touch-First Ergonomics & Responsive Multi-Resolution Breakpoints */
+  button, .deck-tile, .drawer-tile, .dock-btn, .pill-btn, .settings-nav-btn, .pwr-btn {
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: rgba(245, 158, 11, 0.22);
+  }
+  .win-body, .settings-pane, .settings-nav, main.canvas-wrap {
+    -webkit-overflow-scrolling: touch;
+  }
+  @media (pointer: coarse) {
+    .pill-btn, .btn-primary, .settings-nav-btn, .dock-btn { min-height: 42px; }
+    .icon-circle { width: 38px; height: 38px; }
+    input[type=range] { height: 28px; }
+  }
+  @media (min-width: 1600px) {
+    .deck-home { max-width: 1520px; width: 100%; margin: 0 auto; }
+  }
+  @media (max-width: 1024px) {
+    .deck-home { gap: 14px; padding: 4px 2px 0; }
+    .sys-card { padding: 14px 16px; gap: 10px; }
+    .ram-ring-wrap, .ram-ring-wrap svg { width: 118px; height: 118px; }
+    .ram-ring-val { font-size: 18px; }
+    .search-trigger { min-width: 170px; }
+    .settings-split { grid-template-columns: 185px minmax(0, 1fr); gap: 12px; }
+    .drawer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    nav.dock { overflow-x: auto; max-width: calc(100vw - 16px); }
+  }
+  @media (max-width: 780px), (orientation: portrait) {
+    main.canvas-wrap { overflow-y: auto; padding: 10px 12px 78px; }
+    .deck-home { grid-template-columns: 1fr; height: auto; gap: 16px; }
+    .app-deck-grid { grid-template-rows: auto; min-height: 280px; }
+    .sys-mid { grid-template-columns: 1fr; justify-items: center; }
+    .search-trigger { display: none; }
+    .settings-split { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); }
+    .settings-nav { flex-direction: row; border-right: none; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 8px; overflow-x: auto; }
+    .settings-nav-btn { white-space: nowrap; flex-shrink: 0; }
+    .drawer-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .window-overlay { inset: 48px 10px 72px; }
+    .pwr-grid { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 520px) {
+    .drawer-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .sys-bot { grid-template-columns: 1fr; }
+  }
   .win-hdr { height: 46px; padding: 0 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
   .win-title { font-weight: 800; font-size: 14px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
   .win-close { cursor: pointer; padding: 5px 12px; border-radius: 9px; font-weight: 700; font-size: 12px; background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
@@ -460,6 +533,9 @@
     <div class="top-pills">
       <button class="pill-btn" id="shotBtn" onclick="takeScreenshotNow()" title="Take Screenshot (Ctrl+Shift+S / PrintScreen)">
         <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <button class="pill-btn" id="pwrTopBtn" onclick="openPowerDialog()" title="Power Menu (Hold Power Button)">
+        <svg class="ico" style="width:14px;height:14px;color:#f59e0b;" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
       </button>
       <button class="pill-btn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q or swipe down)">
         <span class="dot" id="netDot"></span>
@@ -681,6 +757,34 @@
     <div class="win-body" id="winBody"></div>
   </div>
   <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+  <!-- Android-Style Power Menu Dialog (Hold Power Button) -->
+  <div class="pwr-backdrop" id="pwrBackdrop" role="dialog" aria-label="Power Options" onclick="if(event.target===this) closePowerDialog()">
+    <div class="pwr-card">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:15px;color:#f59e0b;">Power Options</strong>
+        <span class="g-sub">Short press: Sleep &middot; Hold: Menu</span>
+      </div>
+      <div class="pwr-grid">
+        <button class="pwr-btn" onclick="closePowerDialog();setScreenSleep(true)">
+          <svg class="ico" style="width:26px;height:26px;color:#38bdf8;" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+          <span>Sleep</span>
+        </button>
+        <button class="pwr-btn" onclick="powerActionNow('reboot', true)">
+          <svg class="ico" style="width:26px;height:26px;color:#f59e0b;" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+          <span>Restart</span>
+        </button>
+        <button class="pwr-btn danger" onclick="powerActionNow('shutdown', true)">
+          <svg class="ico" style="width:26px;height:26px;color:#ef4444;" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
+          <span>Shut Down</span>
+        </button>
+      </div>
+      <button class="pill-btn" style="justify-content:center;" onclick="closePowerDialog()">Cancel (ESC)</button>
+    </div>
+  </div>
+
+  <!-- OLED Black Screen Sleep Curtain -->
+  <div class="sleep-curtain" id="sleepCurtain" onclick="setScreenSleep(false)">Press any key or tap to wake</div>
 
   <!-- Full-Screen Obsidian Amber Graphical First-Boot Wizard -->
   <div class="fb-overlay" id="fbOverlay" role="dialog" aria-label="PinhOS First-Boot Setup">
@@ -1088,6 +1192,11 @@ function paintTelemetry(t) {
   if (dDisk) dDisk.textContent = `Free ${fmtKB(sd.free_kb || 0)}`;
   const dNet = document.getElementById("deckNetSub");
   if (dNet) dNet.textContent = t.ip ? `IP ${t.ip}` : "Wi-Fi & Interfaces";
+  if (t.power_dialog_open && !document.getElementById("pwrBackdrop").classList.contains("open")) {
+    openPowerDialog(true);
+  }
+  const scEl = document.getElementById("sleepCurtain");
+  if (scEl) scEl.classList.toggle("open", !!t.screen_asleep);
 }
 async function pollTelemetry() { try { const r = await fetch("/api/telemetry"); lastTelem = await r.json(); paintTelemetry(lastTelem); } catch (e) {} }
 async function loadInitialData() {
@@ -1286,7 +1395,7 @@ async function renderSettingsView() {
     ["ssh", "SSH & Remote Access"],
     ["serial", "COM / Serial Console"],
     ["weather", "Weather & Region"],
-    ["appearance", "Appearance & Deck"],
+    ["appearance", "Display & Appearance"],
     ["system", "System, Auth & OTA"],
   ];
   let pane = "";
@@ -1324,11 +1433,16 @@ async function renderSettingsView() {
           <span class="badge">${sd.active ? "ACTIVE" : "INACTIVE"}</span>
         </div>
         <div class="list-row">
+          <span>Auto-Start SSH on Boot</span>
+          <span class="badge">${sd.enabled ? "ENABLED" : "DISABLED"}</span>
+        </div>
+        <div class="list-row">
           <span>Connection Command</span>
           <code style="font-size:12px;color:#fde68a;">${sd.connect_cmd || "ssh pinhos@127.0.0.1"}</code>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
-          <button class="btn-primary" onclick="toggleSshNow(${!sd.active})">${sd.active?"Stop & Disable SSH":"Start & Enable SSH"}</button>
+          <button class="btn-primary" onclick="toggleSshNow(${!sd.active})">${sd.active?"Stop SSH":"Start SSH"}</button>
+          <button class="pill-btn" onclick="toggleSshBootNow(${!sd.enabled})">${sd.enabled?"Disable on Boot":"Enable on Boot"}</button>
           <button class="pill-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${sd.connect_cmd||""}');showToast('Copied SSH command')">Copy Command</button>
         </div>
         <div class="g-sub" id="sshMsg"></div>
@@ -1362,10 +1476,14 @@ async function renderSettingsView() {
             ${(cd.framings || ["8N1","8E1","8O1","7E1"]).map(fr => `<option value="${fr}" ${cd.framing===fr?"selected":""}>${fr}</option>`).join("")}
           </select>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button class="btn-primary" onclick="openSerialNow()">Open Port</button>
           <button class="pill-btn" onclick="closeSerialNow()">Close</button>
           <button class="pill-btn" onclick="renderSettingsView()">Rescan Ports</button>
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;margin-left:6px;">
+            <input type="checkbox" id="comBootCb" ${sysCardCfg.com_auto_boot?"checked":""} onchange="saveSerialBootCfg()" />
+            Enable on Boot
+          </label>
           <span class="badge" style="margin-left:auto;align-self:center;">${cd.connected ? "CONNECTED: " + cd.port : "DISCONNECTED"}</span>
         </div>
       </div>
@@ -1411,7 +1529,29 @@ async function renderSettingsView() {
       </div>`;
   } else if (activeCfgTab === "appearance") {
     const tr = await fetch("/api/themes"); const td = await tr.json();
+    const curBl = (lastTelem && lastTelem.backlight_pct) || 80;
+    const curSleep = Number(sysCardCfg.sleep_timeout_s ?? 300);
     pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">Display, Screen Sleep &amp; Power Button</div>
+        <div class="slider-row">
+          <label><span>Screen Brightness</span><span id="dispBlVal">${curBl}%</span></label>
+          <input type="range" min="10" max="100" value="${curBl}" oninput="document.getElementById('dispBlVal').textContent=this.value+'%';setBrightness(this.value)" />
+        </div>
+        <div class="term-in-row" style="align-items:center;">
+          <span style="font-size:13px;min-width:140px;">Screen Sleep Timer</span>
+          <select class="cfg-in" id="sleepTimerSel" onchange="saveSleepTimer(this.value)">
+            <option value="60" ${curSleep===60?"selected":""}>1 minute</option>
+            <option value="180" ${curSleep===180?"selected":""}>3 minutes</option>
+            <option value="300" ${curSleep===300?"selected":""}>5 minutes</option>
+            <option value="600" ${curSleep===600?"selected":""}>10 minutes</option>
+            <option value="0" ${curSleep===0?"selected":""}>Never</option>
+          </select>
+          <button class="pill-btn" onclick="closeWindow();setScreenSleep(true)">Sleep Now</button>
+          <button class="pill-btn" onclick="closeWindow();openPowerDialog()">Power Menu</button>
+        </div>
+        <div class="g-sub">Power button: short press toggles screen sleep/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
+      </div>
       <div class="cfg-card">
         <div class="cfg-card-title">Theme &amp; Surface Contrast</div>
         ${(td.themes||[]).map(th => `<button class="list-row click" style="width:100%;text-align:left;color:var(--text);" onclick="applyTheme('${th.id}')"><span><strong style="color:${th.accent}">&#9632;</strong> ${th.name}</span><span class="badge">${th.active?'ACTIVE':'APPLY'}</span></button>`).join("")}
@@ -1562,11 +1702,74 @@ async function saveAppearanceSlider(key, val) {
   applyAppearanceTokens(patch);
   await apiPost("/api/system-card", patch);
 }
-async function powerActionNow(action) {
-  if (!confirm(`Confirm system ${action.toUpperCase()}?`)) return;
+async function toggleSshBootNow(enable) {
+  const r = await apiPost("/api/ssh/boot", { enable }); const d = await r.json();
+  showToast(d.ok ? `SSH on boot: ${enable?"enabled":"disabled"}` : (d.error || "Failed"));
+  if (d.ok) setTimeout(renderSettingsView, 350);
+}
+async function saveSerialBootCfg() {
+  const auto_boot = !!(document.getElementById("comBootCb") || {}).checked;
+  const port = (document.getElementById("comPortSel") || {}).value || "";
+  const baud = Number((document.getElementById("comBaudSel") || {}).value || 115200);
+  const framing = (document.getElementById("comFrameSel") || {}).value || "8N1";
+  const r = await apiPost("/api/serial/boot", { auto_boot, port, baud, framing });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    showToast(auto_boot ? `COM auto-open on boot enabled` : "COM auto-open on boot disabled");
+  }
+}
+async function saveSleepTimer(val) {
+  const sleep_timeout_s = Number(val || 0);
+  const r = await apiPost("/api/system-card", { sleep_timeout_s });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    showToast(sleep_timeout_s ? `Screen sleep: ${Math.round(sleep_timeout_s/60)} min` : "Screen sleep: Never");
+  }
+}
+function openPowerDialog(fromServer) {
+  const el = document.getElementById("pwrBackdrop");
+  if (!el) return;
+  el.classList.add("open");
+  const first = el.querySelector("button"); if (first) first.focus();
+  if (!fromServer) apiPost("/api/power/dialog", { open: true }).catch(() => {});
+}
+function closePowerDialog() {
+  const el = document.getElementById("pwrBackdrop");
+  if (el) el.classList.remove("open");
+  apiPost("/api/power/dialog", { open: false }).catch(() => {});
+}
+async function setScreenSleep(asleep) {
+  const scEl = document.getElementById("sleepCurtain");
+  if (scEl) scEl.classList.toggle("open", !!asleep);
+  if (!asleep) lastActivityTs = Date.now();
+  await apiPost("/api/system/sleep", { asleep: !!asleep }).catch(() => {});
+}
+async function powerActionNow(action, skipConfirm) {
+  if (!skipConfirm && !confirm(`Confirm system ${action.toUpperCase()}?`)) return;
+  closePowerDialog();
   const r = await apiPost("/api/system/power", { action, confirmed: true }); const d = await r.json();
   showToast(d.ok ? `System ${action} triggered` : (d.error || "Power action failed"));
 }
+
+let lastActivityTs = Date.now();
+let pwrDownTimer = null;
+let pwrLongTriggered = false;
+["mousemove", "pointerdown", "keydown"].forEach(ev => {
+  window.addEventListener(ev, () => {
+    lastActivityTs = Date.now();
+    const scEl = document.getElementById("sleepCurtain");
+    if (scEl && scEl.classList.contains("open") && ev !== "mousemove") setScreenSleep(false);
+  }, { passive: true });
+});
+setInterval(() => {
+  const lim = Number((sysCardCfg && sysCardCfg.sleep_timeout_s) || 0);
+  const scEl = document.getElementById("sleepCurtain");
+  if (lim > 0 && scEl && !scEl.classList.contains("open")) {
+    if ((Date.now() - lastActivityTs) >= lim * 1000) setScreenSleep(true);
+  }
+}, 10000);
 
 let lastAptPendingCount = 0;
 
@@ -1710,6 +1913,8 @@ async function switchMode(mode) {
 }
 
 function _getNavContainer() {
+  const pwr = document.getElementById("pwrBackdrop");
+  if (pwr && pwr.classList.contains("open")) return pwr;
   const fb = document.getElementById("fbOverlay");
   if (fb && fb.classList.contains("open")) return fb;
   const win = document.getElementById("winOverlay");
@@ -1756,6 +1961,21 @@ function spatialNav(dir) {
 }
 
 document.addEventListener("keydown", e => {
+  if (e.key === "Power" || e.key === "XF86PowerOff") {
+    e.preventDefault();
+    if (!e.repeat) {
+      pwrLongTriggered = false;
+      clearTimeout(pwrDownTimer);
+      pwrDownTimer = setTimeout(() => { pwrLongTriggered = true; openPowerDialog(); }, 800);
+    }
+    return;
+  }
+  const pwrOpen = document.getElementById("pwrBackdrop").classList.contains("open");
+  if (pwrOpen) {
+    if (e.key === "Escape") { closePowerDialog(); return; }
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) { e.preventDefault(); spatialNav(e.key); return; }
+    return;
+  }
   const cmdOpen = document.getElementById("cmdBackdrop").classList.contains("open");
   if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.metaKey && e.code === "Space")) { e.preventDefault(); cmdOpen ? closeCommandBar() : openCommandBar(); return; }
   if (e.ctrlKey && e.key.toLowerCase() === "q") { e.preventDefault(); toggleQuickDrawer(); return; }
@@ -1784,6 +2004,16 @@ document.addEventListener("keydown", e => {
   if (e.key === "4") openWindow("files");
   if (e.key === "5") openWindow("widgets");
   if (e.key === "6") openWindow("settings");
+});
+document.addEventListener("keyup", e => {
+  if (e.key === "Power" || e.key === "XF86PowerOff") {
+    clearTimeout(pwrDownTimer);
+    if (!pwrLongTriggered) {
+      const scEl = document.getElementById("sleepCurtain");
+      setScreenSleep(!(scEl && scEl.classList.contains("open")));
+    }
+    pwrLongTriggered = false;
+  }
 });
 
 /* Obsidian Amber Graphical First-Boot Setup Wizard */
