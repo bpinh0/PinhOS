@@ -542,6 +542,26 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertTrue(res_u["ok"])
         self.assertEqual(len(opened), 1)
         self.assertTrue(opened[0].startswith("https://www.youtube.com/"))
+
+        # 6. Real apps/web_browser.py passes linter, launches https:// on uConsole, and guards Cardputer-Adv
+        wb_path = os.path.join(REPO_ROOT, "apps", "web_browser.py")
+        wb_lint = lint_sideloaded_app(wb_path, board_id="uconsole", is_linux=True)
+        self.assertTrue(wb_lint["ok"], wb_lint["errors"])
+        self.assertTrue(wb_lint["compatible"])
+        from apps import web_browser
+        from boards.cardputer_adv import CardputerAdvBoard
+        card = CardputerAdvBoard({"virtual_only": True})
+        card.init()
+        self.assertEqual(web_browser.main(AppContext(web_browser.APP_META, board=card))["reason"], "unsupported_target")
+        keys_wb = ["ENTER", "ESC"]
+        ucon.poll_key = lambda: keys_wb.pop(0) if keys_wb else "ESC"
+        opened_wb = []
+        res_wb = web_browser.main(AppContext(
+            web_browser.APP_META, board=ucon,
+            open_url_fn=lambda u: (opened_wb.append(u) or {"ok": True, "url": u}),
+        ))
+        self.assertTrue(res_wb["ok"])
+        self.assertEqual(opened_wb, ["https://pinhos.cloud/"])
         ucon.deinit()
 
 
