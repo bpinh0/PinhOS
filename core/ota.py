@@ -524,6 +524,45 @@ def apply_atomic_swap(staged_entries, root=PINHOS_ROOT, logger=None, fail_at_idx
     return True, msg
 
 
+def format_release_notes(manifest, board_id="picocalc", max_lines=5, max_cols=36):
+    """
+    Extract concise board-relevant release notes from a version.json manifest dict.
+    Supports structured dict ({summary, common, <board_id>}) or flat list/string.
+    """
+    if not isinstance(manifest, dict):
+        return []
+    rn = manifest.get("release_notes")
+    if not rn:
+        return []
+    raw = []
+    bid = str(board_id or "picocalc").strip().lower()
+    if isinstance(rn, dict):
+        b_notes = rn.get(bid)
+        if isinstance(b_notes, list):
+            for item in b_notes:
+                raw.append("- " + str(item))
+        c_notes = rn.get("common")
+        if isinstance(c_notes, list):
+            for item in c_notes:
+                raw.append("- " + str(item))
+        if not raw and rn.get("summary"):
+            raw.append(str(rn["summary"]))
+    elif isinstance(rn, list):
+        for item in rn:
+            raw.append("- " + str(item))
+    elif isinstance(rn, str):
+        raw.append(rn)
+    out = []
+    mc = max(16, int(max_cols))
+    for ln in raw:
+        s = str(ln).strip()
+        if s:
+            out.append(s[:mc])
+        if len(out) >= int(max_lines):
+            break
+    return out
+
+
 def run_ota_update(rs=None, root=PINHOS_ROOT, progress_cb=None, logger=None, allow_downgrade=False):
     """
     End-to-end Signed Atomic SHA-256 GitHub OTA update:

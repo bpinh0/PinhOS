@@ -201,6 +201,23 @@ class TestLinuxOtaAtomicApplyAndRollback(unittest.TestCase):
             self.assertIn("APPLY_OK version=1.1.0", log_txt)
             self.assertIn("ROLLBACK_OK version=1.1.0", log_txt)
 
+    def test_unified_version_and_per_platform_release_notes(self):
+        from core.ota import format_release_notes
+
+        with open(os.path.join(REPO_ROOT, "version.json"), "r", encoding="utf-8") as f:
+            ver = json.load(f)
+        self.assertEqual(ver["version"], "1.1.0")
+        self.assertIn("release_notes", ver)
+
+        for bid, expected_substr in (
+            ("picocalc", "No PicoCalc-specific"),
+            ("cardputer_adv", "No Cardputer-Adv"),
+            ("uconsole", "uConsole CM5"),
+        ):
+            lines = format_release_notes(ver, board_id=bid, max_lines=5, max_cols=48)
+            self.assertTrue(lines, f"Expected release notes for {bid}")
+            self.assertTrue(any(expected_substr in ln for ln in lines), f"Missing {expected_substr!r} in {lines}")
+
 
 if __name__ == "__main__":
     unittest.main()
