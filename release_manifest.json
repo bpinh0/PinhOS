@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "version": "1.0.0",
-  "build_id": "20261203.3",
+  "version": "1.1.0",
+  "build_id": "20261204.1",
   "firmware_version": "1.0.3-build-03122026",
   "files": [
     {
@@ -98,7 +98,7 @@
     },
     {
       "path": "version.json",
-      "sha256": "beedc143c9759a77650b3776d98066af9fe9f09099f687f3b3235c811d05cc83"
+      "sha256": "399ccf0a64f54bff544c516107bff0ff08ebe4f35ab87ef9a416b25758fc0f9f"
     }
   ]
 }

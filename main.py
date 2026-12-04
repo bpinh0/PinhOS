@@ -1738,16 +1738,27 @@ def ui_loop(sel_action=0):
                         _is_new = bool(rv and rv != "ERR" and is_newer_version(rv, lv))
                     except Exception:
                         _is_new = bool(rv and rv != "ERR" and str(rv) != str(lv))
-                    _ux, _uy, _uw, _uh = dialog_bounds(board, pref_w=288, pref_h=152)
+                    _ux, _uy, _uw, _uh = dialog_bounds(board, pref_w=300, pref_h=196)
+                    _notes = []
+                    try:
+                        from core.ota import format_release_notes
+                        _mc = max(20, (_uw - 20) // 6)
+                        _ml = 2 if getattr(board, "display_height", 320) < 200 else 4
+                        _notes = format_release_notes(_rp, board_id=getattr(board, "id", "picocalc"), max_lines=_ml, max_cols=_mc)
+                    except Exception:
+                        _notes = []
+                    _ulines = [
+                        "Installed : v" + str(lv)[:22],
+                        "Available : v" + str(rv)[:22],
+                        "Newer release available!" if _is_new else "PinhOS is up to date.",
+                    ]
+                    if _notes:
+                        _ulines.append("Release Notes:")
+                        _ulines.extend(_notes)
                     _udlg = Dialog(
                         _ux, _uy, _uw, _uh,
                         title="CHECK FOR UPDATES",
-                        lines=[
-                            "Installed : v" + str(lv)[:22],
-                            "Available : v" + str(rv)[:22],
-                            "",
-                            "Newer release available!" if _is_new else "PinhOS is up to date.",
-                        ],
+                        lines=_ulines,
                         footer="[ENT] Install Update  [ESC] Back" if _is_new else "[ENT / ESC] Close",
                         kind="ok" if _is_new else "info",
                     )

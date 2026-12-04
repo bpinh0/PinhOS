@@ -160,12 +160,14 @@ class LinuxOtaManager:
                 remote = json.loads(resp.read().decode("utf-8"))
             remote_ver = str(remote.get("version", "0.0.0"))
             update_avail = remote_ver != installed
+            rn = remote.get("release_notes") if isinstance(remote.get("release_notes"), (dict, list, str)) else {}
             self._log(f"CHECK installed={installed} remote={remote_ver} update={update_avail}")
             return {
                 "ok": True,
                 "installed_version": installed,
                 "remote_version": remote_ver,
                 "update_available": update_avail,
+                "release_notes": rn,
                 "manifest": remote,
             }
         except Exception as exc:

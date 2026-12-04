@@ -1,11 +1,11 @@
 {
   "name": "PinhOS",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "firmware_version": "1.0.3-build-03122026",
-  "phase": "6.0",
-  "codename": "v1.0.0 GA — Dual-Board Cyberdeck OS",
-  "build_timestamp": "2026-12-03T10:21:00Z",
-  "build_id": "20261203.3",
+  "phase": "7A",
+  "codename": "v1.1.0 — uConsole CM5, MODERN UI & Unified OTA",
+  "build_timestamp": "2026-12-04T11:25:00Z",
+  "build_id": "20261204.1",
   "arch": "armv7emsp",
   "mcu": "RP2350",
   "sram_kb": 520,
@@ -15,6 +15,24 @@
     "repo": "bpinh0/PinhOS",
     "branch": "main",
     "manifest_url": "https://raw.githubusercontent.com/bpinh0/PinhOS/main/version.json"
+  },
+  "release_notes": {
+    "summary": "Unified v1.1.0 across all targets with uConsole CM5 & MODERN UI.",
+    "common": [
+      "Unified version parity across PicoCalc, Cardputer-Adv & uConsole",
+      "Per-platform Release Notes shown during OTA update checks"
+    ],
+    "picocalc": [
+      "No PicoCalc-specific changes (version parity release)"
+    ],
+    "cardputer_adv": [
+      "No Cardputer-Adv-specific changes (version parity release)"
+    ],
+    "uconsole": [
+      "New ClockworkPi uConsole CM5 HAL & frameless WebKitGTK+labwc MODERN UI",
+      "Free Open-Meteo weather, App Store & Obsidian Amber First-Boot Wizard",
+      "Linux FHS single-image builder & atomic OTA with automatic rollback"
+    ]
   },
   "directories": [
     "/sd/pinhos",

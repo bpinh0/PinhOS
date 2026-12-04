@@ -762,7 +762,17 @@ async function saveWeatherCfg() {
 async function checkOtaNow() {
   const el = document.getElementById("otaMsg"); if (el) el.textContent = "Checking GitHub manifest...";
   const r = await apiPost("/api/ota/check", {}); const d = await r.json();
-  if (el) el.textContent = d.ok ? (d.update_available ? `Update available: v${d.remote_version} (run sudo pinhos-ota apply)` : `Up to date (v${d.installed_version})`) : (d.error || "Check failed");
+  if (!el) return;
+  if (!d.ok) { el.textContent = d.error || "Check failed"; return; }
+  let msg = d.update_available ? `Update available: v${d.remote_version} (run sudo pinhos-ota apply)` : `Up to date (v${d.installed_version})`;
+  const rn = d.release_notes;
+  if (rn && typeof rn === "object") {
+    const items = [].concat(rn.uconsole || [], rn.common || []);
+    if (rn.summary) msg += "\n" + rn.summary;
+    if (items.length) msg += "\n" + items.map(x => "• " + x).join("\n");
+  }
+  el.style.whiteSpace = "pre-line";
+  el.textContent = msg;
 }
 async function runTerm() {
   const inp = document.getElementById("termIn"), out = document.getElementById("termOut");
