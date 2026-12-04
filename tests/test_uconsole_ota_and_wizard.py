@@ -304,7 +304,21 @@ class TestLinuxOtaAtomicApplyAndRollback(unittest.TestCase):
             self.assertIn("OnFailure=pinhos-uconsole-fallback.service", f.read())
         self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, "linux", "systemd", "pinhos-uconsole-fallback.service")))
         with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:
-            self.assertIn("/etc/sudoers.d/pinhos-ota", f.read())
+            img_sh = f.read()
+        self.assertIn("/etc/sudoers.d/pinhos-ota", img_sh)
+        self.assertIn("plymouth-set-default-theme", img_sh)
+        self.assertIn("vt.global_cursor_default=0", img_sh)
+        self.assertIn("getty@tty2.service", img_sh)
+
+        # Verify Plymouth boot splash assets exist and logo/bars are valid PNGs (Issue #134)
+        ply_dir = os.path.join(REPO_ROOT, "linux", "plymouth", "pinhos")
+        self.assertTrue(os.path.isfile(os.path.join(ply_dir, "pinhos.plymouth")))
+        self.assertTrue(os.path.isfile(os.path.join(ply_dir, "pinhos.script")))
+        for png_name in ("logo.png", "bar_track.png", "bar_fill.png"):
+            p = os.path.join(ply_dir, png_name)
+            self.assertTrue(os.path.isfile(p), f"Missing Plymouth asset: {png_name}")
+            with open(p, "rb") as f:
+                self.assertEqual(f.read(8), b"\x89PNG\r\n\x1a\n", f"Invalid PNG header: {png_name}")
 
 
 if __name__ == "__main__":

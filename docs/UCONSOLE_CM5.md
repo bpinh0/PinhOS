@@ -322,4 +322,11 @@ sudo apt-get install -y grim python3-serial
 - **`grim`** enables Wayland/`labwc` screenshot capture via `PrintScreen`, `Ctrl+Shift+S`, the top-bar camera button, or `POST /api/screenshot` (saving timestamped PNGs to `~/Pictures/Screenshots/` and mirroring to `/run/pinhos/latest_screenshot.png`).
 - **`python3-serial`** powers the interactive **Settings → COM / Serial Console** (`LNK` parity for `/dev/ttyUSB*` and `/dev/ttyACM*` devices at `9600–921600` baud).
 
+### 7.5 Boot Splash & Instant CLI Fallback (Issue #134)
+
+Flashable uConsole CM5 images built via `firmware/build_uconsole_img.sh` include the **PinhOS Obsidian Deck Plymouth boot splash** (`linux/plymouth/pinhos/`) and quiet kernel parameters (`quiet splash loglevel=3 vt.global_cursor_default=0 logo.nologo`) so raw Linux boot text is hidden cleanly from power-on through `labwc` handoff:
+- **`Esc` during boot:** Reveals verbose systemd boot logs on demand.
+- **`Ctrl+Alt+F2`:** Instantly switches to a live Linux CLI login shell on `tty2` (`getty@tty2.service`, `pinhos` / `1234`) for recovery or debugging.
+- **`Ctrl+Alt+F1`:** Returns to the PinhOS `MODERN` desktop.
+
 

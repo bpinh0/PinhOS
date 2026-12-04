@@ -165,6 +165,10 @@ cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
 chmod 0644 "${WORK_MNT}"/etc/systemd/system/pinhos-*.service
+# Install PinhOS Plymouth boot splash theme (Issue #134)
+mkdir -p "${WORK_MNT}/usr/share/plymouth/themes/pinhos"
+cp -r "${REPO_ROOT}/linux/plymouth/pinhos/." "${WORK_MNT}/usr/share/plymouth/themes/pinhos/"
+chmod 0644 "${WORK_MNT}"/usr/share/plymouth/themes/pinhos/*
 
 # Thin CLI wrappers in /usr/local/bin
 cat > "${WORK_MNT}/usr/local/bin/pinhos-ota" <<'EOF'
@@ -205,7 +209,7 @@ apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712
 
 apt-get update
 apt-get install --no-install-recommends -y \
-    labwc wlr-randr grim python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
+    labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
 apt-get install --no-install-recommends -y gir1.2-gtklayershell-0.1 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/*
@@ -240,6 +244,34 @@ systemctl enable getty@tty2.service 2>/dev/null || true
 # Boot straight into MODERN desktop (graphical Obsidian Amber First-Boot Wizard reads firstboot.pending)
 systemctl disable pinhos-firstboot.service 2>/dev/null || true
 systemctl enable pinhos-uconsole-modern.service
+
+# Activate PinhOS Plymouth boot splash & configure quiet kernel boot parameters (Issue #134)
+if command -v plymouth-set-default-theme >/dev/null 2>&1; then
+    plymouth-set-default-theme -R pinhos 2>/dev/null || plymouth-set-default-theme pinhos || true
+fi
+for CMDLINE in /boot/firmware/cmdline.txt /boot/cmdline.txt; do
+    if [ -f "${CMDLINE}" ]; then
+        python3 - "${CMDLINE}" <<'PYEOF'
+import sys
+p = sys.argv[1]
+tokens = open(p, "r", encoding="utf-8").read().strip().split()
+desired = [
+    "quiet",
+    "splash",
+    "loglevel=3",
+    "rd.systemd.show_status=auto",
+    "vt.global_cursor_default=0",
+    "logo.nologo",
+    "plymouth.ignore-serial-consoles",
+]
+for tok in desired:
+    key = tok.split("=", 1)[0]
+    if not any(t == tok or t.startswith(key + "=") for t in tokens):
+        tokens.append(tok)
+open(p, "w", encoding="utf-8").write(" ".join(tokens) + "\n")
+PYEOF
+    fi
+done
 CHROOT_EOF
 
 rm -f "${WORK_MNT}/usr/bin/qemu-aarch64-static"
