@@ -231,7 +231,14 @@ class TestOpenMeteoWeatherAndStore(unittest.TestCase):
                 "relative_humidity_2m": 58,
                 "weather_code": 2,
                 "wind_speed_10m": 12.3,
-            }
+            },
+            "daily": {
+                "time": ["2026-12-04", "2026-12-05", "2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09"],
+                "weather_code": [2, 0, 61, 3, 1, 0],
+                "temperature_2m_max": [18.2, 19.4, 15.1, 16.0, 17.5, 20.1],
+                "temperature_2m_min": [11.0, 12.1, 10.2, 9.8, 10.5, 11.9],
+                "precipitation_probability_max": [10, 5, 80, 35, 15, 0],
+            },
         }
         parsed = parse_open_meteo_response(sample, city="Lisbon", units="C")
         self.assertTrue(parsed["online"])
@@ -241,6 +248,9 @@ class TestOpenMeteoWeatherAndStore(unittest.TestCase):
         self.assertEqual(parsed["humidity"], 58)
         self.assertEqual(parsed["condition"], "Partly Cloudy")
         self.assertEqual(parsed["icon"], "cloud_sun")
+        self.assertEqual(len(parsed["forecast"]), 6)
+        self.assertEqual(parsed["forecast"][1]["day"], "Tmrw")
+        self.assertEqual(parsed["forecast"][2]["precip_pct"], 80)
 
         # Mocked OpenMeteoClient geocode + forecast (zero live network)
         def fake_opener(url):

@@ -178,6 +178,34 @@
     font-size: 12px; color: var(--muted); cursor: pointer;
   }
   .sys-wx-pill:hover { border-color: var(--accent); color: var(--text); }
+  .wx-hero {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px;
+    padding: 12px 14px; border-radius: 14px; cursor: pointer; text-align: left; width: 100%;
+    background: linear-gradient(135deg, rgba(245, 158, 11, 0.13), rgba(45, 212, 191, 0.06) 65%, rgba(20, 22, 27, 0.92));
+    border: 1px solid rgba(245, 158, 11, 0.34); color: var(--text);
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .wx-hero:hover, .wx-hero:focus-visible { border-color: #f59e0b; background: linear-gradient(135deg, rgba(245, 158, 11, 0.20), rgba(45, 212, 191, 0.09) 65%, rgba(24, 26, 32, 0.96)); }
+  .wx-hero-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+  .wx-hero-ico svg { width: 42px; height: 42px; stroke: #ffb020; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; filter: drop-shadow(0 0 8px rgba(245,158,11,0.35)); }
+  .wx-hero-temp { font-size: 26px; font-weight: 800; letter-spacing: -0.6px; line-height: 1.05; }
+  .wx-hero-meta { font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wx-strip { display: flex; gap: 6px; align-items: stretch; flex-shrink: 0; }
+  .wx-day {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    padding: 5px 8px; border-radius: 10px; min-width: 52px;
+    background: rgba(0,0,0,0.28); border: 1px solid rgba(255,255,255,0.07);
+  }
+  .wx-day-lbl { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .wx-day svg { width: 18px; height: 18px; stroke: #fbbf24; fill: none; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+  .wx-day-hl { font-size: 10px; font-weight: 700; color: var(--text); white-space: nowrap; }
+  .wx-day-hl span { color: var(--muted); font-weight: 500; }
+  .wx-modal-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+  .wx-modal-card {
+    background: rgba(20, 22, 27, 0.92); border: 1px solid var(--border); border-radius: 14px;
+    padding: 14px 10px; display: flex; flex-direction: column; align-items: center; gap: 7px; text-align: center;
+  }
+  .wx-modal-card svg { width: 32px; height: 32px; stroke: #ffb020; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
   .sys-mid {
     display: grid; grid-template-columns: minmax(0, 1.3fr) auto;
     align-items: center; gap: 18px; flex: 1;
@@ -522,10 +550,20 @@
         <div class="sys-card">
           <div class="sys-top">
             <span class="sys-ver" id="deckOsVer">PinhOS v1.1.0</span>
-            <button class="sys-wx-pill" id="deckWxPill" onclick="activeCfgTab='weather';openWindow('settings')" title="Configure Open-Meteo Weather">
+            <button class="sys-wx-pill" id="deckWxPill" onclick="openWindow('weather')" title="Open Full Weather Forecast">
               <span id="deckWxText">--°C · Porto, Portugal</span>
             </button>
           </div>
+          <button class="wx-hero" id="deckWxHero" onclick="openWindow('weather')" title="Click for 5-Day Forecast &amp; Weather Settings">
+            <div class="wx-hero-left">
+              <div class="wx-hero-ico" id="deckWxIco"></div>
+              <div>
+                <div class="wx-hero-temp" id="deckWxTemp">--°C</div>
+                <div class="wx-hero-meta" id="deckWxCond">Porto, Portugal · Open-Meteo</div>
+              </div>
+            </div>
+            <div class="wx-strip" id="deckWxStrip"></div>
+          </button>
           <div class="sys-mid">
             <div class="spark-wrap">
               <svg class="spark-svg" viewBox="0 0 260 116" preserveAspectRatio="none">
@@ -723,7 +761,7 @@ let cpuHistory = [16, 22, 19, 28, 25, 34, 30, 41, 37, 33, 44, 39, 46, 40, 35, 38
 let memHistory = [32, 33, 33, 34, 34, 35, 35, 36, 35, 35, 36, 37, 36, 36, 35, 36];
 let diskHistory = [0.4, 0.8, 1.2, 0.5, 0.3, 2.1, 1.4, 0.6, 0.9, 1.8, 0.7, 0.4, 1.1, 0.5, 0.8, 0.6];
 let netHistory = [12, 24, 18, 45, 30, 62, 28, 19, 34, 52, 41, 25, 38, 29, 22, 31];
-let sysCardCfg = { metrics: ["cpu", "memory", "disk_io", "net_io"], primary_ring: "free_ram", poll_ms: 2000, glass_opacity: 0.92, ui_scale: 1.0, clock_24h: true, timezone: "UTC" };
+let sysCardCfg = { metrics: ["cpu", "memory", "disk_io", "net_io"], primary_ring: "free_ram", weather_mode: "5day", poll_ms: 2000, glass_opacity: 0.92, ui_scale: 1.0, clock_24h: true, timezone: "UTC" };
 let pollTimerId = null;
 let serialPollId = null;
 let layout = { wallpaper: "obsidian_deck", system_card: sysCardCfg, widgets: [] };
@@ -1054,8 +1092,40 @@ function paintTelemetry(t) {
   const dVer = document.getElementById("deckOsVer");
   if (dVer) dVer.textContent = `PinhOS v${t.version || "1.1.0"}`;
   const dWx = document.getElementById("deckWxText");
+  const dWxPill = document.getElementById("deckWxPill");
+  const dWxHero = document.getElementById("deckWxHero");
+  const wMode = (sysCardCfg && sysCardCfg.weather_mode) || "5day";
   if (dWx && lastWeather) {
     dWx.textContent = `${lastWeather.temp !== null ? lastWeather.temp + "°" + (lastWeather.units || "C") : "--°C"} · ${lastWeather.city || "Porto, Portugal"}`;
+  }
+  if (dWxPill) dWxPill.style.display = (wMode === "hidden") ? "inline-flex" : "none";
+  if (dWxHero) {
+    dWxHero.style.display = (wMode === "hidden") ? "none" : "flex";
+    const icoEl = document.getElementById("deckWxIco");
+    const tmpEl = document.getElementById("deckWxTemp");
+    const cndEl = document.getElementById("deckWxCond");
+    const strEl = document.getElementById("deckWxStrip");
+    if (icoEl) icoEl.innerHTML = WEATHER_SVGS[lastWeather.icon] || WEATHER_SVGS.cloud_sun;
+    if (tmpEl) tmpEl.textContent = lastWeather.temp !== null ? `${lastWeather.temp}°${lastWeather.units || "C"}` : "--°C";
+    if (cndEl) {
+      const hum = lastWeather.humidity != null ? ` · ${lastWeather.humidity}%` : "";
+      const wnd = lastWeather.wind_kmh != null ? ` · ${lastWeather.wind_kmh} km/h` : "";
+      cndEl.textContent = `${lastWeather.city || "Porto"} · ${lastWeather.condition || "Open-Meteo"}${hum}${wnd}`;
+    }
+    if (strEl) {
+      const fc = Array.isArray(lastWeather.forecast) ? lastWeather.forecast : [];
+      if (wMode === "compact" || !fc.length) {
+        strEl.innerHTML = "";
+      } else {
+        const slice = (wMode === "tomorrow") ? fc.slice(1, 2) : fc.slice(1, 6);
+        strEl.innerHTML = slice.map(day => `
+          <div class="wx-day">
+            <span class="wx-day-lbl">${day.day}</span>
+            ${WEATHER_SVGS[day.icon] || WEATHER_SVGS.cloud_sun}
+            <span class="wx-day-hl">${day.temp_max != null ? day.temp_max + "°" : "--"} <span>${day.temp_min != null ? day.temp_min + "°" : ""}</span></span>
+          </div>`).join("");
+      }
+    }
   }
   const io = t.io || {};
   updateDeckSparkline(cpu, rpct, io.disk_total_mbs || 0, io.net_total_kbs || 0);
@@ -1137,6 +1207,12 @@ async function openWindow(kind) {
     return;
   }
 
+  if (kind === "weather") {
+    title.textContent = "Weather & 5-Day Forecast (Open-Meteo)";
+    await renderWeatherWindow();
+    return;
+  }
+
   if (kind === "apps") {
     title.textContent = "App Drawer";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
@@ -1149,7 +1225,7 @@ async function openWindow(kind) {
       { label: "SSH Access", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
       { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
       { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
-      { label: "Weather", color: "#f59e0b", hl: false, act: "activeCfgTab=\'weather\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
+      { label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
       { label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps.map(a => ({
@@ -1222,10 +1298,79 @@ async function storeAction(op, id, kind) {
   if (el) el.textContent = d.ok ? `${op.toUpperCase()} OK: ${id}` : (d.error || "Failed");
 }
 
+async function renderWeatherWindow() {
+  const body = document.getElementById("winBody");
+  const w = lastWeather || {};
+  const fc = Array.isArray(w.forecast) ? w.forecast : [];
+  const wm = (sysCardCfg && sysCardCfg.weather_mode) || "5day";
+  const modes = [
+    ["5day", "5-Day Forecast"],
+    ["tomorrow", "Tomorrow Only"],
+    ["compact", "Compact Current"],
+    ["hidden", "Widget Only (Hide on Deck)"],
+  ];
+  body.innerHTML = `
+    <div class="cfg-card" style="background:linear-gradient(135deg,rgba(245,158,11,0.14),rgba(45,212,191,0.06),rgba(18,20,26,0.96));border-color:rgba(245,158,11,0.42);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:16px;">
+          <div style="width:64px;height:64px;display:flex;align-items:center;justify-content:center;">${(WEATHER_SVGS[w.icon]||WEATHER_SVGS.cloud_sun).replace('class="ico-lg"','style="width:60px;height:60px;stroke:#ffb020;fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;"')}</div>
+          <div>
+            <div style="font-size:38px;font-weight:800;line-height:1;">${w.temp != null ? w.temp + "°" + (w.units || "C") : "--°C"}</div>
+            <div style="font-size:15px;font-weight:600;color:#fde68a;margin-top:4px;">${w.city || "Porto, Portugal"} &middot; ${w.condition || "Open-Meteo"}</div>
+            <div class="g-sub" style="margin-top:3px;">Humidity ${w.humidity != null ? w.humidity + "%" : "--"} &middot; Wind ${w.wind_kmh != null ? w.wind_kmh + " km/h" : "--"}</div>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="refreshWeatherModal()">Refresh</button>
+          <button class="pill-btn" onclick="activeCfgTab='weather';openWindow('settings')">Change City</button>
+        </div>
+      </div>
+    </div>
+    <div class="cfg-card">
+      <div class="cfg-card-title">5-Day Forecast (Open-Meteo)</div>
+      <div class="wx-modal-grid">
+        ${(fc.slice(1, 6)).map(d => `
+          <div class="wx-modal-card">
+            <strong style="font-size:13px;color:#fde68a;">${d.day}</strong>
+            ${WEATHER_SVGS[d.icon] || WEATHER_SVGS.cloud_sun}
+            <div style="font-size:14px;font-weight:700;">${d.temp_max != null ? d.temp_max + "°" : "--"} <span style="color:var(--muted);font-weight:500;">/ ${d.temp_min != null ? d.temp_min + "°" : "--"}</span></div>
+            <div class="g-sub">${d.condition || ""}</div>
+            <div class="g-sub" style="color:#38bdf8;">${d.precip_pct != null ? "Rain " + d.precip_pct + "%" : ""}</div>
+          </div>`).join("") || "<div class='g-sub'>5-day forecast unavailable offline.</div>"}
+      </div>
+    </div>
+    <div class="cfg-card">
+      <div class="cfg-card-title">Home Deck Weather Display Mode</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        ${modes.map(([k,l]) => `<button class="${wm===k?'btn-primary':'pill-btn'}" onclick="setWeatherMode('${k}')">${l}</button>`).join("")}
+      </div>
+    </div>`;
+}
+
+async function refreshWeatherModal() {
+  showToast("Refreshing Open-Meteo...", 1200);
+  const r = await fetch("/api/weather?refresh=1");
+  const w = await r.json();
+  if (w) { lastWeather = w; if (lastTelem) paintTelemetry(lastTelem); }
+  await renderWeatherWindow();
+}
+
+async function setWeatherMode(mode) {
+  const r = await apiPost("/api/system-card", { weather_mode: mode });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    if (lastTelem) paintTelemetry(lastTelem);
+    showToast("Weather display: " + mode);
+    if (activeWin === "weather") await renderWeatherWindow();
+  }
+}
+
 async function renderSysCardConfig() {
   const body = document.getElementById("winBody");
   const m = sysCardCfg.metrics || ["cpu", "memory", "disk_io", "net_io"];
   const pr = sysCardCfg.primary_ring || "free_ram";
+  const wm = sysCardCfg.weather_mode || "5day";
   const pm = sysCardCfg.poll_ms || 2000;
   body.innerHTML = `
     <div class="cfg-card">
@@ -1239,14 +1384,20 @@ async function renderSysCardConfig() {
       </div>
     </div>
     <div class="cfg-card">
-      <div class="cfg-card-title">Primary Ring Gauge &amp; Polling</div>
+      <div class="cfg-card-title">Primary Ring Gauge, Weather Strip &amp; Polling</div>
       <div class="term-in-row">
         <select class="cfg-in" id="scPrimaryRing">
           <option value="free_ram" ${pr==="free_ram"?"selected":""}>Primary Ring: Free RAM</option>
           <option value="cpu_load" ${pr==="cpu_load"?"selected":""}>Primary Ring: CPU Load (%)</option>
           <option value="io_throughput" ${pr==="io_throughput"?"selected":""}>Primary Ring: I/O Throughput (MB/s)</option>
         </select>
-        <select class="cfg-in" id="scPollMs" style="max-width:190px;">
+        <select class="cfg-in" id="scWeatherMode">
+          <option value="5day" ${wm==="5day"?"selected":""}>Weather: 5-Day Forecast</option>
+          <option value="tomorrow" ${wm==="tomorrow"?"selected":""}>Weather: Tomorrow Only</option>
+          <option value="compact" ${wm==="compact"?"selected":""}>Weather: Compact Current</option>
+          <option value="hidden" ${wm==="hidden"?"selected":""}>Weather: Widget Only (Hide)</option>
+        </select>
+        <select class="cfg-in" id="scPollMs" style="max-width:175px;">
           <option value="1000" ${pm===1000?"selected":""}>Poll: 1.0s (Fast)</option>
           <option value="2000" ${pm===2000?"selected":""}>Poll: 2.0s (Balanced)</option>
           <option value="5000" ${pm===5000?"selected":""}>Poll: 5.0s (Low Power)</option>
@@ -1265,8 +1416,9 @@ async function saveSysCardCfg() {
   const metrics = cbs.filter(c => c.checked).map(c => c.value);
   if (!metrics.length) { showToast("Select at least one metric"); return; }
   const primary_ring = (document.getElementById("scPrimaryRing") || {}).value || "free_ram";
+  const weather_mode = (document.getElementById("scWeatherMode") || {}).value || "5day";
   const poll_ms = Number((document.getElementById("scPollMs") || {}).value || 2000);
-  const r = await apiPost("/api/system-card", { metrics, primary_ring, poll_ms });
+  const r = await apiPost("/api/system-card", { metrics, primary_ring, weather_mode, poll_ms });
   const d = await r.json();
   if (d.ok && d.system_card) {
     applyAppearanceTokens(d.system_card);

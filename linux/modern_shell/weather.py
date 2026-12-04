@@ -5,6 +5,7 @@ Uses Open-Meteo's free, open-source geocoding & forecast APIs (no API key requir
 with in-memory caching and graceful offline/unconfigured fallback.
 """
 
+import datetime
 import json
 import time
 import urllib.parse
@@ -73,6 +74,46 @@ def parse_open_meteo_response(payload, city="Local", units="C"):
     except Exception:
         wind = None
 
+    forecast = []
+    daily = payload.get("daily")
+    if isinstance(daily, dict):
+        dates = daily.get("time") or []
+        codes = daily.get("weather_code") or []
+        tmaxs = daily.get("temperature_2m_max") or []
+        tmins = daily.get("temperature_2m_min") or []
+        precs = daily.get("precipitation_probability_max") or []
+        for idx in range(min(len(dates), 6)):
+            ds = str(dates[idx])
+            day_lbl = "Today" if idx == 0 else ("Tmrw" if idx == 1 else ds[-5:])
+            if idx >= 2:
+                try:
+                    dt = datetime.date.fromisoformat(ds)
+                    day_lbl = dt.strftime("%a")
+                except Exception:
+                    pass
+            dc_lbl, dc_ico = decode_wmo_code(codes[idx] if idx < len(codes) else 2)
+            try:
+                hi = round(float(tmaxs[idx]), 0) if idx < len(tmaxs) and tmaxs[idx] is not None else None
+            except Exception:
+                hi = None
+            try:
+                lo = round(float(tmins[idx]), 0) if idx < len(tmins) and tmins[idx] is not None else None
+            except Exception:
+                lo = None
+            try:
+                pp = int(round(float(precs[idx]))) if idx < len(precs) and precs[idx] is not None else None
+            except Exception:
+                pp = None
+            forecast.append({
+                "date": ds,
+                "day": day_lbl,
+                "condition": dc_lbl,
+                "icon": dc_ico,
+                "temp_max": int(hi) if hi is not None else None,
+                "temp_min": int(lo) if lo is not None else None,
+                "precip_pct": pp,
+            })
+
     return {
         "city": str(city or "Local"),
         "units": u,
@@ -83,6 +124,7 @@ def parse_open_meteo_response(payload, city="Local", units="C"):
         "wind_kmh": wind,
         "condition": cond_label,
         "icon": icon_key,
+        "forecast": forecast,
         "source": "Open-Meteo",
         "hint": "",
     }
@@ -101,6 +143,7 @@ def offline_weather(city="Local", units="C", reason="Offline / Set City"):
         "wind_kmh": None,
         "condition": str(reason),
         "icon": "cloud_sun",
+        "forecast": [],
         "source": "Open-Meteo",
         "hint": "Configure city in Settings -> Weather",
     }
@@ -157,6 +200,9 @@ class OpenMeteoClient:
                 "latitude": f"{float(lat):.4f}",
                 "longitude": f"{float(lon):.4f}",
                 "current": "temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m",
+                "daily": "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+                "forecast_days": 6,
+                "timezone": "auto",
                 "temperature_unit": temp_unit,
             })
             payload = self._fetch_json(f"{FORECAST_URL}?{q}")
