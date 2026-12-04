@@ -212,6 +212,10 @@ export DEBIAN_FRONTEND=noninteractive
 # Pin custom CM5 kernel/firmware packages so apt never overwrites DSI/AXP228/audio drivers
 apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712 2>/dev/null || true
 
+# Use gzip for initramfs compression so qemu-aarch64-static never segfaults on multi-threaded zstd
+mkdir -p /etc/initramfs-tools/conf.d
+echo 'COMPRESS=gzip' > /etc/initramfs-tools/conf.d/pinhos-compress.conf
+
 apt-get update
 apt-get install --no-install-recommends -y \
     labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
