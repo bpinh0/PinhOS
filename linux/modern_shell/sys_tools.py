@@ -7,6 +7,7 @@ gracefully on dev/offline hosts when Linux tools (nmcli/systemctl/grim/ttyUSB*)
 are absent.
 """
 
+import ast
 import glob
 import os
 import re
@@ -14,6 +15,7 @@ import shutil
 import struct
 import subprocess
 import time
+import urllib.parse
 import zlib
 
 # Allowlisted serial device prefixes (blocks arbitrary file access)
@@ -324,6 +326,27 @@ def ssh_set_boot(enable, runner=None):
     return {"ok": True, "enabled": bool(enable)}
 
 
+def ssh_set_password_auth(enabled, runner=None, conf_path="/etc/ssh/sshd_config.d/90-pinhos-auth.conf"):
+    """Safely toggle SSH PasswordAuthentication via drop-in config and reload ssh."""
+    run = runner or _default_run
+    val = "yes" if enabled else "no"
+    line = f"PasswordAuthentication {val}\n"
+    try:
+        os.makedirs(os.path.dirname(conf_path), exist_ok=True)
+        with open(conf_path, "w", encoding="utf-8") as f:
+            f.write(line)
+    except PermissionError:
+        rc_w, _, err_w = run(["sudo", "-n", "tee", conf_path], timeout=10)
+        if rc_w != 0:
+            return {"ok": False, "error": (err_w.strip() or "Requires root to update sshd_config.d")[-200:]}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    argv = (["systemctl"] if is_root else ["sudo", "-n", "systemctl"]) + ["reload", "ssh"]
+    run(argv, timeout=10)
+    return {"ok": True, "password_auth": bool(enabled), "path": conf_path}
+
+
 # ---------------------------------------------------------------------------
 # 5. COM / Serial Console (LNK Parity)
 # ---------------------------------------------------------------------------
@@ -537,3 +560,127 @@ class PowerButtonController:
         if self.on_short_press:
             self.on_short_press()
         return "short_press"
+
+
+# ---------------------------------------------------------------------------
+# 8. app_template.py Sideloading Linter, targets Gating & ctx.open_url
+# ---------------------------------------------------------------------------
+_APP_ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,23}$")
+_VALID_UI_MODES = {"gui", "tui", "native"}
+_VIDEO_HOSTS = ("youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be")
+
+
+def lint_sideloaded_app(file_path, board_id="uconsole", is_linux=True):
+    """
+    Validate a sideloaded PinhOS app against docs/templates/app_template.py:
+      - Static APP_META dict in first 1.5 KB (1536 bytes)
+      - id matching ^[a-z][a-z0-9_]{1,23}$, entry default 'main', ui_modes subset of gui/tui/native
+      - Forbidden direct hardware / shell=True calls blocked statically
+      - Optional targets gating (e.g. ['uconsole', 'linux'])
+    """
+    from core.sandbox import FORBIDDEN_APP_TOKENS, is_app_target_compatible
+
+    errors = []
+    if not os.path.isfile(file_path):
+        return {"ok": False, "compatible": False, "meta": {}, "errors": ["File not found"]}
+
+    with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        full_src = f.read()
+
+    head_src = full_src[:1536]
+    meta = None
+    try:
+        tree = ast.parse(full_src, filename=file_path)
+        for node in tree.body:
+            if isinstance(node, ast.Assign):
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name) and tgt.id == "APP_META":
+                        parsed = ast.literal_eval(node.value)
+                        if isinstance(parsed, dict):
+                            meta = parsed
+                        break
+    except Exception as exc:
+        errors.append(f"Syntax/AST error: {exc}")
+
+    if meta is None:
+        errors.append("Missing static APP_META dict literal")
+        meta = {}
+    else:
+        if "APP_META" not in head_src:
+            errors.append("APP_META must appear within the first 1.5 KB of the file")
+        aid = str(meta.get("id") or "")
+        if not _APP_ID_RE.match(aid):
+            errors.append("APP_META['id'] must match ^[a-z][a-z0-9_]{1,23}$")
+        meta.setdefault("entry", "main")
+        uims = meta.get("ui_modes")
+        if not isinstance(uims, (list, tuple)) or not uims or any(m not in _VALID_UI_MODES for m in uims):
+            errors.append("APP_META['ui_modes'] must be a non-empty subset of gui/tui/native")
+
+    # Static forbidden-token scan (ignoring pure comment lines)
+    for lineno, raw_line in enumerate(full_src.splitlines(), start=1):
+        stripped = raw_line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        code_part = stripped.split("#", 1)[0]
+        for tok, reason in FORBIDDEN_APP_TOKENS:
+            if tok in code_part:
+                errors.append(f"Line {lineno}: {reason} ({tok})")
+
+    compat = is_app_target_compatible(meta, board_id=board_id, is_linux=is_linux)
+    return {
+        "ok": len(errors) == 0,
+        "compatible": bool(compat),
+        "meta": meta,
+        "errors": errors,
+    }
+
+
+def validate_open_url(url, which_fn=None):
+    """
+    Validate an https:// URL for ctx.open_url() and return (ok, argv_or_error).
+    Uses `mpv --ytdl=yes` for YouTube watch/shorts URLs when installed, else
+    allowlisted browser (`chromium --app=...` / `firefox` / `gio open` / `xdg-open`).
+    Never invokes a shell.
+    """
+    raw = str(url or "").strip()
+    if not raw or len(raw) > 2048 or any(ch in raw for ch in ("\n", "\r", "\x00", " ")):
+        return False, "Invalid URL"
+    parsed = urllib.parse.urlparse(raw)
+    if parsed.scheme.lower() != "https" or not parsed.netloc:
+        return False, "Only https:// URLs are allowed"
+
+    finder = which_fn or shutil.which
+    host = (parsed.hostname or "").lower()
+    path = (parsed.path or "").lower()
+    is_video = host in _VIDEO_HOSTS and (
+        path.startswith("/watch") or path.startswith("/shorts") or host == "youtu.be"
+    )
+    if is_video:
+        mpv_bin = finder("mpv")
+        if mpv_bin:
+            return True, [mpv_bin, "--ytdl=yes", raw]
+
+    for browser in ("chromium", "chromium-browser", "google-chrome"):
+        b_exe = finder(browser)
+        if b_exe:
+            return True, [b_exe, f"--app={raw}"]
+    for opener in ("firefox", "gio", "xdg-open"):
+        o_exe = finder(opener)
+        if o_exe:
+            if opener == "gio":
+                return True, [o_exe, "open", raw]
+            return True, [o_exe, raw]
+    return False, "No allowed media player or browser installed (install mpv or chromium)"
+
+
+def open_url_safe(url, which_fn=None, popen_fn=None):
+    """Execute validated ctx.open_url() cleanly without shell=True."""
+    ok, res = validate_open_url(url, which_fn=which_fn)
+    if not ok:
+        return {"ok": False, "error": res}
+    spawner = popen_fn or subprocess.Popen
+    try:
+        spawner(res, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "argv": res}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}

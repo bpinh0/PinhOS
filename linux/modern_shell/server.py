@@ -48,8 +48,11 @@ from linux.modern_shell.sys_tools import (
     SerialConsoleManager,
     add_ssh_key,
     capture_screenshot,
+    lint_sideloaded_app,
+    open_url_safe,
     remove_ssh_key,
     ssh_set_boot,
+    ssh_set_password_auth,
     ssh_status,
     ssh_toggle,
     wifi_connect,
@@ -79,8 +82,8 @@ def _read_host_ip():
         return "127.0.0.1"
 
 
-def _discover_apps(repo_root, storage_root):
-    """Safely parse APP_META dicts from repo apps/ and PINHOS_ROOT/apps/ using ast."""
+def _discover_apps(repo_root, storage_root, board_id="uconsole", is_linux=True):
+    """Discover & lint apps from repo apps/ and PINHOS_ROOT/apps/ using app_template.py contract."""
     found = []
     seen = set()
     for base in (os.path.join(storage_root, "apps"), os.path.join(repo_root, "apps")):
@@ -94,19 +97,13 @@ def _discover_apps(repo_root, storage_root):
             if app_id in seen:
                 continue
             meta = {"id": app_id, "name": app_id.replace("_", " ").title(), "version": "1.0.0", "category": "apps", "description": ""}
-            try:
-                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
-                    tree = ast.parse(f.read(8192), filename=fpath)
-                for node in tree.body:
-                    if isinstance(node, ast.Assign):
-                        for tgt in node.targets:
-                            if isinstance(tgt, ast.Name) and tgt.id == "APP_META":
-                                parsed = ast.literal_eval(node.value)
-                                if isinstance(parsed, dict):
-                                    meta.update(parsed)
-            except Exception:
-                pass
+            lint = lint_sideloaded_app(fpath, board_id=board_id, is_linux=is_linux)
+            if isinstance(lint.get("meta"), dict):
+                meta.update(lint["meta"])
             meta["path"] = fpath
+            meta["lint_ok"] = bool(lint.get("ok"))
+            meta["compatible"] = bool(lint.get("compatible", True))
+            meta["lint_errors"] = list(lint.get("errors") or [])
             found.append(meta)
             seen.add(app_id)
     return found
@@ -1033,6 +1030,16 @@ def make_handler(state):
             if route == "/api/ssh/boot":
                 res = ssh_set_boot(bool(body.get("enable")))
                 self._send_json(200, res)
+                return
+
+            if route == "/api/ssh/password-auth":
+                res = ssh_set_password_auth(bool(body.get("enable")))
+                self._send_json(200 if res.get("ok") else 403, res)
+                return
+
+            if route == "/api/open-url":
+                res = open_url_safe(body.get("url"))
+                self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if route == "/api/serial/boot":

@@ -1322,6 +1322,12 @@ async function openWindow(kind) {
     return;
   }
 
+  if (kind === "browser") {
+    title.textContent = "Web Browser (Wayland Launcher)";
+    renderBrowserWindow();
+    return;
+  }
+
   if (kind === "apps") {
     title.textContent = "App Drawer";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
@@ -1335,6 +1341,7 @@ async function openWindow(kind) {
       { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
       { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
       { label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
+      { label: "Web Browser", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
       { label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps.map(a => ({
@@ -1405,6 +1412,57 @@ async function storeAction(op, id, kind) {
   await renderStoreView();
   const el = document.getElementById("storeMsg");
   if (el) el.textContent = d.ok ? `${op.toUpperCase()} OK: ${id}` : (d.error || "Failed");
+}
+
+function renderBrowserWindow() {
+  const body = document.getElementById("winBody");
+  const marks = [
+    ["PinhOS Cloud DeX", "https://pinhos.cloud/", "Cloud workspace & sync"],
+    ["DuckDuckGo", "https://duckduckgo.com/", "Private web search"],
+    ["GitHub PinhOS", "https://github.com/bpinh0/PinhOS", "Source & releases"],
+    ["YouTube", "https://www.youtube.com/", "Videos (mpv / browser)"],
+    ["Wikipedia", "https://en.wikipedia.org/", "Encyclopedia"],
+    ["ClockworkPi Forum", "https://forum.clockworkpi.com/", "uConsole community"],
+  ];
+  body.innerHTML = `
+    <div class="cfg-card">
+      <div class="cfg-card-title">Open URL or Search Web (https:// Allowlisted)</div>
+      <div class="term-in-row">
+        <input class="cfg-in" id="brUrlIn" placeholder="Enter https:// URL or search query..." onkeydown="if(event.key==='Enter')launchBrowserUrl()" />
+        <button class="btn-primary" onclick="launchBrowserUrl()">Open</button>
+      </div>
+      <div class="g-sub" id="brMsg">Launches in native Wayland browser (or mpv for YouTube watch/shorts URLs).</div>
+    </div>
+    <div class="cfg-card">
+      <div class="cfg-card-title">Quick Bookmarks</div>
+      <div class="app-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));">
+        ${marks.map(([t, u, sub]) => `
+          <button class="app-tile" style="text-align:left;color:var(--text);" onclick="launchBrowserUrl('${u}')">
+            <strong style="font-size:14px;">${t}</strong>
+            <div class="g-sub">${sub}</div>
+          </button>`).join("")}
+      </div>
+    </div>`;
+  const inp = document.getElementById("brUrlIn"); if (inp) inp.focus();
+}
+
+async function launchBrowserUrl(preset) {
+  let raw = (preset || (document.getElementById("brUrlIn") || {}).value || "").trim();
+  if (!raw) return;
+  let url = raw;
+  if (!/^https:\/\//i.test(url)) {
+    if (/^[a-z0-9.-]+\.[a-z]{2,}(\/.*)?$/i.test(url) && !url.includes(" ")) {
+      url = "https://" + url;
+    } else {
+      url = "https://duckduckgo.com/?q=" + encodeURIComponent(raw);
+    }
+  }
+  const msg = document.getElementById("brMsg");
+  if (msg) msg.textContent = "Launching " + url + "...";
+  const r = await apiPost("/api/open-url", { url });
+  const d = await r.json();
+  if (msg) msg.textContent = d.ok ? ("Opened: " + url) : (d.error || "Launch failed");
+  showToast(d.ok ? "Opened in browser" : (d.error || "Launch failed"));
 }
 
 async function renderWeatherWindow() {
@@ -1595,6 +1653,8 @@ async function renderSettingsView() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-primary" onclick="toggleSshNow(${!sd.active})">${sd.active?"Stop SSH":"Start SSH"}</button>
           <button class="pill-btn" onclick="toggleSshBootNow(${!sd.enabled})">${sd.enabled?"Disable on Boot":"Enable on Boot"}</button>
+          <button class="pill-btn" onclick="toggleSshPassAuth(false)">Key-Only Auth</button>
+          <button class="pill-btn" onclick="toggleSshPassAuth(true)">Allow Password Auth</button>
           <button class="pill-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${sd.connect_cmd||""}');showToast('Copied SSH command')">Copy Command</button>
         </div>
         <div class="g-sub" id="sshMsg"></div>
@@ -1858,6 +1918,10 @@ async function toggleSshBootNow(enable) {
   const r = await apiPost("/api/ssh/boot", { enable }); const d = await r.json();
   showToast(d.ok ? `SSH on boot: ${enable?"enabled":"disabled"}` : (d.error || "Failed"));
   if (d.ok) setTimeout(renderSettingsView, 350);
+}
+async function toggleSshPassAuth(enable) {
+  const r = await apiPost("/api/ssh/password-auth", { enable }); const d = await r.json();
+  showToast(d.ok ? `SSH password auth: ${enable?"enabled":"disabled (key-only)"}` : (d.error || "Failed"));
 }
 async function saveSerialBootCfg() {
   const auto_boot = !!(document.getElementById("comBootCb") || {}).checked;

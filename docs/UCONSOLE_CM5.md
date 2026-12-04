@@ -329,4 +329,15 @@ Flashable uConsole CM5 images built via `firmware/build_uconsole_img.sh` include
 - **`Ctrl+Alt+F2`:** Instantly switches to a live Linux CLI login shell on `tty2` (`getty@tty2.service`, `pinhos` / `1234`) for recovery or debugging.
 - **`Ctrl+Alt+F1`:** Returns to the PinhOS `MODERN` desktop.
 
+### 7.6 `app_template.py` Sideloading, `targets` Gating & `ctx.open_url`
+
+Apps dropped into `~/.local/share/pinhos/apps/` or `/opt/pinhos/apps/` are validated against `docs/templates/app_template.py`:
+- Static `APP_META` dict within the first 1.5 KB (`id` matching `^[a-z][a-z0-9_]{1,23}$`, `entry` default `"main"`, `ui_modes` subset of `gui`/`tui`/`native`).
+- Optional `targets` list (e.g. `"targets": ["uconsole", "linux"]`) so Linux/CM5-only apps (like `youtube_app`) are available on uConsole CM5 and cleanly gated out on constrained MCUs (`picocalc`, `cardputer_adv`).
+- Forbidden direct calls (`machine.Pin`, `machine.WDT`, `machine.reset`, `os.dupterm`, `stopRefresh`, `recoverRefresh`, `board.poll_input`, `shell=True`) are blocked statically.
+- `POST /api/open-url` (`ctx.open_url(url)`) validates `https://` URLs strictly without `shell=True`, launching `mpv --ytdl=yes` for YouTube watch/shorts URLs when installed, or falling back to an allowlisted browser (`chromium --app=...` / `firefox` / `gio open` / `xdg-open`).
+
+> **Hardware Note (CM4 Wiki vs. CM5 Overlays):** ClockworkPi's upstream uConsole wiki focuses on CM4; on **CM5** (BCM2712), custom DSI-2 panel, AXP228 PMIC, and audio overlays are provided by the CM5 kernel package (`clockworkpi-cm5-kernel`), which `firmware/build_uconsole_img.sh` automatically pins with `apt-mark hold` so routine Debian security upgrades never break display or power telemetry.
+
+
 

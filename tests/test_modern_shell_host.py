@@ -441,6 +441,129 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:
             self.assertIn("pinhos-power.conf", f.read())
 
+    def test_app_template_sideload_linter_targets_gating_and_open_url(self):
+        from core.sandbox import is_app_target_compatible
+        from linux.modern_shell.sys_tools import lint_sideloaded_app, ssh_set_password_auth, validate_open_url
+
+        # 1. targets gating: uconsole/linux app allowed on uconsole, blocked on picocalc/cardputer_adv
+        yt_meta = {"id": "youtube_app", "targets": ["uconsole", "linux"]}
+        self.assertTrue(is_app_target_compatible(yt_meta, board_id="uconsole", is_linux=True))
+        self.assertFalse(is_app_target_compatible(yt_meta, board_id="picocalc", is_linux=False))
+        self.assertFalse(is_app_target_compatible(yt_meta, board_id="cardputer_adv", is_linux=False))
+        # Apps without targets run everywhere
+        self.assertTrue(is_app_target_compatible({"id": "hello_world"}, board_id="cardputer_adv", is_linux=False))
+
+        # 2. Linter accepts compliant app_template.py and rejects forbidden tokens (machine.Pin / shell=True)
+        with tempfile.TemporaryDirectory() as tmp:
+            good_app = os.path.join(tmp, "youtube_app.py")
+            with open(good_app, "w", encoding="utf-8") as f:
+                f.write(
+                    'APP_META = {"id": "youtube_app", "name": "YouTube", "version": "1.0.0", '
+                    '"category": "Media", "entry": "main", "min_sram": 24576, '
+                    '"ui_modes": ["gui", "native"], "targets": ["uconsole", "linux"]}\n'
+                    'def main(ctx):\n    return {"ok": True}\n'
+                )
+            res_good = lint_sideloaded_app(good_app, board_id="uconsole", is_linux=True)
+            self.assertTrue(res_good["ok"], res_good["errors"])
+            self.assertTrue(res_good["compatible"])
+            res_pico = lint_sideloaded_app(good_app, board_id="picocalc", is_linux=False)
+            self.assertTrue(res_pico["ok"])
+            self.assertFalse(res_pico["compatible"])
+
+            bad_app = os.path.join(tmp, "bad_app.py")
+            with open(bad_app, "w", encoding="utf-8") as f:
+                f.write(
+                    'APP_META = {"id": "Bad-ID", "ui_modes": ["gui"]}\n'
+                    'import subprocess\n'
+                    'subprocess.run("ls", shell=True)\n'
+                    'p = machine.Pin(1)\n'
+                )
+            res_bad = lint_sideloaded_app(bad_app, board_id="uconsole", is_linux=True)
+            self.assertFalse(res_bad["ok"])
+            joined = "\n".join(res_bad["errors"])
+            self.assertIn("shell=True", joined)
+            self.assertIn("machine.Pin", joined)
+
+            # 3. ssh_set_password_auth writes drop-in conf safely
+            conf_p = os.path.join(tmp, "90-pinhos-auth.conf")
+            r_pw = ssh_set_password_auth(False, runner=lambda argv, timeout=10: (0, "", ""), conf_path=conf_p)
+            self.assertTrue(r_pw["ok"])
+            with open(conf_p, "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "PasswordAuthentication no")
+
+        # 4. validate_open_url routes YouTube to mpv --ytdl=yes, blocks javascript:/file:/http:
+        ok_yt, argv_yt = validate_open_url(
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            which_fn=lambda b: f"/usr/bin/{b}" if b in ("mpv", "chromium") else None,
+        )
+        self.assertTrue(ok_yt)
+        self.assertEqual(argv_yt, ["/usr/bin/mpv", "--ytdl=yes", "https://www.youtube.com/watch?v=dQw4w9WgXcQ"])
+
+        ok_web, argv_web = validate_open_url(
+            "https://pinhos.cloud/docs",
+            which_fn=lambda b: "/usr/bin/chromium" if b == "chromium" else None,
+        )
+        self.assertTrue(ok_web)
+        self.assertEqual(argv_web, ["/usr/bin/chromium", "--app=https://pinhos.cloud/docs"])
+
+        for bad_u in ("javascript:alert(1)", "file:///etc/passwd", "http://example.com", "https://a.b/c d"):
+            ok_b, _ = validate_open_url(bad_u, which_fn=lambda b: "/usr/bin/chromium")
+            self.assertFalse(ok_b, f"Should reject {bad_u!r}")
+
+        # 5. Real apps/youtube_app.py passes linter, runs on uConsole via ctx.open_url, and guards PicoCalc
+        yt_path = os.path.join(REPO_ROOT, "apps", "youtube_app.py")
+        yt_lint_u = lint_sideloaded_app(yt_path, board_id="uconsole", is_linux=True)
+        self.assertTrue(yt_lint_u["ok"], yt_lint_u["errors"])
+        self.assertTrue(yt_lint_u["compatible"])
+        yt_lint_p = lint_sideloaded_app(yt_path, board_id="picocalc", is_linux=False)
+        self.assertFalse(yt_lint_p["compatible"])
+
+        from apps import youtube_app
+        from boards.picocalc import PicoCalcBoard
+        from core.sandbox import AppContext
+
+        pico = PicoCalcBoard({"virtual_only": True})
+        pico.init()
+        res_p = youtube_app.main(AppContext(youtube_app.APP_META, board=pico))
+        self.assertFalse(res_p["ok"])
+        self.assertEqual(res_p["reason"], "unsupported_target")
+
+        ucon = UConsoleBoard({"virtual_only": True})
+        ucon.init()
+        keys = ["DOWN", "ENTER", "ESC"]
+        ucon.poll_key = lambda: keys.pop(0) if keys else "ESC"
+        opened = []
+        ctx_u = AppContext(
+            youtube_app.APP_META,
+            board=ucon,
+            open_url_fn=lambda u: (opened.append(u) or {"ok": True, "url": u}),
+        )
+        res_u = youtube_app.main(ctx_u)
+        self.assertTrue(res_u["ok"])
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].startswith("https://www.youtube.com/"))
+
+        # 6. Real apps/web_browser.py passes linter, launches https:// on uConsole, and guards Cardputer-Adv
+        wb_path = os.path.join(REPO_ROOT, "apps", "web_browser.py")
+        wb_lint = lint_sideloaded_app(wb_path, board_id="uconsole", is_linux=True)
+        self.assertTrue(wb_lint["ok"], wb_lint["errors"])
+        self.assertTrue(wb_lint["compatible"])
+        from apps import web_browser
+        from boards.cardputer_adv import CardputerAdvBoard
+        card = CardputerAdvBoard({"virtual_only": True})
+        card.init()
+        self.assertEqual(web_browser.main(AppContext(web_browser.APP_META, board=card))["reason"], "unsupported_target")
+        keys_wb = ["ENTER", "ESC"]
+        ucon.poll_key = lambda: keys_wb.pop(0) if keys_wb else "ESC"
+        opened_wb = []
+        res_wb = web_browser.main(AppContext(
+            web_browser.APP_META, board=ucon,
+            open_url_fn=lambda u: (opened_wb.append(u) or {"ok": True, "url": u}),
+        ))
+        self.assertTrue(res_wb["ok"])
+        self.assertEqual(opened_wb, ["https://pinhos.cloud/"])
+        ucon.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()
