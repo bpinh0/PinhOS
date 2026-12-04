@@ -187,7 +187,9 @@ chmod 0755 \
     "${WORK_MNT}/usr/local/bin/pinhos-firstboot" \
     "${WORK_MNT}/usr/local/bin/pinhos-modern" \
     "${WORK_MNT}/usr/local/bin/pinhos-mode" \
-    "${WORK_MNT}"/opt/pinhos/scripts/*.sh
+    "${WORK_MNT}"/opt/pinhos/scripts/*.sh \
+    "${WORK_MNT}"/opt/pinhos/scripts/*.py \
+    "${WORK_MNT}/opt/pinhos/linux/labwc/autostart"
 
 # Create first-boot pending marker in /var/lib/pinhos/state/firstboot.pending
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${WORK_MNT}/var/lib/pinhos/state/firstboot.pending"
@@ -220,17 +222,22 @@ mkdir -p /etc/sudoers.d
 printf '%s ALL=(root) NOPASSWD: /usr/local/bin/pinhos-ota\n' "${PINHOS_USER}" > /etc/sudoers.d/pinhos-ota
 chmod 0440 /etc/sudoers.d/pinhos-ota
 
-# Ownership: root:root for system/OTA paths; unprivileged user for home & session dirs
+# Ownership: root:root for system/OTA paths; unprivileged user for home, session, & firstboot state
 chown -R root:root /opt/pinhos /usr/local/share/pinhos /etc/pinhos /var/lib/pinhos /var/log/pinhos
+chown -R "${PINHOS_USER}:${PINHOS_USER}" /var/lib/pinhos/state
 mkdir -p "/home/${PINHOS_USER}/.config/pinhos" "/home/${PINHOS_USER}/.local/share/pinhos"
 chown -R "${PINHOS_USER}:${PINHOS_USER}" "/home/${PINHOS_USER}/.config" "/home/${PINHOS_USER}/.local"
 
-# Disable stock RPi OS first-boot userconfig/getty on tty1 so PinhOS owns tty1 cleanly
+# Disable/mask stock RPi OS first-boot prompts & tty1 getty so PinhOS MODERN owns tty1 cleanly
 systemctl disable userconfig.service 2>/dev/null || true
+systemctl mask userconfig.service 2>/dev/null || true
+systemctl mask rpi-first-boot-wizard.service 2>/dev/null || true
+rm -f /boot/firmware/firstrun.sh /etc/systemd/system/multi-user.target.wants/userconfig.service 2>/dev/null || true
 systemctl disable getty@tty1.service 2>/dev/null || true
+systemctl enable getty@tty2.service 2>/dev/null || true
 
-# Enable first-boot wizard and MODERN desktop service
-systemctl enable pinhos-firstboot.service
+# Boot straight into MODERN desktop (graphical Obsidian Amber First-Boot Wizard reads firstboot.pending)
+systemctl disable pinhos-firstboot.service 2>/dev/null || true
 systemctl enable pinhos-uconsole-modern.service
 CHROOT_EOF
 
