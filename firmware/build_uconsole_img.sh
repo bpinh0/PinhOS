@@ -163,6 +163,7 @@ cp "${REPO_ROOT}/linux/systemd/pinhos.logrotate" "${WORK_MNT}/etc/logrotate.d/pi
 cp "${REPO_ROOT}/linux/systemd/pinhos-firstboot.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
+cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
 
 # Thin CLI wrappers in /usr/local/bin
 cat > "${WORK_MNT}/usr/local/bin/pinhos-ota" <<'EOF'
@@ -213,6 +214,11 @@ else
     usermod -aG sudo,video,input,audio,render "${PINHOS_USER}"
 fi
 echo "${PINHOS_USER}:${PINHOS_DEFAULT_PASS:-1234}" | chpasswd
+
+# Scoped passwordless sudo for 1-click MODERN Settings OTA & guarded security updates
+mkdir -p /etc/sudoers.d
+printf '%s ALL=(root) NOPASSWD: /usr/local/bin/pinhos-ota\n' "${PINHOS_USER}" > /etc/sudoers.d/pinhos-ota
+chmod 0440 /etc/sudoers.d/pinhos-ota
 
 # Ownership: root:root for system/OTA paths; unprivileged user for home & session dirs
 chown -R root:root /opt/pinhos /usr/local/share/pinhos /etc/pinhos /var/lib/pinhos /var/log/pinhos

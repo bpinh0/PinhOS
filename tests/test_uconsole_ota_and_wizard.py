@@ -218,6 +218,94 @@ class TestLinuxOtaAtomicApplyAndRollback(unittest.TestCase):
             self.assertTrue(lines, f"Expected release notes for {bid}")
             self.assertTrue(any(expected_substr in ln for ln in lines), f"Missing {expected_substr!r} in {lines}")
 
+    def test_guarded_apt_check_apply_and_rollback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            calls = []
+            dpkg_state = {
+                "openssl": "3.0.11-1",
+                "curl": "7.88.1-10",
+                "clockworkpi-cm5-kernel": "6.6.51-1",
+                "linux-image-rpi-2712": "6.6.51-1",
+            }
+
+            def _fake_runner(argv, timeout=120, env=None):
+                calls.append(list(argv))
+                if argv[:2] == ["apt-get", "update"]:
+                    return 0, "", ""
+                if argv[:2] == ["apt", "list"]:
+                    return 0, (
+                        "Listing... Done\n"
+                        "openssl/stable-security 3.0.13-1 arm64 [upgradable from: 3.0.11-1]\n"
+                        "clockworkpi-cm5-kernel/stable 6.6.60-1 arm64 [upgradable from: 6.6.51-1]\n"
+                    ), ""
+                if argv[:2] == ["dpkg-query", "-W"]:
+                    return 0, "\n".join(f"{k}\t{v}" for k, v in sorted(dpkg_state.items())) + "\n", ""
+                if argv[:2] == ["apt-mark", "hold"]:
+                    return 0, "held\n", ""
+                if argv[:2] == ["apt-get", "upgrade"]:
+                    dpkg_state["openssl"] = "3.0.13-1"
+                    return 0, "Upgraded openssl\n", ""
+                if argv[:3] == ["apt-get", "install", "-y"] and "--allow-downgrades" in argv:
+                    for spec in argv[4:]:
+                        pkg, ver = spec.split("=", 1)
+                        dpkg_state[pkg] = ver
+                    return 0, "Downgraded\n", ""
+                return 1, "", "unexpected cmd"
+
+            mgr = LinuxOtaManager(root_prefix=tmp, cmd_runner=_fake_runner, dry_run=True)
+
+            # 1. apt_check filters out held hardware packages
+            chk = mgr.apt_check()
+            self.assertTrue(chk["ok"])
+            self.assertEqual(chk["count"], 1)
+            self.assertEqual(chk["packages"][0]["name"], "openssl")
+            self.assertIn("clockworkpi-cm5-kernel", chk["held_hardware"])
+
+            # 2. apt_apply holds hardware packages, snapshots dpkg versions, and upgrades openssl
+            app = mgr.apt_apply()
+            self.assertTrue(app["ok"])
+            self.assertEqual(app["upgraded_count"], 1)
+            self.assertTrue(os.path.isfile(mgr.apt_snapshot_path))
+            hold_calls = [c for c in calls if c[:2] == ["apt-mark", "hold"]]
+            self.assertEqual(len(hold_calls), 1)
+            self.assertIn("clockworkpi-cm5-kernel", hold_calls[0])
+            self.assertIn("linux-image-rpi-2712", hold_calls[0])
+
+            # 3. apt_rollback downgrades openssl back to 3.0.11-1
+            rb = mgr.apt_rollback()
+            self.assertTrue(rb["ok"])
+            self.assertEqual(rb["downgraded_count"], 1)
+            self.assertEqual(dpkg_state["openssl"], "3.0.11-1")
+
+    def test_modern_shell_apt_confirmation_gate_and_systemd_fallback(self):
+        from boards.uconsole import UConsoleBoard
+        from linux.modern_shell.server import ModernShellState
+
+        with tempfile.TemporaryDirectory() as tmp:
+            board = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            board.init()
+            st = ModernShellState(board=board, storage_root=tmp)
+            invoked = []
+            st.ota_runner = lambda subcmd: (invoked.append(subcmd) or {"ok": True, "subcmd": subcmd})
+
+            # Unconfirmed apt-apply must be rejected without calling pinhos-ota
+            r_no = st.apply_apt_security(confirmed=False)
+            self.assertFalse(r_no["ok"])
+            self.assertEqual(invoked, [])
+
+            # Confirmed apt-apply & 1-click apply/rollback delegate cleanly
+            self.assertTrue(st.apply_apt_security(confirmed=True)["ok"])
+            self.assertTrue(st.apply_ota_update()["ok"])
+            self.assertTrue(st.rollback_ota_update()["ok"])
+            self.assertEqual(invoked, ["apt-apply", "apply", "rollback"])
+
+        # Verify OnFailure fallback unit + scoped sudoers rule exist in repo
+        with open(os.path.join(REPO_ROOT, "linux", "systemd", "pinhos-uconsole-modern.service"), "r", encoding="utf-8") as f:
+            self.assertIn("OnFailure=pinhos-uconsole-fallback.service", f.read())
+        self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, "linux", "systemd", "pinhos-uconsole-fallback.service")))
+        with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:
+            self.assertIn("/etc/sudoers.d/pinhos-ota", f.read())
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -743,15 +743,33 @@ async function renderSettingsView() {
     content = `
       <div class="list-row"><span>Installed Version</span><strong>v${od.installed_version || "1.1.0"}</strong></div>
       <div class="list-row"><span>Managed OS Root</span><span class="g-sub">${od.opt_dir || "/opt/pinhos"}</span></div>
-      <div class="list-row"><span>Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn-primary" onclick="checkOtaNow()">Check for OTA Updates</button>
+      <div class="list-row"><span>PinhOS Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
+        <button class="btn-primary" onclick="checkOtaNow()">Check for Updates</button>
+        <button class="btn-primary" id="otaInstallBtn" style="display:none;background:#22c55e;color:#052e16;" onclick="installOtaNow()">Install Update</button>
+        ${od.has_rollback_snapshot ? `<button class="pill-btn" onclick="rollbackOtaNow()">Rollback PinhOS</button>` : ""}
         <button class="pill-btn" onclick="closeWindow();openFirstBootWizard()">Re-run Setup Wizard</button>
       </div>
-      <div class="g-sub" id="otaMsg"></div>`;
+      <div class="g-sub" id="otaMsg" style="white-space:pre-line;margin-top:6px;"></div>
+
+      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <strong style="font-size:13px;">System Security Updates (Debian OS)</strong>
+          <span class="badge">CM5 HW DRIVERS HELD</span>
+        </div>
+        <div class="g-sub" style="margin-bottom:8px;">Debian packages live outside /opt/pinhos. Kernel &amp; CM5 display drivers are held automatically and a pre-upgrade package manifest is saved before applying.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="pill-btn" onclick="checkAptNow()">Check Security Updates</button>
+          <button class="btn-primary" id="aptInstallBtn" style="display:none;" onclick="installAptNow()">Install Security Updates</button>
+          ${od.has_apt_snapshot ? `<button class="pill-btn" onclick="rollbackAptNow()">Restore Previous Packages</button>` : ""}
+        </div>
+        <div class="g-sub" id="aptMsg" style="white-space:pre-line;margin-top:6px;"></div>
+      </div>`;
   }
   body.innerHTML = `<div class="cfg-tabs">${tabs.map(([k,l]) => `<button class="cfg-tab ${activeCfgTab===k?'active':''}" onclick="activeCfgTab='${k}';renderSettingsView()">${l}</button>`).join("")}</div>${content}`;
 }
+
+let lastAptPendingCount = 0;
 
 async function saveWeatherCfg() {
   const city = document.getElementById("wxCity").value.trim(), units = document.getElementById("wxUnits").value;
@@ -760,19 +778,100 @@ async function saveWeatherCfg() {
   if (d.weather) { lastWeather = d.weather; renderWidgets(); if (st) st.textContent = `${lastWeather.city}: ${lastWeather.temp!==null?lastWeather.temp+"°"+lastWeather.units:"--"} (${lastWeather.condition})`; }
 }
 async function checkOtaNow() {
-  const el = document.getElementById("otaMsg"); if (el) el.textContent = "Checking GitHub manifest...";
+  const el = document.getElementById("otaMsg");
+  const btn = document.getElementById("otaInstallBtn");
+  if (btn) btn.style.display = "none";
+  if (el) el.textContent = "Checking GitHub manifest...";
   const r = await apiPost("/api/ota/check", {}); const d = await r.json();
   if (!el) return;
   if (!d.ok) { el.textContent = d.error || "Check failed"; return; }
-  let msg = d.update_available ? `Update available: v${d.remote_version} (run sudo pinhos-ota apply)` : `Up to date (v${d.installed_version})`;
+  let msg = d.update_available ? `Update available: v${d.remote_version}` : `Up to date (v${d.installed_version})`;
+  if (btn && d.update_available) {
+    btn.style.display = "inline-flex";
+    btn.textContent = `Install v${d.remote_version}`;
+  }
   const rn = d.release_notes;
   if (rn && typeof rn === "object") {
     const items = [].concat(rn.uconsole || [], rn.common || []);
     if (rn.summary) msg += "\n" + rn.summary;
     if (items.length) msg += "\n" + items.map(x => "• " + x).join("\n");
   }
-  el.style.whiteSpace = "pre-line";
   el.textContent = msg;
+}
+async function installOtaNow() {
+  if (!confirm("Download and install PinhOS update now?\nA rollback snapshot of /opt/pinhos will be saved automatically before swapping.")) return;
+  const el = document.getElementById("otaMsg");
+  const btn = document.getElementById("otaInstallBtn");
+  if (btn) btn.disabled = true;
+  if (el) el.textContent = "Downloading release & applying atomic swap...";
+  const r = await apiPost("/api/ota/apply", {}); const d = await r.json();
+  if (btn) btn.disabled = false;
+  if (!el) return;
+  if (d.ok) {
+    el.textContent = `Updated to v${d.version} cleanly. Restarting shell...`;
+    setTimeout(() => renderSettingsView(), 1200);
+  } else {
+    el.textContent = `Update failed${d.rolled_back ? " (auto-rolled back safely)" : ""}: ${d.error || "Unknown error"}`;
+  }
+}
+async function rollbackOtaNow() {
+  if (!confirm("Roll back /opt/pinhos to the previous saved snapshot?")) return;
+  const el = document.getElementById("otaMsg");
+  if (el) el.textContent = "Rolling back /opt/pinhos...";
+  const r = await apiPost("/api/ota/rollback", {}); const d = await r.json();
+  if (el) el.textContent = d.ok ? `Rolled back to v${d.version}.` : (d.error || "Rollback failed");
+  if (d.ok) setTimeout(() => renderSettingsView(), 1000);
+}
+async function checkAptNow() {
+  const el = document.getElementById("aptMsg");
+  const btn = document.getElementById("aptInstallBtn");
+  if (btn) btn.style.display = "none";
+  if (el) el.textContent = "Checking Debian security repositories...";
+  const r = await apiPost("/api/ota/apt/check", {}); const d = await r.json();
+  if (!el) return;
+  if (!d.ok) { el.textContent = d.error || "Security check failed"; return; }
+  lastAptPendingCount = d.count || 0;
+  const heldNote = (d.held_hardware && d.held_hardware.length)
+    ? `\nHeld CM5 hardware packages (${d.held_hardware.length}): ${d.held_hardware.join(", ")}`
+    : "";
+  if (lastAptPendingCount === 0) {
+    el.textContent = "Debian system packages are up to date." + heldNote;
+    return;
+  }
+  const preview = (d.packages || []).slice(0, 8).map(p => "• " + p.name).join("\n");
+  const more = lastAptPendingCount > 8 ? `\n...and ${lastAptPendingCount - 8} more` : "";
+  el.textContent = `${lastAptPendingCount} package update(s) available:\n${preview}${more}${heldNote}`;
+  if (btn) {
+    btn.style.display = "inline-flex";
+    btn.textContent = `Install ${lastAptPendingCount} Security Update(s)`;
+  }
+}
+async function installAptNow() {
+  const warn = `WARNING: Install ${lastAptPendingCount || "pending"} Debian system security update(s)?\n\n`
+    + "• Debian OS packages live outside the PinhOS snapshot.\n"
+    + "• CM5 kernel & DSI display packages will be held automatically.\n"
+    + "• A pre-upgrade package manifest will be saved for Restore Previous Packages.\n\nProceed?`;
+  if (!confirm(warn)) return;
+  const el = document.getElementById("aptMsg");
+  const btn = document.getElementById("aptInstallBtn");
+  if (btn) btn.disabled = true;
+  if (el) el.textContent = "Holding CM5 hardware packages, saving manifest & applying security updates...";
+  const r = await apiPost("/api/ota/apt/apply", { confirmed: true }); const d = await r.json();
+  if (btn) btn.disabled = false;
+  if (!el) return;
+  if (d.ok) {
+    el.textContent = `Applied ${d.upgraded_count || 0} package update(s). Pre-upgrade snapshot saved.`;
+    setTimeout(() => renderSettingsView(), 1200);
+  } else {
+    el.textContent = `Security update failed: ${d.error || "Unknown error"}`;
+  }
+}
+async function rollbackAptNow() {
+  if (!confirm("Attempt to downgrade Debian packages back to the pre-upgrade snapshot?")) return;
+  const el = document.getElementById("aptMsg");
+  if (el) el.textContent = "Restoring previous Debian package versions...";
+  const r = await apiPost("/api/ota/apt/rollback", {}); const d = await r.json();
+  if (el) el.textContent = d.ok ? `Restored ${d.downgraded_count || 0} package(s).` : (d.error || "Package restore failed");
 }
 async function runTerm() {
   const inp = document.getElementById("termIn"), out = document.getElementById("termOut");
