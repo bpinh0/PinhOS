@@ -51,6 +51,7 @@ from linux.modern_shell.sys_tools import (
     lint_sideloaded_app,
     open_url_safe,
     remove_ssh_key,
+    set_wifi_country,
     ssh_set_boot,
     ssh_set_password_auth,
     ssh_status,
@@ -589,8 +590,12 @@ class ModernShellState:
         # Apply user-level config, theme, weather, and clear any pending marker
         mode = str(body.get("ui_mode") or "modern").strip().lower()
         theme = str(body.get("theme") or "obsidian_amber").strip().lower()
-        city = str(body.get("weather_city") or "Local").strip() or "Local"
+        city = str(body.get("weather_city") or "Porto, Portugal").strip() or "Porto, Portugal"
         units = str(body.get("weather_units") or "C").strip().upper()
+        wifi_cc = str(body.get("wifi_country") or "").strip().upper()
+        if len(wifi_cc) == 2 and wifi_cc.isalpha():
+            self.cfg.set("wifi_country", wifi_cc, save_now=False, board=self.board)
+            set_wifi_country(wifi_cc)
 
         self.cfg.set("ui_mode", mode, save_now=False, board=self.board)
         self.cfg.set("theme", theme, save_now=False, board=self.board)
@@ -1019,6 +1024,14 @@ def make_handler(state):
 
             if route == "/api/network/forget":
                 res = wifi_forget(body.get("ssid"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/network/country":
+                cc = str(body.get("country") or "").strip().upper()
+                res = set_wifi_country(cc)
+                if res.get("ok"):
+                    state.cfg.set("wifi_country", cc, save_now=True, board=state.board)
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
