@@ -6,20 +6,26 @@
 <title>PinhOS MODERN — uConsole CM5</title>
 <style>
   :root {
-    --bg: #080a0f;
-    --glass: rgba(16, 20, 30, 0.66);
-    --glass-strong: rgba(12, 15, 24, 0.92);
-    --border: rgba(255, 255, 255, 0.13);
+    /* LVGL-Ready Design Tokens (1:1 translatable to lv_style_t) */
+    --bg: #000000;
+    --card-bg: #14161b;
+    --tile-bg: #1b1e25;
+    --glass: rgba(20, 22, 27, 0.92);
+    --glass-strong: rgba(14, 16, 21, 0.97);
+    --border: rgba(255, 255, 255, 0.09);
     --accent: #f59e0b;
-    --accent-soft: rgba(245, 158, 11, 0.18);
+    --accent-end: #2dd4bf;
+    --accent-soft: rgba(245, 158, 11, 0.16);
+    --tile-accent: #2f74d0;
     --text: #f3f5f8;
-    --muted: #9aa4b6;
+    --muted: #939db0;
     --ok: #10b981;
     --warn: #f59e0b;
     --err: #ef4444;
     --info: #38bdf8;
     --radius: 18px;
-    --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+    --radius-tile: 15px;
+    --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
@@ -31,6 +37,9 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
     display: flex; flex-direction: column;
     transition: background 0.35s ease, color 0.25s ease;
+  }
+  body.wp-obsidian_deck {
+    background: #000000;
   }
   body.wp-aurora_amber {
     background: radial-gradient(circle at 15% 18%, rgba(245,158,11,0.28), transparent 44%),
@@ -130,9 +139,114 @@
   .wp-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
   .qc-footer { display: flex; gap: 6px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
 
+  /* Obsidian Deck Side-by-Side Home Layout (1280x720 Landscape, LVGL-ready) */
+  .deck-home {
+    flex: 1; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
+    gap: 22px; height: 100%; align-items: stretch; padding: 6px 8px 0;
+  }
+  body.edit-mode .deck-home { display: none; }
+  .widget-grid { display: none; flex: 1; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 14px; height: 100%; }
+  body.edit-mode .widget-grid { display: grid; }
+
+  .deck-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
+  .deck-sec-hdr {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px;
+  }
+  .deck-sec-title { font-size: 20px; font-weight: 500; letter-spacing: -0.2px; color: var(--text); }
+  .deck-hdr-btns { display: flex; gap: 8px; }
+  .icon-circle {
+    width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+    border: 1px solid var(--border); background: var(--tile-bg); color: var(--muted);
+    display: inline-flex; align-items: center; justify-content: center; transition: all 0.15s;
+  }
+  .icon-circle:hover { border-color: var(--accent); color: var(--text); }
+
+  /* System Card (Sparkline + Free RAM Arc + CPU Load Arc) */
+  .sys-card {
+    flex: 1; background: var(--card-bg); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px;
+    display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
+    box-shadow: var(--shadow);
+  }
+  .sys-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .sys-ver { font-size: 21px; font-weight: 600; letter-spacing: -0.3px; }
+  .sys-wx-pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px;
+    border-radius: 999px; background: rgba(255,255,255,0.05); border: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); cursor: pointer;
+  }
+  .sys-wx-pill:hover { border-color: var(--accent); color: var(--text); }
+  .sys-mid {
+    display: grid; grid-template-columns: minmax(0, 1.3fr) auto;
+    align-items: center; gap: 18px; flex: 1;
+  }
+  .spark-wrap { width: 100%; height: 140px; position: relative; }
+  .spark-svg { width: 100%; height: 100%; overflow: visible; }
+  .ram-ring-wrap { position: relative; width: 144px; height: 144px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; }
+  .ram-ring-wrap svg { width: 144px; height: 144px; transform: rotate(-90deg); }
+  .ram-ring-center {
+    position: absolute; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+  }
+  .ram-ring-val { font-size: 22px; font-weight: 700; letter-spacing: -0.4px; }
+  .ram-ring-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .sys-bot {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px; padding-top: 14px; border-top: 1px solid var(--border);
+  }
+  .sys-stat { display: flex; align-items: center; gap: 10px; }
+  .mini-arc { width: 38px; height: 38px; transform: rotate(-90deg); flex-shrink: 0; }
+  .sys-stat-val { font-size: 16px; font-weight: 700; line-height: 1.15; }
+  .sys-stat-lbl { font-size: 11px; color: var(--muted); margin-top: 2px; }
+
+  /* App Deck 2-Column Bento Tiles */
+  .app-deck-grid {
+    flex: 1; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: 1.25fr 1fr 1fr; gap: 12px;
+  }
+  .deck-tile {
+    cursor: pointer; border-radius: var(--radius-tile);
+    background: var(--tile-bg); border: 1px solid var(--border);
+    padding: 15px 17px; color: var(--text); text-align: left;
+    display: flex; flex-direction: column; justify-content: space-between;
+    transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+    position: relative; overflow: hidden;
+  }
+  .deck-tile:hover { transform: translateY(-2px); border-color: rgba(245,158,11,0.55); }
+  .deck-tile.tile-term { background: #1e2026; }
+  .deck-tile.tile-files { background: var(--tile-accent); border-color: rgba(255,255,255,0.18); }
+  .deck-tile.tile-files:hover { border-color: #93c5fd; filter: brightness(1.06); }
+  .tile-row { display: flex; align-items: center; gap: 12px; }
+  .tile-ico { width: 28px; height: 28px; flex-shrink: 0; }
+  .tile-name { font-size: 17px; font-weight: 600; line-height: 1.2; }
+  .tile-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .tile-files .tile-sub { color: rgba(255,255,255,0.82); }
+  .term-preview {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 12px; line-height: 1.45; color: #7ee787;
+    background: rgba(0,0,0,0.34); border-radius: 9px; padding: 8px 10px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  /* 4-Column App Drawer Grid (matches drawer.jpeg mockup) */
+  .drawer-grid {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px; padding-right: 4px;
+  }
+  .drawer-tile {
+    cursor: pointer; background: var(--tile-bg); border: 1px solid var(--border);
+    border-radius: 16px; padding: 16px 10px 13px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 9px; text-align: center; transition: transform 0.14s, border-color 0.15s;
+  }
+  .drawer-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
+  .drawer-tile.highlight { background: var(--tile-accent); border-color: rgba(255,255,255,0.2); }
+  .drawer-tile svg { width: 34px; height: 34px; }
+  .drawer-tile span { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.2; }
+
   /* Customizable Drag-and-Drop 12x6 Widget Canvas */
-  main.canvas-wrap { flex: 1; padding: 14px 18px 82px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
-  .widget-grid { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 14px; height: 100%; }
+  main.canvas-wrap { flex: 1; padding: 14px 18px 74px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
   .widget-card {
     background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border); border-radius: var(--radius);
@@ -273,7 +387,7 @@
   .fb-actions { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.09); padding-top: 14px; }
 </style>
 </head>
-<body class="wp-aurora_amber">
+<body class="wp-obsidian_deck">
   <header class="topbar" id="topBar">
     <div class="brand">
       <svg class="ico" style="color:var(--accent);" viewBox="0 0 24 24"><path d="M12 2L5 11h4l-3 7h12l-3-7h4z"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
@@ -327,8 +441,159 @@
     <div class="shade-handle" title="Swipe up to close"></div>
   </aside>
 
-  <!-- Customizable Drag-and-Drop Widget Canvas -->
+  <!-- Obsidian Deck Side-by-Side Home View + Optional Draggable Widget Canvas -->
   <main class="canvas-wrap">
+    <section class="deck-home" id="deckHome" aria-label="PinhOS Obsidian Deck Home">
+      <!-- Left Column: System Card -->
+      <div class="deck-col">
+        <div class="deck-sec-hdr">
+          <span class="deck-sec-title">System Card</span>
+          <div class="deck-hdr-btns">
+            <button class="icon-circle" onclick="openWindow('apps')" title="Open App Drawer">
+              <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+            </button>
+            <button class="icon-circle" onclick="activeCfgTab='general';openWindow('settings')" title="System Settings">
+              <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+            </button>
+          </div>
+        </div>
+        <div class="sys-card">
+          <div class="sys-top">
+            <span class="sys-ver" id="deckOsVer">PinhOS v1.1.0</span>
+            <button class="sys-wx-pill" id="deckWxPill" onclick="activeCfgTab='weather';openWindow('settings')" title="Configure Open-Meteo Weather">
+              <span id="deckWxText">--°C · Local</span>
+            </button>
+          </div>
+          <div class="sys-mid">
+            <div class="spark-wrap">
+              <svg class="spark-svg" viewBox="0 0 260 120" preserveAspectRatio="none">
+                <defs>
+                  <linearGradient id="sparkStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="55%" stop-color="#eab308"/>
+                    <stop offset="100%" stop-color="#2dd4bf"/>
+                  </linearGradient>
+                  <linearGradient id="sparkFillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+                    <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.34"/>
+                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02"/>
+                  </linearGradient>
+                </defs>
+                <path id="deckSparkArea" d="M0,120 L260,120 Z" fill="url(#sparkFillGrad)"/>
+                <path id="deckSparkLine" d="M0,80 L260,80" fill="none" stroke="url(#sparkStrokeGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+              </svg>
+            </div>
+            <div class="ram-ring-wrap">
+              <svg viewBox="0 0 120 120">
+                <defs>
+                  <linearGradient id="ramArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                    <stop offset="0%" stop-color="#f59e0b"/>
+                    <stop offset="100%" stop-color="#2dd4bf"/>
+                  </linearGradient>
+                </defs>
+                <circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,0.09)" stroke-width="11"/>
+                <circle id="deckRamArc" cx="60" cy="60" r="48" fill="none" stroke="url(#ramArcGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="301.6" stroke-dashoffset="90"/>
+              </svg>
+              <div class="ram-ring-center">
+                <span class="ram-ring-val" id="deckRamFree">-- GB</span>
+                <span class="ram-ring-lbl">Free RAM</span>
+              </div>
+            </div>
+          </div>
+          <div class="sys-bot">
+            <div class="sys-stat">
+              <svg class="mini-arc" viewBox="0 0 40 40">
+                <circle cx="20" cy="20" r="15" fill="none" stroke="rgba(255,255,255,0.1)" stroke-width="4.5"/>
+                <circle id="deckCpuArc" cx="20" cy="20" r="15" fill="none" stroke="#f59e0b" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="94.2" stroke-dashoffset="70"/>
+              </svg>
+              <div>
+                <div class="sys-stat-val" id="deckCpuPct">--%</div>
+                <div class="sys-stat-lbl">CPU Load</div>
+              </div>
+            </div>
+            <div class="sys-stat">
+              <svg class="ico" style="width:22px;height:22px;color:var(--muted);" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/></svg>
+              <div>
+                <div class="sys-stat-val" id="deckRamTotal">-- / --</div>
+                <div class="sys-stat-lbl">Memory</div>
+              </div>
+            </div>
+            <div class="sys-stat">
+              <svg class="ico" style="width:22px;height:22px;color:var(--accent-end);" viewBox="0 0 24 24"><path d="M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z"/></svg>
+              <div>
+                <div class="sys-stat-val" id="deckTemp">--°C</div>
+                <div class="sys-stat-lbl" id="deckDiskFree">Storage</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: App Deck (2-Column Bento Tiles) -->
+      <div class="deck-col">
+        <div class="deck-sec-hdr">
+          <span class="deck-sec-title">App Deck</span>
+          <button class="pill-btn" onclick="openWindow('apps')" style="padding:4px 11px;font-size:11px;">All Apps &rarr;</button>
+        </div>
+        <div class="app-deck-grid">
+          <button class="deck-tile tile-term" onclick="openWindow('terminal')">
+            <div class="tile-row">
+              <svg class="tile-ico" style="color:#d1d5db;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+              <span class="tile-name">Terminal</span>
+            </div>
+            <div class="term-preview">pinhos@uconsole:~$ ls -l<br>/opt/pinhos</div>
+          </button>
+
+          <button class="deck-tile tile-files" onclick="openWindow('files')">
+            <svg class="tile-ico" style="width:36px;height:36px;color:#bfdbfe;" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
+            <div>
+              <div class="tile-name">Files</div>
+              <div class="tile-sub">Browse PINHOS_ROOT</div>
+            </div>
+          </button>
+
+          <button class="deck-tile" onclick="activeCfgTab='general';openWindow('settings')">
+            <div class="tile-row">
+              <svg class="tile-ico" style="color:#94a3b8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+              <div>
+                <div class="tile-name">Settings</div>
+                <div class="tile-sub">Themes &amp; UI Mode</div>
+              </div>
+            </div>
+          </button>
+
+          <button class="deck-tile" onclick="toggleQuickDrawer(true)">
+            <div class="tile-row">
+              <svg class="tile-ico" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
+              <div>
+                <div class="tile-name">Network</div>
+                <div class="tile-sub" id="deckNetSub">Wi-Fi &amp; Controls</div>
+              </div>
+            </div>
+          </button>
+
+          <button class="deck-tile" onclick="openWindow('store')">
+            <div class="tile-row">
+              <svg class="tile-ico" style="color:#60a5fa;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+              <div>
+                <div class="tile-name">App Store</div>
+                <div class="tile-sub">Apps &amp; Themes</div>
+              </div>
+            </div>
+          </button>
+
+          <button class="deck-tile" onclick="activeCfgTab='ota';openWindow('settings')">
+            <div class="tile-row">
+              <svg class="tile-ico" style="color:#2dd4bf;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><polyline points="9 11 12 14 15 11"/><line x1="12" y1="8" x2="12" y2="14"/></svg>
+              <div>
+                <div class="tile-name">OTA Update</div>
+                <div class="tile-sub">PinhOS &amp; Security</div>
+              </div>
+            </div>
+          </button>
+        </div>
+      </div>
+    </section>
+
     <div class="widget-grid" id="widgetGrid"></div>
   </main>
 
@@ -384,8 +649,11 @@
 
 <script>
 const CIRC = 163;
-let layout = { wallpaper: "aurora_amber", widgets: [] };
-let allWallpapers = ["aurora_amber", "midnight_mesh", "emerald_pulse", "arctic_glass", "obsidian_minimal"];
+const DECK_RAM_CIRC = 301.6;
+const DECK_CPU_CIRC = 94.2;
+let cpuHistory = [18, 24, 21, 32, 28, 38, 34, 46, 42, 36, 48, 44, 52, 46, 38, 42];
+let layout = { wallpaper: "obsidian_deck", widgets: [] };
+let allWallpapers = ["obsidian_deck", "aurora_amber", "midnight_mesh", "emerald_pulse", "arctic_glass", "obsidian_minimal"];
 let lastTelem = null;
 let lastWeather = { city: "Local", units: "C", condition: "Set city in Settings", icon: "cloud_sun", temp: null };
 let cachedApps = [];
@@ -419,9 +687,33 @@ function fmtKB(kb) {
   return kb + " KB";
 }
 function applyWallpaper(wp) {
-  document.body.className = (document.body.classList.contains("edit-mode") ? "edit-mode " : "") + "wp-" + (wp || "aurora_amber");
+  document.body.className = (document.body.classList.contains("edit-mode") ? "edit-mode " : "") + "wp-" + (wp || "obsidian_deck");
   const strip = document.getElementById("wpStrip");
   if (strip) strip.innerHTML = allWallpapers.map(n => `<button class="wp-chip ${n===wp?'active':''}" onclick="setWallpaper('${n}')">${n.replace('_',' ')}</button>`).join("");
+}
+
+function updateDeckSparkline(cpuPct) {
+  cpuHistory.push(Math.max(4, Math.min(98, Number(cpuPct) || 0)));
+  if (cpuHistory.length > 24) cpuHistory.shift();
+  const lineEl = document.getElementById("deckSparkLine");
+  const areaEl = document.getElementById("deckSparkArea");
+  if (!lineEl || !areaEl || cpuHistory.length < 2) return;
+  const w = 260, h = 112;
+  const pts = cpuHistory.map((v, i) => {
+    const x = (i / (cpuHistory.length - 1)) * w;
+    const y = h - (v / 100) * (h - 14) - 6;
+    return [x, y];
+  });
+  let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
+  for (let i = 1; i < pts.length; i++) {
+    const xc = ((pts[i - 1][0] + pts[i][0]) / 2).toFixed(1);
+    const yc = ((pts[i - 1][1] + pts[i][1]) / 2).toFixed(1);
+    d += ` Q${pts[i - 1][0].toFixed(1)},${pts[i - 1][1].toFixed(1)} ${xc},${yc}`;
+  }
+  const last = pts[pts.length - 1];
+  d += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+  lineEl.setAttribute("d", d);
+  areaEl.setAttribute("d", `${d} L${w},120 L0,120 Z`);
 }
 
 async function loadLayout() {
@@ -614,6 +906,33 @@ function paintTelemetry(t) {
   }
   const up = document.getElementById("wClockUp");
   if (up) { const m = Math.floor((t.uptime_s||0)/60); up.textContent = `Uptime ${Math.floor(m/60)}h ${m%60}m`; }
+
+  // Paint Obsidian Deck System Card (sparkline + RAM/CPU arcs + weather)
+  const dVer = document.getElementById("deckOsVer");
+  if (dVer) dVer.textContent = `PinhOS v${t.version || "1.1.0"}`;
+  const dWx = document.getElementById("deckWxText");
+  if (dWx && lastWeather) {
+    dWx.textContent = `${lastWeather.temp !== null ? lastWeather.temp + "°" + (lastWeather.units || "C") : "--°C"} · ${lastWeather.city || "Local"}`;
+  }
+  updateDeckSparkline(cpu);
+  const freeKb = mem.free_kb ?? Math.max(0, (mem.total_kb || 0) - (mem.used_kb || 0));
+  const freePct = (mem.total_kb || 0) > 0 ? Math.round((freeKb * 100) / mem.total_kb) : 0;
+  const dRamArc = document.getElementById("deckRamArc");
+  if (dRamArc) dRamArc.style.strokeDashoffset = (DECK_RAM_CIRC - (DECK_RAM_CIRC * freePct / 100)).toFixed(1);
+  const dRamFree = document.getElementById("deckRamFree");
+  if (dRamFree) dRamFree.textContent = fmtKB(freeKb);
+  const dCpuArc = document.getElementById("deckCpuArc");
+  if (dCpuArc) dCpuArc.style.strokeDashoffset = (DECK_CPU_CIRC - (DECK_CPU_CIRC * cpu / 100)).toFixed(1);
+  const dCpuPct = document.getElementById("deckCpuPct");
+  if (dCpuPct) dCpuPct.textContent = `${cpu}%`;
+  const dRamTot = document.getElementById("deckRamTotal");
+  if (dRamTot) dRamTot.textContent = `${fmtKB(mem.used_kb || 0)} / ${fmtKB(mem.total_kb || 0)}`;
+  const dTemp = document.getElementById("deckTemp");
+  if (dTemp) dTemp.textContent = `${t.cpu_temp_c ?? "--"}°C`;
+  const dDisk = document.getElementById("deckDiskFree");
+  if (dDisk) dDisk.textContent = `Free ${fmtKB(sd.free_kb || 0)}`;
+  const dNet = document.getElementById("deckNetSub");
+  if (dNet) dNet.textContent = t.ip ? `IP ${t.ip}` : "Wi-Fi & Controls";
 }
 async function pollTelemetry() { try { const r = await fetch("/api/telemetry"); lastTelem = await r.json(); paintTelemetry(lastTelem); } catch (e) {} }
 async function loadInitialData() {
@@ -646,13 +965,31 @@ async function openWindow(kind) {
   document.getElementById("winOverlay").classList.add("open");
 
   if (kind === "apps") {
-    title.textContent = "PinhOS App Drawer (APP_META)";
+    title.textContent = "App Drawer";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
-    body.innerHTML = `<div class="app-grid">${cachedApps.map(a => `
-      <div class="app-tile" tabindex="0" onclick="openWindow('terminal')">
-        <div style="font-weight:800;font-size:14px;">${a.name||a.id}</div>
-        <div class="g-sub">v${a.version||"1.0"} &middot; ${a.category||"app"}</div>
-      </div>`).join("") || "<div class='g-sub'>No APP_META apps found.</div>"}</div>`;
+    const builtIns = [
+      { label: "Terminal", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
+      { label: "Files", color: "#bfdbfe", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+      { label: "Network", color: "#38bdf8", hl: false, act: "closeWindow();toggleQuickDrawer(true)", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+      { label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'general\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+      { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+      { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'ota\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
+      { label: "Weather", color: "#f59e0b", hl: false, act: "activeCfgTab=\'weather\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
+      { label: "Widgets", color: "#a78bfa", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+    ];
+    const userTiles = cachedApps.map(a => ({
+      label: a.name || a.id,
+      color: "#34d399",
+      hl: false,
+      act: "openWindow('terminal')",
+      svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>',
+    }));
+    const allTiles = builtIns.concat(userTiles);
+    body.innerHTML = `<div class="drawer-grid">${allTiles.map(it => `
+      <button class="drawer-tile ${it.hl ? "highlight" : ""}" onclick="${it.act}">
+        <svg viewBox="0 0 24 24" fill="none" stroke="${it.color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${it.svg}</svg>
+        <span>${it.label}</span>
+      </button>`).join("")}</div>`;
   } else if (kind === "store") {
     title.textContent = "PinhOS Open-Source App & Theme Store";
     await renderStoreView();

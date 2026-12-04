@@ -28,6 +28,7 @@ SINGLETON_WIDGET_TYPES = (
 )
 
 VALID_WALLPAPERS = (
+    "obsidian_deck",
     "aurora_amber",
     "midnight_mesh",
     "emerald_pulse",
@@ -48,7 +49,7 @@ DEFAULT_WIDGETS = [
 
 DEFAULT_LAYOUT = {
     "version": 1,
-    "wallpaper": "aurora_amber",
+    "wallpaper": "obsidian_deck",
     "cols": GRID_COLS,
     "rows": GRID_ROWS,
     "widgets": DEFAULT_WIDGETS,
