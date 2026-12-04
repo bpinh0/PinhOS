@@ -549,7 +549,7 @@
     <div class="brand">
       <svg class="ico" style="color:var(--accent);" viewBox="0 0 24 24"><path d="M12 2L5 11h4l-3 7h12l-3-7h4z"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
       <span>PinhOS</span>
-      <span class="badge" id="uiModeBadge">MODERN</span>
+      <span class="badge" id="uiModeBadge">v1.1.0</span>
     </div>
     <button class="search-trigger" onclick="openCommandBar()" title="Quick Command Bar (Ctrl+K or /)">
       <span style="display:inline-flex;align-items:center;gap:6px;">
@@ -1161,7 +1161,7 @@ function updateClock() {
   if (cd) cd.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
 function paintTelemetry(t) {
-  document.getElementById("uiModeBadge").textContent = t.ui_mode || "MODERN";
+  document.getElementById("uiModeBadge").textContent = "v" + (t.version || "1.1.0");
   document.getElementById("qcHostMeta").textContent = `${t.host_os} · v${t.version}`;
   if (t.theme && t.theme.accent) document.documentElement.style.setProperty("--accent", t.theme.accent);
   const bat = t.battery || {}, bp = bat.percent ?? 100;
