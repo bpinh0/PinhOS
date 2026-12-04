@@ -78,7 +78,10 @@ def _safe_extract_tar(tar_path, dest_dir):
                 link_target = os.path.abspath(os.path.join(os.path.dirname(target), m.linkname))
                 if not (link_target == dest_abs or link_target.startswith(dest_abs + os.sep)):
                     raise ValueError(f"Unsafe tar symlink: {m.name!r} -> {m.linkname!r}")
-        tf.extractall(dest_abs, members=members)
+        try:
+            tf.extractall(dest_abs, members=members, filter="data")
+        except TypeError:
+            tf.extractall(dest_abs, members=members)
 
     # If GitHub-style single top-level directory archive, return that inner dir as payload root
     entries = [e for e in os.listdir(dest_abs) if not e.startswith(".")]
@@ -206,9 +209,32 @@ class LinuxOtaManager:
                 is_act = subprocess.run(["systemctl", "is-active", "--quiet", svc], timeout=5)
                 if is_act.returncode == 0:
                     subprocess.run(["systemctl", "restart", svc], check=True, timeout=15)
+                    # Verify the service stays active after startup (catches exit-126 / immediate crash)
+                    time.sleep(1.5)
+                    still_act = subprocess.run(["systemctl", "is-active", "--quiet", svc], timeout=5)
+                    if still_act.returncode != 0:
+                        return False
             except Exception:
                 return False
         return True
+
+    def _ensure_executable_bits(self, opt_root):
+        """Ensure shell/python entrypoints remain executable after extracting GitHub tarballs."""
+        targets = []
+        scripts_dir = os.path.join(opt_root, "scripts")
+        if os.path.isdir(scripts_dir):
+            for fname in os.listdir(scripts_dir):
+                if fname.endswith((".sh", ".py")):
+                    targets.append(os.path.join(scripts_dir, fname))
+        autostart = os.path.join(opt_root, "linux", "labwc", "autostart")
+        if os.path.isfile(autostart):
+            targets.append(autostart)
+        for p in targets:
+            try:
+                os.chmod(p, 0o755)
+            except Exception:
+                pass
+        return targets
 
     def _verify_health(self):
         if self.health_check_fn is not None:
@@ -274,6 +300,7 @@ class LinuxOtaManager:
         if os.path.exists(new_opt):
             shutil.rmtree(new_opt)
         shutil.copytree(staged_root, new_opt)
+        self._ensure_executable_bits(new_opt)
 
         # Snapshot current /opt/pinhos -> /var/lib/pinhos/ota/prev
         if os.path.exists(self.fhs.ota_prev_dir):
