@@ -1,0 +1,50 @@
+// PinhOS Obsidian Deck Plymouth Boot Splash Script (Issue #134)
+// Pure OLED black (#000000), centered PinhOS emblem, smooth amber->teal progress bar.
+// Press Esc during boot for verbose systemd logs, or Ctrl+Alt+F2 for TTY2 CLI.
+
+Window.SetBackgroundTopColor(0.0, 0.0, 0.0);
+Window.SetBackgroundBottomColor(0.0, 0.0, 0.0);
+
+screen_w = Window.GetWidth();
+screen_h = Window.GetHeight();
+
+// Centered PinhOS Logo
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.x = Math.Int((screen_w - logo.image.GetWidth()) / 2);
+logo.y = Math.Int((screen_h - logo.image.GetHeight()) / 2) - 24;
+logo.sprite.SetPosition(logo.x, logo.y, 10);
+
+// Sleek progress bar track & fill below logo
+bar_track.image = Image("bar_track.png");
+bar_track.sprite = Sprite(bar_track.image);
+bar_x = Math.Int((screen_w - bar_track.image.GetWidth()) / 2);
+bar_y = logo.y + logo.image.GetHeight() + 26;
+bar_track.sprite.SetPosition(bar_x, bar_y, 11);
+
+bar_fill.orig = Image("bar_fill.png");
+bar_fill.sprite = Sprite();
+bar_fill.sprite.SetPosition(bar_x, bar_y, 12);
+
+fun progress_callback(duration, progress) {
+    if (progress < 0.04) progress = 0.04;
+    if (progress > 1.0) progress = 1.0;
+    w = Math.Int(bar_fill.orig.GetWidth() * progress);
+    if (w < 4) w = 4;
+    scaled = bar_fill.orig.Crop(0, 0, w, bar_fill.orig.GetHeight());
+    bar_fill.sprite.SetImage(scaled);
+}
+Plymouth.SetBootProgressFunction(progress_callback);
+
+// Optional status message (e.g. fsck or recovery notices)
+msg_sprite = Sprite();
+fun message_callback(text) {
+    if (text == "") {
+        msg_sprite.SetImage(NULL);
+        return;
+    }
+    img = Image.Text(text, 0.58, 0.62, 0.69, 1.0, "Sans 10");
+    msg_sprite.SetImage(img);
+    msg_sprite.SetPosition(Math.Int((screen_w - img.GetWidth()) / 2), bar_y + 22, 15);
+}
+Plymouth.SetMessageFunction(message_callback);

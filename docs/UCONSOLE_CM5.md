@@ -311,3 +311,11 @@ sudo pinhos-ota rollback                                # Manually restore /var/
 
 `pinhos-ota apply` verifies SHA-256 before extraction, blocks tar path traversal, stages into `/var/lib/pinhos/ota/staging`, snapshots `/opt/pinhos` -> `/var/lib/pinhos/ota/prev`, swaps `/opt/pinhos` atomically (never touching `/etc/pinhos`, `/var/lib/pinhos`, or `/home/<user>`), restarts the active service, and **automatically rolls back** if the post-swap health check fails.
 
+### 7.5 Boot Splash & Instant CLI Fallback (Issue #134)
+
+Flashable uConsole CM5 images built via `firmware/build_uconsole_img.sh` include the **PinhOS Obsidian Deck Plymouth boot splash** (`linux/plymouth/pinhos/`) and quiet kernel parameters (`quiet splash loglevel=3 vt.global_cursor_default=0 logo.nologo`) so raw Linux boot text is hidden cleanly from power-on through `labwc` handoff:
+- **`Esc` during boot:** Reveals verbose systemd boot logs on demand.
+- **`Ctrl+Alt+F2`:** Instantly switches to a live Linux CLI login shell on `tty2` (`getty@tty2.service`, `pinhos` / `1234`) for recovery or debugging.
+- **`Ctrl+Alt+F1`:** Returns to the PinhOS `MODERN` desktop.
+
+
