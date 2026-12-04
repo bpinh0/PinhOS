@@ -47,13 +47,65 @@ DEFAULT_WIDGETS = [
     {"id": "w_notes", "type": "notes", "x": 7, "y": 2, "w": 5, "h": 4, "enabled": True, "config": {}},
 ]
 
+VALID_SYSTEM_METRICS = ("cpu", "memory", "disk_io", "net_io")
+VALID_PRIMARY_RINGS = ("free_ram", "cpu_load", "io_throughput")
+
+DEFAULT_SYSTEM_CARD = {
+    "metrics": ["cpu", "memory", "disk_io", "net_io"],
+    "primary_ring": "free_ram",
+    "poll_ms": 2000,
+    "glass_opacity": 0.92,
+    "ui_scale": 1.0,
+    "clock_24h": True,
+    "timezone": "UTC",
+}
+
 DEFAULT_LAYOUT = {
     "version": 1,
     "wallpaper": "obsidian_deck",
     "cols": GRID_COLS,
     "rows": GRID_ROWS,
+    "system_card": dict(DEFAULT_SYSTEM_CARD),
     "widgets": DEFAULT_WIDGETS,
 }
+
+
+def validate_system_card(raw):
+    """Validate and clamp System Card & appearance config persisted in modern_layout.json."""
+    out = dict(DEFAULT_SYSTEM_CARD)
+    out["metrics"] = list(DEFAULT_SYSTEM_CARD["metrics"])
+    if not isinstance(raw, dict):
+        return out
+    raw_m = raw.get("metrics")
+    if isinstance(raw_m, list):
+        clean_m = [str(m).strip().lower() for m in raw_m if str(m).strip().lower() in VALID_SYSTEM_METRICS]
+        seen = []
+        for m in clean_m:
+            if m not in seen:
+                seen.append(m)
+        if seen:
+            out["metrics"] = seen
+    pr = str(raw.get("primary_ring", out["primary_ring"])).strip().lower()
+    if pr in VALID_PRIMARY_RINGS:
+        out["primary_ring"] = pr
+    try:
+        out["poll_ms"] = max(500, min(10000, int(raw.get("poll_ms", out["poll_ms"]))))
+    except Exception:
+        pass
+    try:
+        out["glass_opacity"] = round(max(0.55, min(1.0, float(raw.get("glass_opacity", out["glass_opacity"])))), 2)
+    except Exception:
+        pass
+    try:
+        out["ui_scale"] = round(max(0.85, min(1.25, float(raw.get("ui_scale", out["ui_scale"])))), 2)
+    except Exception:
+        pass
+    if "clock_24h" in raw:
+        out["clock_24h"] = bool(raw.get("clock_24h"))
+    tz = str(raw.get("timezone", out["timezone"]) or "UTC").strip()[:48]
+    if tz:
+        out["timezone"] = tz
+    return out
 
 
 def default_layout_copy():
@@ -62,6 +114,7 @@ def default_layout_copy():
         "wallpaper": DEFAULT_LAYOUT["wallpaper"],
         "cols": GRID_COLS,
         "rows": GRID_ROWS,
+        "system_card": validate_system_card(DEFAULT_SYSTEM_CARD),
         "widgets": [dict(w, config=dict(w.get("config", {}))) for w in DEFAULT_WIDGETS],
     }
 
@@ -98,9 +151,10 @@ def validate_widget_layout(raw, deduplicate_singletons=True):
     wp = str(raw.get("wallpaper", DEFAULT_LAYOUT["wallpaper"])).strip().lower()
     if wp not in VALID_WALLPAPERS:
         wp = DEFAULT_LAYOUT["wallpaper"]
+    sc = validate_system_card(raw.get("system_card"))
     raw_widgets = raw.get("widgets")
     if not isinstance(raw_widgets, list):
-        return dict(default_layout_copy(), wallpaper=wp)
+        return dict(default_layout_copy(), wallpaper=wp, system_card=sc)
     seen_ids = set()
     seen_singletons = set()
     clean = []
@@ -121,6 +175,7 @@ def validate_widget_layout(raw, deduplicate_singletons=True):
         "wallpaper": wp,
         "cols": GRID_COLS,
         "rows": GRID_ROWS,
+        "system_card": sc,
         "widgets": clean,
     }
 

@@ -283,5 +283,101 @@ class TestOpenMeteoWeatherAndStore(unittest.TestCase):
             b.deinit()
 
 
+class TestModernSystemToolsAndSettings(unittest.TestCase):
+    def test_proc_diskstats_and_net_dev_io_rate_parsing(self):
+        from linux.modern_shell.sys_tools import IoRateTracker, parse_proc_diskstats, parse_proc_net_dev
+
+        disk_t1 = (
+            " 179 0 mmcblk0 100 0 2048 0 50 0 1024 0 0 0 0\n"
+            " 179 1 mmcblk0p1 50 0 1000 0 20 0 500 0 0 0 0\n"
+        )
+        disk_t2 = (
+            " 179 0 mmcblk0 200 0 6144 0 80 0 3072 0 0 0 0\n"
+            " 179 1 mmcblk0p1 90 0 3000 0 40 0 1500 0 0 0 0\n"
+        )
+        # Partitions (mmcblk0p1) are ignored so whole-disk sectors are not double-counted
+        self.assertEqual(parse_proc_diskstats(disk_t1), (2048 * 512, 1024 * 512))
+
+        net_t1 = "lo: 99999 0 0 0 0 0 0 0 99999 0 0 0 0 0 0 0\nwlan0: 10240 0 0 0 0 0 0 0 5120 0 0 0 0 0 0 0\n"
+        net_t2 = "lo: 99999 0 0 0 0 0 0 0 99999 0 0 0 0 0 0 0\nwlan0: 61440 0 0 0 0 0 0 0 25600 0 0 0 0 0 0 0\n"
+        self.assertEqual(parse_proc_net_dev(net_t1), (10240, 5120))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, "net"), exist_ok=True)
+            t_now = [100.0]
+            tracker = IoRateTracker(proc_root=tmp, now_fn=lambda: t_now[0])
+            with open(os.path.join(tmp, "diskstats"), "w") as f:
+                f.write(disk_t1)
+            with open(os.path.join(tmp, "net", "dev"), "w") as f:
+                f.write(net_t1)
+            s1 = tracker.sample()
+            self.assertEqual(s1["disk_total_mbs"], 0.0)
+
+            t_now[0] = 102.0  # 2 seconds elapsed
+            with open(os.path.join(tmp, "diskstats"), "w") as f:
+                f.write(disk_t2)
+            with open(os.path.join(tmp, "net", "dev"), "w") as f:
+                f.write(net_t2)
+            s2 = tracker.sample()
+            self.assertAlmostEqual(s2["disk_read_mbs"], 1.0, places=2)
+            self.assertAlmostEqual(s2["disk_write_mbs"], 0.5, places=2)
+            self.assertAlmostEqual(s2["net_rx_kbs"], 25.0, places=1)
+            self.assertAlmostEqual(s2["net_tx_kbs"], 10.0, places=1)
+
+    def test_system_card_config_persistence_and_serial_ssh_screenshot_guards(self):
+        from linux.modern_shell.sys_tools import (
+            SerialConsoleManager,
+            add_ssh_key,
+            capture_screenshot,
+            is_allowed_serial_port,
+            list_serial_ports,
+            remove_ssh_key,
+        )
+
+        with tempfile.TemporaryDirectory() as tmp:
+            # 1. System Card config persists cleanly in modern_layout.json
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            sc = st.update_system_card({"metrics": ["cpu", "disk_io"], "primary_ring": "io_throughput", "poll_ms": 1000})
+            self.assertEqual(sc["metrics"], ["cpu", "disk_io"])
+            self.assertEqual(sc["primary_ring"], "io_throughput")
+            self.assertEqual(sc["poll_ms"], 1000)
+
+            # 2. Serial port allowlist & enumeration
+            self.assertTrue(is_allowed_serial_port("/dev/ttyUSB0"))
+            self.assertTrue(is_allowed_serial_port("/dev/ttyACM1"))
+            self.assertFalse(is_allowed_serial_port("/etc/passwd"))
+            self.assertFalse(is_allowed_serial_port("/dev/ttyUSB0/../../etc/shadow"))
+            fake_dev = os.path.join(tmp, "dev")
+            os.makedirs(fake_dev, exist_ok=True)
+            open(os.path.join(fake_dev, "ttyUSB0"), "w").close()
+            open(os.path.join(fake_dev, "ttyACM0"), "w").close()
+            ports = list_serial_ports(dev_dir=fake_dev)
+            self.assertEqual(len(ports), 2)
+            sm = SerialConsoleManager(dev_dir=fake_dev)
+            self.assertFalse(sm.open("/etc/passwd")["ok"])
+
+            # 3. SSH authorized_keys validation + add/remove
+            bad_k = add_ssh_key("not-a-valid-key", home_dir=tmp)
+            self.assertFalse(bad_k["ok"])
+            ok_k = add_ssh_key("ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITestKey user@uconsole", home_dir=tmp)
+            self.assertTrue(ok_k["ok"])
+            self.assertEqual(len(ok_k["keys"]), 1)
+            rm_k = remove_ssh_key(0, home_dir=tmp)
+            self.assertTrue(rm_k["ok"])
+            self.assertEqual(len(rm_k["keys"]), 0)
+
+            # 4. Screenshot endpoint requires valid X-PinhOS-Token and saves PNG + mirror
+            from linux.modern_shell.server import make_handler
+            handler_cls = make_handler(st)
+            code401, _ = TestPerBootTokenEnforcementLiveServer()._dispatch(handler_cls, "POST", "/api/screenshot", body={})
+            self.assertEqual(code401, 401)
+            shot = capture_screenshot(repo_root=tmp, home_dir=tmp, run_dir=os.path.join(tmp, "run"))
+            self.assertTrue(shot["ok"])
+            self.assertTrue(os.path.isfile(shot["path"]))
+            self.assertTrue(os.path.isfile(os.path.join(tmp, ".tmp", "latest_modern_screenshot.png")))
+            b.deinit()
+
+
 if __name__ == "__main__":
     unittest.main()

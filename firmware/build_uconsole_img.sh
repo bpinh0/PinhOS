@@ -164,6 +164,7 @@ cp "${REPO_ROOT}/linux/systemd/pinhos-firstboot.service" "${WORK_MNT}/etc/system
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
+chmod 0644 "${WORK_MNT}"/etc/systemd/system/pinhos-*.service
 
 # Thin CLI wrappers in /usr/local/bin
 cat > "${WORK_MNT}/usr/local/bin/pinhos-ota" <<'EOF'
@@ -204,7 +205,7 @@ apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712
 
 apt-get update
 apt-get install --no-install-recommends -y \
-    labwc wlr-randr python3-gi gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
+    labwc wlr-randr grim python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
 apt-get install --no-install-recommends -y gir1.2-gtklayershell-0.1 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/*
