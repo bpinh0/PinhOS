@@ -1,0 +1,13 @@
+[Unit]
+Description=PinhOS Native ARM64 Plymouth Initramfs Finalizer (One-Shot)
+ConditionPathExists=/var/lib/pinhos/state/plymouth-init.pending
+After=local-fs.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'plymouth-set-default-theme -R pinhos && rm -f /var/lib/pinhos/state/plymouth-init.pending'
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

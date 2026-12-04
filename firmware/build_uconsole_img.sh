@@ -164,6 +164,7 @@ cp "${REPO_ROOT}/linux/systemd/pinhos-firstboot.service" "${WORK_MNT}/etc/system
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
+cp "${REPO_ROOT}/linux/systemd/pinhos-plymouth-init.service" "${WORK_MNT}/etc/systemd/system/"
 chmod 0644 "${WORK_MNT}"/etc/systemd/system/pinhos-*.service
 # Install PinhOS Plymouth boot splash theme (Issue #134)
 mkdir -p "${WORK_MNT}/usr/share/plymouth/themes/pinhos"
@@ -201,8 +202,9 @@ chmod 0755 \
     "${WORK_MNT}"/opt/pinhos/scripts/*.py \
     "${WORK_MNT}/opt/pinhos/linux/labwc/autostart"
 
-# Create first-boot pending marker in /var/lib/pinhos/state/firstboot.pending
+# Create first-boot & native Plymouth initramfs pending markers
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${WORK_MNT}/var/lib/pinhos/state/firstboot.pending"
+date -u +"%Y-%m-%dT%H:%M:%SZ" > "${WORK_MNT}/var/lib/pinhos/state/plymouth-init.pending"
 
 echo "[4/6] Running ARM64 chroot provisioning (kernel pin + apt packages + systemd)..."
 chroot "${WORK_MNT}" /bin/bash -euo pipefail -s "${PINHOS_USER}" <<'CHROOT_EOF'
@@ -212,9 +214,11 @@ export DEBIAN_FRONTEND=noninteractive
 # Pin custom CM5 kernel/firmware packages so apt never overwrites DSI/AXP228/audio drivers
 apt-mark hold clockworkpi-cm5-kernel linux-image-rpi-2712 linux-headers-rpi-2712 2>/dev/null || true
 
-# Use gzip for initramfs compression so qemu-aarch64-static never segfaults on multi-threaded zstd
-mkdir -p /etc/initramfs-tools/conf.d
-echo 'COMPRESS=gzip' > /etc/initramfs-tools/conf.d/pinhos-compress.conf
+# Skip update-initramfs inside qemu-aarch64-static chroot (avoids fc-cache/zstd QEMU segfaults);
+# pinhos-plymouth-init.service runs plymouth-set-default-theme -R pinhos natively on first ARM64 boot.
+if [ -f /etc/initramfs-tools/update-initramfs.conf ]; then
+    sed -i 's/^update_initramfs=.*/update_initramfs=no/' /etc/initramfs-tools/update-initramfs.conf
+fi
 
 apt-get update
 apt-get install --no-install-recommends -y \
@@ -222,6 +226,10 @@ apt-get install --no-install-recommends -y \
 apt-get install --no-install-recommends -y gir1.2-gtklayershell-0.1 2>/dev/null || true
 apt-get clean
 rm -rf /var/lib/apt/lists/*
+
+if [ -f /etc/initramfs-tools/update-initramfs.conf ]; then
+    sed -i 's/^update_initramfs=.*/update_initramfs=yes/' /etc/initramfs-tools/update-initramfs.conf
+fi
 
 # Ensure unprivileged PinhOS user exists with default password '1234' & hardware/sudo groups
 if ! id "${PINHOS_USER}" >/dev/null 2>&1; then
@@ -253,10 +261,11 @@ systemctl enable getty@tty2.service 2>/dev/null || true
 # Boot straight into MODERN desktop (graphical Obsidian Amber First-Boot Wizard reads firstboot.pending)
 systemctl disable pinhos-firstboot.service 2>/dev/null || true
 systemctl enable pinhos-uconsole-modern.service
+systemctl enable pinhos-plymouth-init.service
 
-# Activate PinhOS Plymouth boot splash & configure quiet kernel boot parameters (Issue #134)
+# Set default PinhOS Plymouth theme (initramfs rebuilt natively on first ARM64 boot by pinhos-plymouth-init.service)
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
-    plymouth-set-default-theme -R pinhos 2>/dev/null || plymouth-set-default-theme pinhos || true
+    plymouth-set-default-theme pinhos || true
 fi
 for CMDLINE in /boot/firmware/cmdline.txt /boot/cmdline.txt; do
     if [ -f "${CMDLINE}" ]; then
