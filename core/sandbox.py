@@ -610,7 +610,7 @@ class ResourceTracker:
 class AppContext:
     """Runtime context passed to sandboxed `main(ctx)` entry points."""
 
-    def __init__(self, meta, board=None, config=None, swap=None, logger=None, tracker=None, args=None, theme=None, ui=None):
+    def __init__(self, meta, board=None, config=None, swap=None, logger=None, tracker=None, args=None, theme=None, ui=None, open_url_fn=None):
         self.meta = meta
         self.app_id = meta.get("id", "unknown")
         self.board = board
@@ -620,6 +620,7 @@ class AppContext:
         self.theme = theme
         self.ui = ui
         self._tracker = tracker
+        self._open_url_fn = open_url_fn
         self.args = args or {}
 
     def open(self, file, mode="r", *args, **kwargs):
@@ -656,6 +657,18 @@ class AppContext:
             except Exception:
                 pass
         return None
+
+    def open_url(self, url):
+        """Launch an https:// URL via the host's allowlisted media/browser bridge (Linux/MODERN only)."""
+        if self._open_url_fn is not None:
+            return self._open_url_fn(url)
+        if self.board is not None and hasattr(self.board, "has_capability") and self.board.has_capability("is_linux_host"):
+            try:
+                from linux.modern_shell.sys_tools import open_url_safe
+                return open_url_safe(url)
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+        return {"ok": False, "error": "open_url not supported on this target"}
 
     def yield_(self, step_web=True):
         """Cooperative yield for long-running tools: feeds hardware WDT, steps PWM audio, and steps WebPortal."""

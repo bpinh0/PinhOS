@@ -510,6 +510,40 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             ok_b, _ = validate_open_url(bad_u, which_fn=lambda b: "/usr/bin/chromium")
             self.assertFalse(ok_b, f"Should reject {bad_u!r}")
 
+        # 5. Real apps/youtube_app.py passes linter, runs on uConsole via ctx.open_url, and guards PicoCalc
+        yt_path = os.path.join(REPO_ROOT, "apps", "youtube_app.py")
+        yt_lint_u = lint_sideloaded_app(yt_path, board_id="uconsole", is_linux=True)
+        self.assertTrue(yt_lint_u["ok"], yt_lint_u["errors"])
+        self.assertTrue(yt_lint_u["compatible"])
+        yt_lint_p = lint_sideloaded_app(yt_path, board_id="picocalc", is_linux=False)
+        self.assertFalse(yt_lint_p["compatible"])
+
+        from apps import youtube_app
+        from boards.picocalc import PicoCalcBoard
+        from core.sandbox import AppContext
+
+        pico = PicoCalcBoard({"virtual_only": True})
+        pico.init()
+        res_p = youtube_app.main(AppContext(youtube_app.APP_META, board=pico))
+        self.assertFalse(res_p["ok"])
+        self.assertEqual(res_p["reason"], "unsupported_target")
+
+        ucon = UConsoleBoard({"virtual_only": True})
+        ucon.init()
+        keys = ["DOWN", "ENTER", "ESC"]
+        ucon.poll_key = lambda: keys.pop(0) if keys else "ESC"
+        opened = []
+        ctx_u = AppContext(
+            youtube_app.APP_META,
+            board=ucon,
+            open_url_fn=lambda u: (opened.append(u) or {"ok": True, "url": u}),
+        )
+        res_u = youtube_app.main(ctx_u)
+        self.assertTrue(res_u["ok"])
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].startswith("https://www.youtube.com/"))
+        ucon.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()
