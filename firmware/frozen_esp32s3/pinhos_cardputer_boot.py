@@ -8,6 +8,9 @@ import os
 import sys
 import time
 
+FW_VERSION = "1.0.3-build-03122026"
+FROZEN_CORE = True
+
 for _p in ("/", "/sd", "/sd/pinhos", ".frozen"):
     if _p == ".frozen" and _p not in sys.path:
         continue

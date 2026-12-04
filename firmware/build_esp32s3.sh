@@ -51,19 +51,33 @@ if [ ! -x "${MPY_DIR}/mpy-cross/build/mpy-cross" ]; then
     make -C "${MPY_DIR}/mpy-cross" -j"$(nproc)"
 fi
 
-# 4. Stage frozen PinhOS Core OS packages + Cardputer-Adv boot entry
+# 4. Stage frozen PinhOS Core OS packages + Cardputer-Adv boot entry (Refs #114)
+FROZEN_COMMON="${SCRIPT_DIR}/frozen_common.txt"
+if [ ! -f "${FROZEN_COMMON}" ]; then
+    echo "[ERROR] Missing shared frozen manifest: ${FROZEN_COMMON}"
+    exit 1
+fi
 STAGE_DIR="${BUILD_ROOT}/frozen_stage"
 rm -rf "${STAGE_DIR}"
 mkdir -p "${STAGE_DIR}"
 cp -f "${REPO_ROOT}/main.py" "${STAGE_DIR}/_pinhos_main.py"
 cp -f "${SCRIPT_DIR}/frozen/pinhos_installer.py" "${STAGE_DIR}/pinhos_installer.py"
 cp -f "${SCRIPT_DIR}/frozen_esp32s3/pinhos_cardputer_boot.py" "${STAGE_DIR}/main.py"
-for pkg in boards core ui net web; do
-    mkdir -p "${STAGE_DIR}/${pkg}"
-    cp -f "${REPO_ROOT}/${pkg}/"*.py "${STAGE_DIR}/${pkg}/"
-done
-# Exclude PicoCalc-only RP2350 Viper module from ESP32-S3 build
-rm -f "${STAGE_DIR}/boards/_audio_viper.py" "${STAGE_DIR}/boards/picocalc.py"
+while IFS= read -r rel || [ -n "${rel}" ]; do
+    rel="${rel%$'\r'}"
+    case "${rel}" in
+        ""|\#*) continue ;;
+    esac
+    if [ ! -f "${REPO_ROOT}/${rel}" ]; then
+        echo "[ERROR] Frozen module listed in frozen_common.txt not found: ${rel}"
+        exit 1
+    fi
+    mkdir -p "${STAGE_DIR}/$(dirname "${rel}")"
+    cp -f "${REPO_ROOT}/${rel}" "${STAGE_DIR}/${rel}"
+done < "${FROZEN_COMMON}"
+# Stage ESP32-S3 Cardputer-Adv board-specific driver only
+mkdir -p "${STAGE_DIR}/boards"
+cp -f "${REPO_ROOT}/boards/cardputer_adv.py" "${STAGE_DIR}/boards/cardputer_adv.py"
 
 MANIFEST_FILE="${BUILD_ROOT}/manifest_cardputer_adv.py"
 cat > "${MANIFEST_FILE}" <<EOF

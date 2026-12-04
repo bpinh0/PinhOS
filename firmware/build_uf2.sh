@@ -48,13 +48,31 @@ cp -f "${FROZEN_DIR}/_boot.py" "${RP2_MODS}/_boot.py"
 cp -f "${FROZEN_DIR}/pinhos_boot.py" "${RP2_MODS}/pinhos_boot.py"
 cp -f "${FROZEN_DIR}/pinhos_installer.py" "${RP2_MODS}/pinhos_installer.py"
 
-# Freeze PinhOS Core OS modules into QSPI XIP Flash (~150-200 KB SRAM reclaimed; Refs #72, #96)
+# Freeze PinhOS Core OS modules into QSPI XIP Flash (~150-200 KB SRAM reclaimed; Refs #72, #96, #114)
+FROZEN_COMMON="${SCRIPT_DIR}/frozen_common.txt"
+if [ ! -f "${FROZEN_COMMON}" ]; then
+    echo "[ERROR] Missing shared frozen manifest: ${FROZEN_COMMON}"
+    exit 1
+fi
 cp -f "${REPO_ROOT}/main.py" "${RP2_MODS}/_pinhos_main.py"
-for pkg in boards core ui net web; do
-    mkdir -p "${RP2_MODS}/${pkg}"
-    cp -f "${REPO_ROOT}/${pkg}/"*.py "${RP2_MODS}/${pkg}/"
+while IFS= read -r rel || [ -n "${rel}" ]; do
+    rel="${rel%$'\r'}"
+    case "${rel}" in
+        ""|\#*) continue ;;
+    esac
+    if [ ! -f "${REPO_ROOT}/${rel}" ]; then
+        echo "[ERROR] Frozen module listed in frozen_common.txt not found: ${rel}"
+        exit 1
+    fi
+    mkdir -p "${RP2_MODS}/$(dirname "${rel}")"
+    cp -f "${REPO_ROOT}/${rel}" "${RP2_MODS}/${rel}"
+done < "${FROZEN_COMMON}"
+# Stage RP2350 PicoCalc board-specific drivers (never shared with other MCU/Linux targets)
+for drv in boards/picocalc.py boards/_audio_viper.py boards/generic_spi.py; do
+    mkdir -p "${RP2_MODS}/$(dirname "${drv}")"
+    cp -f "${REPO_ROOT}/${drv}" "${RP2_MODS}/${drv}"
 done
-echo "[PinhOS UF2] Frozen core packages staged: _pinhos_main + boards/ core/ ui/ net/ web/ + pinhos_boot + pinhos_installer"
+echo "[PinhOS UF2] Frozen core staged from frozen_common.txt + RP2350 drivers + pinhos_boot + pinhos_installer"
 
 # 5b. Hook ports/rp2/main.c so pinhos_boot.py runs AFTER mp_usbd_init() with Ctrl-C active
 RP2_MAIN_C="${BUILD_ROOT}/micropython/ports/rp2/main.c"

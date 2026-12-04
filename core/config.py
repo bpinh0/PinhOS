@@ -37,11 +37,11 @@ CANONICAL_SUBDIRS = (
 
 DEFAULT_VERSION_MANIFEST = {
     "name": "PinhOS",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "phase": "5.1",
     "codename": "Core UI, Theme v2 & RTC",
-    "build_timestamp": "2026-11-24T11:55:00Z",
-    "build_id": "20261124.1",
+    "build_timestamp": "2026-12-04T11:10:00Z",
+    "build_id": "20261204.1",
     "arch": "armv7emsp",
     "mcu": "RP2350",
     "sram_kb": 520,

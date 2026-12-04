@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
-    Stamp PinhOS release metadata (version, build_id, UTC build_timestamp) atomically
-    into version.json and synchronized source literals before tagging/deploying (Refs #25).
+    Stamp PinhOS release metadata (version, build_id, UTC build_timestamp, optional
+    firmware_version) atomically into version.json, core/config.py, and both MCU
+    frozen boot entries before tagging/deploying (Refs #25, #114).
 .EXAMPLE
-    .\scripts\stamp_release.ps1 -Version "1.0.0-alpha.4.2"
-    .\scripts\stamp_release.ps1 -Version "1.0.0-alpha.4.2" -BuildSeq 2 -CreateTag
+    .\scripts\stamp_release.ps1 -Version "1.2.0"
+    .\scripts\stamp_release.ps1 -Version "1.2.0" -FirmwareVersion "1.0.4-build-12122026" -CreateTag
 #>
 param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^\d+\.\d+\.\d+([-.][A-Za-z0-9.]+)?$')]
     [string]$Version,
+    [string]$FirmwareVersion = "",
     [int]$BuildSeq = 0,
     [switch]$CreateTag,
     [switch]$DryRun
@@ -49,9 +51,12 @@ $updatedJson = $rawJson `
     -replace '("build_id"\s*:\s*")[^"]+(")', "`${1}$newBuildId`${2}" `
     -replace '("build_timestamp"\s*:\s*")[^"]+(")', "`${1}$isoUtc`${2}"
 
+if ($FirmwareVersion -ne "") {
+    $updatedJson = $updatedJson -replace '("firmware_version"\s*:\s*")[^"]+(")', "`${1}$FirmwareVersion`${2}"
+}
+
 # Files that carry fallback/display version strings
 $SyncFiles = @(
-    "core\config.py",
     "tests\selftest.py",
     "picocalc.ps1",
     "web\server.py",
@@ -66,6 +71,34 @@ if ($DryRun) {
 
 [System.IO.File]::WriteAllText($ManifestPath, $updatedJson, (New-Object System.Text.UTF8Encoding($false)))
 Write-Host "  [OK] version.json" -ForegroundColor Green
+
+# Explicitly stamp DEFAULT_VERSION_MANIFEST in core/config.py
+$configPath = Join-Path $RepoRoot "core\config.py"
+if (Test-Path $configPath) {
+    $cfgTxt = Get-Content $configPath -Raw
+    $cfgTxt = $cfgTxt `
+        -replace '("version"\s*:\s*")[^"]+(")', "`${1}$Version`${2}" `
+        -replace '("build_id"\s*:\s*")[^"]+(")', "`${1}$newBuildId`${2}" `
+        -replace '("build_timestamp"\s*:\s*")[^"]+(")', "`${1}$isoUtc`${2}"
+    [System.IO.File]::WriteAllText($configPath, $cfgTxt, (New-Object System.Text.UTF8Encoding($false)))
+    Write-Host "  [OK] core\config.py" -ForegroundColor Green
+}
+
+# Stamp both MCU frozen boot version literals when -FirmwareVersion is supplied (Refs #114)
+if ($FirmwareVersion -ne "") {
+    $rp2Boot = Join-Path $RepoRoot "firmware\frozen\pinhos_boot.py"
+    if (Test-Path $rp2Boot) {
+        $rp2Txt = (Get-Content $rp2Boot -Raw) -replace '(UF2_VERSION\s*=\s*")[^"]+(")', "`${1}$FirmwareVersion`${2}"
+        [System.IO.File]::WriteAllText($rp2Boot, $rp2Txt, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "  [OK] firmware\frozen\pinhos_boot.py (UF2_VERSION=$FirmwareVersion)" -ForegroundColor Green
+    }
+    $espBoot = Join-Path $RepoRoot "firmware\frozen_esp32s3\pinhos_cardputer_boot.py"
+    if (Test-Path $espBoot) {
+        $espTxt = (Get-Content $espBoot -Raw) -replace '(FW_VERSION\s*=\s*")[^"]+(")', "`${1}$FirmwareVersion`${2}"
+        [System.IO.File]::WriteAllText($espBoot, $espTxt, (New-Object System.Text.UTF8Encoding($false)))
+        Write-Host "  [OK] firmware\frozen_esp32s3\pinhos_cardputer_boot.py (FW_VERSION=$FirmwareVersion)" -ForegroundColor Green
+    }
+}
 
 $escapedOld = [regex]::Escape($oldVer)
 foreach ($rel in $SyncFiles) {
@@ -84,6 +117,10 @@ $check = (Get-Content $ManifestPath -Raw) | ConvertFrom-Json
 if ($check.version -ne $Version -or $check.build_id -ne $newBuildId) {
     throw "Post-stamp verification failed for version.json"
 }
+
+Write-Host "[stamp_release] Next: regenerate OTA manifest & verify parity:" -ForegroundColor Cyan
+Write-Host "  python3 scripts/gen_ota_manifest.py" -ForegroundColor DarkGray
+Write-Host "  python3 scripts/check_parity.py" -ForegroundColor DarkGray
 
 if ($CreateTag) {
     $tagName = "v$Version"
