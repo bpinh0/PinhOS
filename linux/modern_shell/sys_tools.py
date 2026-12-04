@@ -1,0 +1,481 @@
+"""
+PinhOS MODERN System, I/O, Network, SSH, Serial (COM/LNK) & Screenshot Helpers
+(linux/modern_shell/sys_tools.py)
+Strictly isolated under linux/modern_shell/ (zero MCU firmware/SRAM footprint).
+Every external command uses parameterized argv (never shell=True) and degrades
+gracefully on dev/offline hosts when Linux tools (nmcli/systemctl/grim/ttyUSB*)
+are absent.
+"""
+
+import glob
+import os
+import re
+import shutil
+import struct
+import subprocess
+import time
+import zlib
+
+# Allowlisted serial device prefixes (blocks arbitrary file access)
+ALLOWED_SERIAL_PREFIXES = (
+    "/dev/ttyUSB",
+    "/dev/ttyACM",
+    "/dev/ttyAMA",
+    "/dev/ttyS",
+    "/dev/serial/by-id/",
+)
+
+VALID_BAUD_RATES = (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600)
+VALID_FRAMINGS = ("8N1", "8E1", "8O1", "7E1")
+VALID_SSH_KEY_PREFIXES = (
+    "ssh-ed25519 ",
+    "ssh-rsa ",
+    "ecdsa-sha2-nistp256 ",
+    "ecdsa-sha2-nistp384 ",
+    "ecdsa-sha2-nistp521 ",
+    "sk-ssh-ed25519@openssh.com ",
+)
+
+_DISK_WHOLE_RE = re.compile(r"^(mmcblk\d+|nvme\d+n\d+|sd[a-z]+|vd[a-z]+)$")
+
+
+# ---------------------------------------------------------------------------
+# 1. /proc/diskstats & /proc/net/dev Real-Time I/O Rate Tracker
+# ---------------------------------------------------------------------------
+def parse_proc_diskstats(text):
+    """Parse /proc/diskstats text into total (read_bytes, write_bytes) across whole disks."""
+    read_sectors = 0
+    write_sectors = 0
+    for line in str(text or "").splitlines():
+        parts = line.split()
+        if len(parts) < 10:
+            continue
+        dev = parts[2]
+        if not _DISK_WHOLE_RE.match(dev):
+            continue
+        try:
+            read_sectors += int(parts[5])
+            write_sectors += int(parts[9])
+        except Exception:
+            pass
+    return read_sectors * 512, write_sectors * 512
+
+
+def parse_proc_net_dev(text):
+    """Parse /proc/net/dev text into total (rx_bytes, tx_bytes) across non-loopback interfaces."""
+    rx_total = 0
+    tx_total = 0
+    for line in str(text or "").splitlines():
+        if ":" not in line:
+            continue
+        iface, rest = line.split(":", 1)
+        iface = iface.strip()
+        if not iface or iface == "lo":
+            continue
+        parts = rest.split()
+        if len(parts) < 10:
+            continue
+        try:
+            rx_total += int(parts[0])
+            tx_total += int(parts[8])
+        except Exception:
+            pass
+    return rx_total, tx_total
+
+
+class IoRateTracker:
+    """Computes live Disk MB/s and Network KB/s deltas from /proc."""
+
+    def __init__(self, proc_root="/proc", now_fn=None):
+        self.proc_root = proc_root
+        self.now_fn = now_fn or time.monotonic
+        self._prev_ts = None
+        self._prev_disk = None
+        self._prev_net = None
+
+    def _read_text(self, rel):
+        try:
+            with open(os.path.join(self.proc_root, rel), "r", encoding="utf-8", errors="ignore") as f:
+                return f.read()
+        except Exception:
+            return ""
+
+    def sample(self):
+        now = float(self.now_fn())
+        disk = parse_proc_diskstats(self._read_text("diskstats"))
+        net = parse_proc_net_dev(self._read_text("net/dev"))
+        out = {
+            "disk_read_mbs": 0.0,
+            "disk_write_mbs": 0.0,
+            "disk_total_mbs": 0.0,
+            "net_rx_kbs": 0.0,
+            "net_tx_kbs": 0.0,
+            "net_total_kbs": 0.0,
+        }
+        if self._prev_ts is not None and now > self._prev_ts:
+            dt = now - self._prev_ts
+            dr = max(0, disk[0] - self._prev_disk[0]) / (1024.0 * 1024.0) / dt
+            dw = max(0, disk[1] - self._prev_disk[1]) / (1024.0 * 1024.0) / dt
+            nr = max(0, net[0] - self._prev_net[0]) / 1024.0 / dt
+            nt = max(0, net[1] - self._prev_net[1]) / 1024.0 / dt
+            out = {
+                "disk_read_mbs": round(dr, 2),
+                "disk_write_mbs": round(dw, 2),
+                "disk_total_mbs": round(dr + dw, 2),
+                "net_rx_kbs": round(nr, 1),
+                "net_tx_kbs": round(nt, 1),
+                "net_total_kbs": round(nr + nt, 1),
+            }
+        self._prev_ts = now
+        self._prev_disk = disk
+        self._prev_net = net
+        return out
+
+
+# ---------------------------------------------------------------------------
+# 2. Subprocess Helper
+# ---------------------------------------------------------------------------
+def _default_run(argv, timeout=15):
+    try:
+        cp = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        return cp.returncode, cp.stdout or "", cp.stderr or ""
+    except FileNotFoundError:
+        return 127, "", f"Command not found: {argv[0]}"
+    except Exception as exc:
+        return 1, "", str(exc)
+
+
+# ---------------------------------------------------------------------------
+# 3. Network & Wi-Fi (nmcli)
+# ---------------------------------------------------------------------------
+def wifi_scan(runner=None):
+    run = runner or _default_run
+    rc, out, err = run(["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY,ACTIVE", "dev", "wifi", "list"], timeout=15)
+    if rc != 0:
+        return {"ok": False, "networks": [], "error": (err.strip() or "nmcli unavailable (dev/offline)")}
+    seen = {}
+    for line in out.splitlines():
+        parts = line.split(":")
+        if len(parts) < 4:
+            continue
+        ssid = parts[0].strip()
+        if not ssid:
+            continue
+        try:
+            sig = int(parts[1])
+        except Exception:
+            sig = 0
+        sec = parts[2].strip() or "OPEN"
+        active = parts[3].strip().lower() == "yes"
+        prev = seen.get(ssid)
+        if prev is None or sig > prev["signal"] or active:
+            seen[ssid] = {"ssid": ssid, "signal": sig, "security": sec, "active": active}
+    nets = sorted(seen.values(), key=lambda x: (not x["active"], -x["signal"], x["ssid"]))
+    return {"ok": True, "networks": nets}
+
+
+def wifi_connect(ssid, password="", runner=None):
+    s = str(ssid or "").strip()
+    if not s or len(s) > 64:
+        return {"ok": False, "error": "Invalid SSID"}
+    run = runner or _default_run
+    argv = ["nmcli", "dev", "wifi", "connect", s]
+    if password:
+        argv.extend(["password", str(password)])
+    rc, out, err = run(argv, timeout=25)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "Connection failed")[-200:]}
+    return {"ok": True, "ssid": s, "message": out.strip() or f"Connected to {s}"}
+
+
+def wifi_disconnect(runner=None):
+    run = runner or _default_run
+    rc, out, err = run(["nmcli", "dev", "disconnect", "wlan0"], timeout=15)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "Disconnect failed")[-200:]}
+    return {"ok": True, "message": out.strip() or "Disconnected"}
+
+
+def wifi_forget(ssid, runner=None):
+    s = str(ssid or "").strip()
+    if not s:
+        return {"ok": False, "error": "SSID required"}
+    run = runner or _default_run
+    rc, out, err = run(["nmcli", "connection", "delete", "id", s], timeout=15)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "Forget failed")[-200:]}
+    return {"ok": True, "message": f"Forgot {s}"}
+
+
+# ---------------------------------------------------------------------------
+# 4. SSH & Remote Access
+# ---------------------------------------------------------------------------
+def _authorized_keys_path(home_dir=None):
+    base = home_dir or os.path.expanduser("~")
+    return os.path.join(base, ".ssh", "authorized_keys")
+
+
+def list_ssh_keys(home_dir=None):
+    p = _authorized_keys_path(home_dir)
+    keys = []
+    if not os.path.isfile(p):
+        return keys
+    try:
+        with open(p, "r", encoding="utf-8", errors="ignore") as f:
+            for idx, raw in enumerate(f):
+                line = raw.strip()
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split()
+                ktype = parts[0] if parts else "key"
+                comment = parts[2] if len(parts) >= 3 else f"key-{idx + 1}"
+                preview = (parts[1][:18] + "...") if len(parts) >= 2 else ""
+                keys.append({"index": len(keys), "type": ktype, "comment": comment, "preview": preview})
+    except Exception:
+        pass
+    return keys
+
+
+def add_ssh_key(pubkey, home_dir=None):
+    key = str(pubkey or "").strip()
+    if not key or "\n" in key or "\r" in key:
+        return {"ok": False, "error": "Provide a single-line SSH public key"}
+    if not any(key.startswith(pfx) for pfx in VALID_SSH_KEY_PREFIXES):
+        return {"ok": False, "error": "Unsupported SSH key format (expected ssh-ed25519 / ssh-rsa / ecdsa)"}
+    p = _authorized_keys_path(home_dir)
+    os.makedirs(os.path.dirname(p), exist_ok=True)
+    try:
+        os.chmod(os.path.dirname(p), 0o700)
+    except Exception:
+        pass
+    with open(p, "a", encoding="utf-8") as f:
+        f.write(key + "\n")
+    try:
+        os.chmod(p, 0o600)
+    except Exception:
+        pass
+    return {"ok": True, "keys": list_ssh_keys(home_dir)}
+
+
+def remove_ssh_key(index, home_dir=None):
+    p = _authorized_keys_path(home_dir)
+    if not os.path.isfile(p):
+        return {"ok": False, "error": "authorized_keys not found"}
+    try:
+        idx = int(index)
+    except Exception:
+        return {"ok": False, "error": "Invalid key index"}
+    with open(p, "r", encoding="utf-8", errors="ignore") as f:
+        lines = [ln.strip() for ln in f if ln.strip() and not ln.strip().startswith("#")]
+    if idx < 0 or idx >= len(lines):
+        return {"ok": False, "error": "Key index out of range"}
+    lines.pop(idx)
+    with open(p, "w", encoding="utf-8") as f:
+        for ln in lines:
+            f.write(ln + "\n")
+    try:
+        os.chmod(p, 0o600)
+    except Exception:
+        pass
+    return {"ok": True, "keys": list_ssh_keys(home_dir)}
+
+
+def ssh_status(user="pinhos", ip="127.0.0.1", home_dir=None, runner=None):
+    run = runner or _default_run
+    rc_a, _, _ = run(["systemctl", "is-active", "--quiet", "ssh"], timeout=5)
+    if rc_a == 127:
+        active = False
+        enabled = False
+    else:
+        if rc_a != 0:
+            rc_a, _, _ = run(["systemctl", "is-active", "--quiet", "sshd"], timeout=5)
+        active = rc_a == 0
+        rc_e, _, _ = run(["systemctl", "is-enabled", "--quiet", "ssh"], timeout=5)
+        enabled = rc_e == 0
+    return {
+        "ok": True,
+        "active": active,
+        "enabled": enabled,
+        "connect_cmd": f"ssh {user}@{ip}",
+        "keys": list_ssh_keys(home_dir),
+    }
+
+
+def ssh_toggle(enable, runner=None):
+    run = runner or _default_run
+    action = ["enable", "--now", "ssh"] if enable else ["disable", "--now", "ssh"]
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    argv = (["systemctl"] if is_root else ["sudo", "-n", "systemctl"]) + action
+    rc, out, err = run(argv, timeout=15)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "systemctl ssh toggle failed")[-200:]}
+    return {"ok": True, "active": bool(enable)}
+
+
+# ---------------------------------------------------------------------------
+# 5. COM / Serial Console (LNK Parity)
+# ---------------------------------------------------------------------------
+def is_allowed_serial_port(port):
+    p = str(port or "").strip()
+    if not p or ".." in p or "\n" in p or "\r" in p:
+        return False
+    return any(p.startswith(pfx) for pfx in ALLOWED_SERIAL_PREFIXES)
+
+
+def list_serial_ports(dev_dir="/dev"):
+    """Enumerate available USB/ACM/UART serial devices safely."""
+    found = []
+    seen = set()
+    patterns = ("ttyUSB*", "ttyACM*", "ttyAMA*")
+    for pat in patterns:
+        for path in sorted(glob.glob(os.path.join(dev_dir, pat))):
+            norm = path.replace("\\", "/")
+            if norm not in seen:
+                seen.add(norm)
+                found.append({"port": norm, "label": os.path.basename(norm)})
+    return found
+
+
+class SerialConsoleManager:
+    """Lightweight non-blocking serial session manager for MODERN LNK parity."""
+
+    def __init__(self, dev_dir="/dev"):
+        self.dev_dir = dev_dir
+        self._ser = None
+        self._port = None
+        self._baud = 115200
+        self._framing = "8N1"
+        self._buffer = []
+
+    def status(self):
+        return {
+            "connected": self._ser is not None,
+            "port": self._port,
+            "baud": self._baud,
+            "framing": self._framing,
+            "ports": list_serial_ports(self.dev_dir),
+            "baud_rates": list(VALID_BAUD_RATES),
+            "framings": list(VALID_FRAMINGS),
+        }
+
+    def open(self, port, baud=115200, framing="8N1"):
+        p = str(port or "").strip()
+        if not is_allowed_serial_port(p):
+            return {"ok": False, "error": f"Serial port not allowed: {p!r}"}
+        try:
+            b = int(baud)
+        except Exception:
+            b = 115200
+        if b not in VALID_BAUD_RATES:
+            return {"ok": False, "error": f"Unsupported baud rate: {b}"}
+        fr = str(framing or "8N1").strip().upper()
+        if fr not in VALID_FRAMINGS:
+            return {"ok": False, "error": f"Unsupported framing: {fr}"}
+        self.close()
+        if not os.path.exists(p):
+            return {"ok": False, "error": f"Port not found: {p}"}
+        try:
+            import serial  # type: ignore
+            bytesize = 7 if fr[0] == "7" else 8
+            parity = {"N": "N", "E": "E", "O": "O"}.get(fr[1], "N")
+            self._ser = serial.Serial(p, baudrate=b, bytesize=bytesize, parity=parity, stopbits=1, timeout=0)
+            self._port = p
+            self._baud = b
+            self._framing = fr
+            self._buffer = [f"[COM] Connected to {p} @ {b} {fr}"]
+            return {"ok": True, "port": p, "baud": b, "framing": fr}
+        except ImportError:
+            return {"ok": False, "error": "pyserial not installed (run: sudo apt install python3-serial)"}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def send(self, text, append_crlf=True):
+        if self._ser is None:
+            return {"ok": False, "error": "No active serial session"}
+        payload = str(text or "") + ("\r\n" if append_crlf else "")
+        try:
+            self._ser.write(payload.encode("utf-8", errors="replace"))
+            self._buffer.append("> " + str(text or ""))
+            return {"ok": True}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def read(self):
+        if self._ser is not None:
+            try:
+                waiting = getattr(self._ser, "in_waiting", 0)
+                if waiting:
+                    chunk = self._ser.read(min(4096, waiting)).decode("utf-8", errors="replace")
+                    if chunk:
+                        self._buffer.append(chunk)
+            except Exception as exc:
+                self._buffer.append(f"[COM ERR] {exc}")
+        out = "\n".join(self._buffer[-80:])
+        return {"ok": True, "connected": self._ser is not None, "port": self._port, "output": out}
+
+    def close(self):
+        if self._ser is not None:
+            try:
+                self._ser.close()
+            except Exception:
+                pass
+        self._ser = None
+        self._port = None
+        return {"ok": True, "connected": False}
+
+
+# ---------------------------------------------------------------------------
+# 6. Built-In Screenshot Capture (grim + deterministic agy mirror)
+# ---------------------------------------------------------------------------
+def _write_fallback_png(path, width=320, height=180):
+    """Write a minimal valid solid-obsidian PNG when grim/GUI capture is unavailable in headless dev."""
+    raw_row = b"\x00" + (b"\x14\x16\x1b" * width)
+    raw = raw_row * height
+
+    def _chunk(ctype, data):
+        crc = zlib.crc32(ctype + data) & 0xFFFFFFFF
+        return struct.pack(">I", len(data)) + ctype + data + struct.pack(">I", crc)
+
+    ihdr = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    png = b"\x89PNG\r\n\x1a\n" + _chunk(b"IHDR", ihdr) + _chunk(b"IDAT", zlib.compress(raw, 6)) + _chunk(b"IEND", b"")
+    with open(path, "wb") as f:
+        f.write(png)
+
+
+def capture_screenshot(repo_root=None, home_dir=None, run_dir="/run/pinhos", runner=None):
+    """
+    Capture Wayland/labwc screen via `grim` (fallback to valid PNG in headless dev),
+    saving to ~/Pictures/Screenshots/ and mirroring to /run/pinhos/latest_screenshot.png
+    and <repo>/.tmp/latest_modern_screenshot.png.
+    """
+    home = home_dir or os.path.expanduser("~")
+    shots_dir = os.path.join(home, "Pictures", "Screenshots")
+    os.makedirs(shots_dir, exist_ok=True)
+    ts = time.strftime("%Y%m%d-%H%M%S", time.localtime())
+    dst = os.path.join(shots_dir, f"pinhos-{ts}.png")
+
+    run = runner or _default_run
+    method = "fallback"
+    if shutil.which("grim"):
+        rc, _, _ = run(["grim", dst], timeout=10)
+        if rc == 0 and os.path.isfile(dst) and os.path.getsize(dst) > 0:
+            method = "grim"
+
+    if method != "grim":
+        _write_fallback_png(dst)
+
+    mirrors = []
+    for m_path in (
+        os.path.join(run_dir, "latest_screenshot.png") if run_dir else "",
+        os.path.join(repo_root, ".tmp", "latest_modern_screenshot.png") if repo_root else "",
+    ):
+        if not m_path:
+            continue
+        try:
+            os.makedirs(os.path.dirname(m_path), exist_ok=True)
+            shutil.copy2(dst, m_path)
+            mirrors.append(m_path)
+        except Exception:
+            pass
+
+    return {"ok": True, "path": dst, "method": method, "mirrors": mirrors}

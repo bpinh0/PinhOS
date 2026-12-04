@@ -311,3 +311,15 @@ sudo pinhos-ota rollback                                # Manually restore /var/
 
 `pinhos-ota apply` verifies SHA-256 before extraction, blocks tar path traversal, stages into `/var/lib/pinhos/ota/staging`, snapshots `/opt/pinhos` -> `/var/lib/pinhos/ota/prev`, swaps `/opt/pinhos` atomically (never touching `/etc/pinhos`, `/var/lib/pinhos`, or `/home/<user>`), restarts the active service, and **automatically rolls back** if the post-swap health check fails.
 
+### 7.4 Optional Debian Packages for Screenshots & COM/Serial (`LNK` Parity)
+
+The single-image builder (`firmware/build_uconsole_img.sh`) installs these automatically; on existing systems you can add them anytime:
+
+```bash
+sudo apt-get install -y grim python3-serial
+```
+
+- **`grim`** enables Wayland/`labwc` screenshot capture via `PrintScreen`, `Ctrl+Shift+S`, the top-bar camera button, or `POST /api/screenshot` (saving timestamped PNGs to `~/Pictures/Screenshots/` and mirroring to `/run/pinhos/latest_screenshot.png`).
+- **`python3-serial`** powers the interactive **Settings → COM / Serial Console** (`LNK` parity for `/dev/ttyUSB*` and `/dev/ttyACM*` devices at `9600–921600` baud).
+
+
