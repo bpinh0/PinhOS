@@ -299,9 +299,11 @@ class TestLinuxOtaAtomicApplyAndRollback(unittest.TestCase):
             self.assertTrue(st.rollback_ota_update()["ok"])
             self.assertEqual(invoked, ["apt-apply", "apply", "rollback"])
 
-        # Verify OnFailure fallback unit + scoped sudoers rule exist in repo
+        # Verify OnFailure fallback unit + no Plymouth deadlock + scoped sudoers rule exist in repo
         with open(os.path.join(REPO_ROOT, "linux", "systemd", "pinhos-uconsole-modern.service"), "r", encoding="utf-8") as f:
-            self.assertIn("OnFailure=pinhos-uconsole-fallback.service", f.read())
+            mod_svc = f.read()
+        self.assertIn("OnFailure=pinhos-uconsole-fallback.service", mod_svc)
+        self.assertNotIn("plymouth-quit-wait.service", mod_svc)
         self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, "linux", "systemd", "pinhos-uconsole-fallback.service")))
         with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:
             img_sh = f.read()
