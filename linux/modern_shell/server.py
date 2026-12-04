@@ -9,6 +9,7 @@ as GUI and TUI modes.
 """
 
 import ast
+import hashlib
 import hmac
 import json
 import os
@@ -183,6 +184,7 @@ class ModernShellState:
         self.serial_mgr = SerialConsoleManager()
         self.screen_asleep = False
         self.power_dialog_open = False
+        self.session_locked = bool(self.cfg.get("auth_enabled", False) and self.cfg.get("auth_hash", ""))
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
@@ -566,7 +568,8 @@ class ModernShellState:
         """Return whether the graphical Obsidian Amber First-Boot Wizard should display."""
         from linux.fhs import FIRSTBOOT_PENDING
         user_marker = os.path.join(self.storage_root, "firstboot.pending")
-        pending = os.path.isfile(FIRSTBOOT_PENDING) or os.path.isfile(user_marker)
+        setup_done = bool(self.cfg.get("setup_complete", False))
+        pending = (not setup_done) and (os.path.isfile(FIRSTBOOT_PENDING) or os.path.isfile(user_marker))
         wx = self.get_weather(force=False)
         return {
             "pending": pending,
@@ -576,10 +579,64 @@ class ModernShellState:
                 "username": "pinhos",
                 "ui_mode": "modern",
                 "theme": self.theme_mgr.active.id or "obsidian_amber",
-                "weather_city": wx.get("city", "Local"),
+                "weather_city": wx.get("city", "Porto, Portugal"),
                 "weather_units": wx.get("units", "C"),
             },
         }
+
+    def _hash_pinhos_password(self, password, salt_hex=None):
+        salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
+        dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt, 100000)
+        return f"pbkdf2_sha256$100000${salt.hex()}${dk.hex()}"
+
+    def _verify_pinhos_password(self, password, stored_hash):
+        parts = str(stored_hash or "").split("$")
+        if len(parts) != 4 or parts[0] != "pbkdf2_sha256":
+            return False
+        try:
+            iters = int(parts[1])
+            salt = bytes.fromhex(parts[2])
+            expected = parts[3]
+            dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt, iters).hex()
+            return hmac.compare_digest(dk, expected)
+        except Exception:
+            return False
+
+    def get_auth_status(self):
+        enabled = bool(self.cfg.get("auth_enabled", False) and self.cfg.get("auth_hash", ""))
+        return {
+            "ok": True,
+            "enabled": enabled,
+            "locked": bool(enabled and self.session_locked),
+            "username": str(self.cfg.get("auth_user") or "pinhos"),
+            "hostname": socket.gethostname() or "pinhos-uconsole",
+        }
+
+    def configure_auth(self, enabled, username="pinhos", password=""):
+        want = bool(enabled)
+        user = str(username or self.cfg.get("auth_user") or "pinhos").strip() or "pinhos"
+        self.cfg.set("auth_user", user, save_now=False, board=self.board)
+        if want:
+            pw = str(password or "")
+            if pw:
+                self.cfg.set("auth_hash", self._hash_pinhos_password(pw), save_now=False, board=self.board)
+            elif not self.cfg.get("auth_hash"):
+                return {"ok": False, "error": "Password required to enable login screen"}
+            self.cfg.set("auth_enabled", True, save_now=True, board=self.board)
+        else:
+            self.cfg.set("auth_enabled", False, save_now=True, board=self.board)
+            self.session_locked = False
+        return self.get_auth_status()
+
+    def unlock_session(self, password):
+        stored = str(self.cfg.get("auth_hash") or "")
+        if not stored or not self.cfg.get("auth_enabled", False):
+            self.session_locked = False
+            return {"ok": True, "locked": False}
+        if self._verify_pinhos_password(password, stored):
+            self.session_locked = False
+            return {"ok": True, "locked": False}
+        return {"ok": False, "locked": True, "error": "Incorrect password"}
 
     def complete_firstboot(self, body):
         """Persist graphical First-Boot Wizard settings cleanly via FirstBootWizard."""
@@ -594,6 +651,8 @@ class ModernShellState:
 
         self.cfg.set("ui_mode", mode, save_now=False, board=self.board)
         self.cfg.set("theme", theme, save_now=False, board=self.board)
+        if bool(body.get("auth_enabled", False)) and str(body.get("password") or ""):
+            self.configure_auth(True, username=body.get("username") or "pinhos", password=str(body.get("password") or ""))
         self.cfg.set("setup_complete", True, save_now=True, board=self.board)
         try:
             self.theme_mgr.apply(theme, persist=True)
@@ -620,12 +679,14 @@ class ModernShellState:
         except Exception:
             pass
 
+        from linux.fhs import FIRSTBOOT_PENDING
         user_marker = os.path.join(self.storage_root, "firstboot.pending")
-        if os.path.isfile(user_marker):
-            try:
-                os.remove(user_marker)
-            except OSError:
-                pass
+        for mpath in (FIRSTBOOT_PENDING, user_marker):
+            if os.path.isfile(mpath):
+                try:
+                    os.remove(mpath)
+                except OSError:
+                    pass
         return {"ok": True, "ui_mode": mode.upper(), "theme": theme, "weather": wx}
 
     def apply_quick_controls(self, payload):
@@ -870,6 +931,10 @@ def make_handler(state):
 
             if route == "/api/firstboot":
                 self._send_json(200, state.get_firstboot_status())
+                return
+
+            if route == "/api/auth/status":
+                self._send_json(200, state.get_auth_status())
                 return
 
             self._send_json(404, {"error": "Not found"})
@@ -1120,6 +1185,26 @@ def make_handler(state):
 
             if route == "/api/firstboot":
                 res = state.complete_firstboot(body)
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/auth/unlock":
+                res = state.unlock_session(body.get("password", ""))
+                self._send_json(200 if res.get("ok") else 401, res)
+                return
+
+            if route == "/api/auth/lock":
+                if state.cfg.get("auth_enabled") and state.cfg.get("auth_hash"):
+                    state.session_locked = True
+                self._send_json(200, state.get_auth_status())
+                return
+
+            if route == "/api/auth/config":
+                res = state.configure_auth(
+                    enabled=bool(body.get("enabled", False)),
+                    username=body.get("username") or "pinhos",
+                    password=body.get("password") or "",
+                )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
