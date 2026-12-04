@@ -850,7 +850,7 @@ async function installAptNow() {
   const warn = `WARNING: Install ${lastAptPendingCount || "pending"} Debian system security update(s)?\n\n`
     + "• Debian OS packages live outside the PinhOS snapshot.\n"
     + "• CM5 kernel & DSI display packages will be held automatically.\n"
-    + "• A pre-upgrade package manifest will be saved for Restore Previous Packages.\n\nProceed?`;
+    + "• A pre-upgrade package manifest will be saved for Restore Previous Packages.\n\nProceed?";
   if (!confirm(warn)) return;
   const el = document.getElementById("aptMsg");
   const btn = document.getElementById("aptInstallBtn");
