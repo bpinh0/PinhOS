@@ -66,7 +66,30 @@ FORBIDDEN_APP_TOKENS = (
     ("poll_input(", "board.poll_input() returns int; use board.poll_key()"),
     ("__pinhos_wdt__", "Internal __pinhos_wdt__ forbidden; use ctx.yield_()"),
     ("_pinhos_main", "Internal _pinhos_main access forbidden in apps"),
+    ("shell=True", "subprocess shell=True forbidden in apps"),
 )
+
+
+def is_app_target_compatible(meta, board_id="picocalc", is_linux=False):
+    """Return True if APP_META['targets'] (optional) permits execution on board_id."""
+    if not isinstance(meta, dict):
+        return True
+    targets = meta.get("targets")
+    if not targets:
+        return True
+    if not isinstance(targets, (list, tuple)):
+        return False
+    norm = [str(t).strip().lower() for t in targets if str(t).strip()]
+    if not norm or "all" in norm:
+        return True
+    bid = str(board_id or "").strip().lower()
+    if bid and bid in norm:
+        return True
+    if is_linux and "linux" in norm:
+        return True
+    if (not is_linux) and "mcu" in norm:
+        return True
+    return False
 
 
 def _strip_comment(line):
@@ -104,6 +127,9 @@ def _validate_meta_strict(meta):
     for m in meta.get("ui_modes", []):
         if m not in VALID_UI_MODES:
             raise SandboxPolicyError("Invalid ui_mode '{}'; use gui/tui/native".format(m))
+    if "targets" in meta and meta["targets"] is not None:
+        if not isinstance(meta["targets"], (list, tuple)):
+            raise SandboxPolicyError("APP_META['targets'] must be a list of target names")
     # Optional SDK & min_os compatibility checks (#95)
     if "sdk_version" in meta:
         sv = meta["sdk_version"]

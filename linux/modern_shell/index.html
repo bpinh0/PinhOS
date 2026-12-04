@@ -1595,6 +1595,8 @@ async function renderSettingsView() {
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-primary" onclick="toggleSshNow(${!sd.active})">${sd.active?"Stop SSH":"Start SSH"}</button>
           <button class="pill-btn" onclick="toggleSshBootNow(${!sd.enabled})">${sd.enabled?"Disable on Boot":"Enable on Boot"}</button>
+          <button class="pill-btn" onclick="toggleSshPassAuth(false)">Key-Only Auth</button>
+          <button class="pill-btn" onclick="toggleSshPassAuth(true)">Allow Password Auth</button>
           <button class="pill-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${sd.connect_cmd||""}');showToast('Copied SSH command')">Copy Command</button>
         </div>
         <div class="g-sub" id="sshMsg"></div>
@@ -1858,6 +1860,10 @@ async function toggleSshBootNow(enable) {
   const r = await apiPost("/api/ssh/boot", { enable }); const d = await r.json();
   showToast(d.ok ? `SSH on boot: ${enable?"enabled":"disabled"}` : (d.error || "Failed"));
   if (d.ok) setTimeout(renderSettingsView, 350);
+}
+async function toggleSshPassAuth(enable) {
+  const r = await apiPost("/api/ssh/password-auth", { enable }); const d = await r.json();
+  showToast(d.ok ? `SSH password auth: ${enable?"enabled":"disabled (key-only)"}` : (d.error || "Failed"));
 }
 async function saveSerialBootCfg() {
   const auto_boot = !!(document.getElementById("comBootCb") || {}).checked;
