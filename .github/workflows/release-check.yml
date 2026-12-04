@@ -47,3 +47,6 @@ jobs:
           else:
               print(f"OK: version.json valid ({ver}, build {bid}, {ts}) and DeployManifest includes version.json")
           PY
+
+      - name: Run Cross-Platform Parity Gate
+        run: python3 scripts/check_parity.py

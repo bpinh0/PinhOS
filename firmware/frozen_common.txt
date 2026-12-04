@@ -1,0 +1,59 @@
+# PinhOS Cross-Platform Shared Frozen Core Manifest (Issue #114)
+# Single source of truth consumed by BOTH MCU firmware builders:
+#   - firmware/build_uf2.sh      (RP2350 PicoCalc .uf2)
+#   - firmware/build_esp32s3.sh  (ESP32-S3 Cardputer-Adv .bin)
+#
+# Rules enforced by scripts/check_parity.py:
+#   1. Every .py module under core/, ui/, net/, and web/ MUST be listed here.
+#   2. Board-specific drivers (picocalc.py, cardputer_adv.py, _audio_viper.py,
+#      generic_spi.py) are staged explicitly by their respective builder.
+#   3. Linux / CM5 modules (uconsole.py, _uconsole_*.py, linux/*) MUST NEVER
+#      be listed here or staged into MCU firmware builds.
+
+# Shared HAL abstractions
+boards/__init__.py
+boards/base.py
+boards/hid.py
+
+# Core OS services
+core/__init__.py
+core/config.py
+core/logger.py
+core/memutil.py
+core/ota.py
+core/sandbox.py
+core/swap.py
+core/theme.py
+core/watchdog.py
+
+# Networking & Wireless
+net/__init__.py
+net/_ble_scan.py
+net/ble.py
+net/sync.py
+net/wifi.py
+
+# UI Engine, Views & Widgets
+ui/__init__.py
+ui/_ble_menu.py
+ui/_legal_view.py
+ui/_log_view.py
+ui/_menu_adj.py
+ui/_menu_net.py
+ui/_quick_settings.py
+ui/_store.py
+ui/_sync_browser.py
+ui/_wizard.py
+ui/desktop.py
+ui/engine.py
+ui/fonts.py
+ui/gui.py
+ui/menu.py
+ui/qr.py
+ui/tui.py
+ui/widgets.py
+
+# Embedded Web & Captive Portal
+web/__init__.py
+web/captive.py
+web/server.py

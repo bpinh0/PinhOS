@@ -329,14 +329,21 @@ class TestSyncBrowserInteractiveAndViewport(unittest.TestCase):
         unload_module("ui._sync_browser")
         self.assertNotIn("ui._sync_browser", sys.modules)
 
-        # Verify both RP2350 and ESP32-S3 firmware build scripts freeze ui/ and net/
+        # Verify both RP2350 and ESP32-S3 firmware build scripts consume frozen_common.txt
+        with open(os.path.join(REPO_ROOT, "firmware", "frozen_common.txt"), "r") as f:
+            common_entries = {
+                line.strip() for line in f
+                if line.strip() and not line.strip().startswith("#")
+            }
+        self.assertIn("ui/_sync_browser.py", common_entries)
+        self.assertIn("net/sync.py", common_entries)
         with open(os.path.join(REPO_ROOT, "firmware", "build_uf2.sh"), "r") as f:
             uf2_sh = f.read()
         with open(os.path.join(REPO_ROOT, "firmware", "build_esp32s3.sh"), "r") as f:
             esp_sh = f.read()
         for label, txt in (("build_uf2.sh", uf2_sh), ("build_esp32s3.sh", esp_sh)):
-            self.assertIn("for pkg in boards core ui net web; do", txt, label + " missing frozen core loop")
-            self.assertIn('cp -f "${REPO_ROOT}/${pkg}/"*.py', txt, label + " missing *.py freeze copy")
+            self.assertIn("frozen_common.txt", txt, label + " must consume firmware/frozen_common.txt")
+            self.assertNotIn('cp -f "${REPO_ROOT}/${pkg}/"*.py', txt, label + " must not use blind package globs")
 
         # Verify Cardputer-Adv Fn+1..5 maps to F1..F5 (matches Sync Browser bindings)
         cp = CardputerAdvBoard({"virtual_only": True})
