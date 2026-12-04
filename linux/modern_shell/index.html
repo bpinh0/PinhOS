@@ -1625,6 +1625,15 @@ async function renderSettingsView() {
         </div>
       </div>
       <div class="cfg-card">
+        <div class="cfg-card-title">Location &amp; Wi-Fi Regulatory Region (Unblocks rfkill)</div>
+        <div class="term-in-row">
+          <select class="cfg-in" id="wifiCountrySel">
+            ${[["PT","Portugal (PT)"],["US","United States (US)"],["GB","United Kingdom (GB)"],["DE","Germany (DE)"],["ES","Spain (ES)"],["FR","France (FR)"],["BR","Brazil (BR)"],["CA","Canada (CA)"],["JP","Japan (JP)"],["AU","Australia (AU)"]].map(([c,lbl]) => `<option value="${c}">${lbl}</option>`).join("")}
+          </select>
+          <button class="btn-primary" onclick="applyWifiCountryNow()">Set Region &amp; Unblock Wi-Fi</button>
+        </div>
+      </div>
+      <div class="cfg-card">
         <div class="cfg-card-title">Connect to Wi-Fi Network</div>
         <div class="term-in-row">
           <input class="cfg-in" id="wifiSsidIn" placeholder="Network SSID" />
@@ -1835,6 +1844,12 @@ async function renderSettingsView() {
   if (actBtn) actBtn.focus();
 }
 
+async function applyWifiCountryNow() {
+  const country = (document.getElementById("wifiCountrySel") || {}).value || "PT";
+  const r = await apiPost("/api/network/country", { country }); const d = await r.json();
+  showToast(d.ok ? `Wi-Fi region set to ${country} (rfkill unblocked)` : (d.error || "Failed"));
+  if (d.ok) scanWifiNow();
+}
 async function scanWifiNow() {
   const el = document.getElementById("wifiScanList"); if (el) el.textContent = "Scanning Wi-Fi...";
   const r = await apiPost("/api/network/scan", {}); const d = await r.json();
@@ -2235,9 +2250,9 @@ document.addEventListener("keyup", e => {
 /* Obsidian Amber Graphical First-Boot Setup Wizard */
 let fbStep = 0;
 const fbData = {
-  hostname: "pinhos-uconsole", timezone: "UTC", username: "pinhos",
-  auth_enabled: false, password: "", wifi_ssid: "", wifi_psk: "",
-  weather_city: "Local", weather_units: "C", ui_mode: "modern", theme: "obsidian_amber",
+  hostname: "pinhos-uconsole", timezone: "Europe/Lisbon", username: "pinhos",
+  auth_enabled: false, password: "", wifi_country: "PT", wifi_ssid: "", wifi_psk: "",
+  weather_city: "Porto, Portugal", weather_units: "C", ui_mode: "modern", theme: "obsidian_amber",
 };
 
 function openFirstBootWizard() {
@@ -2257,7 +2272,8 @@ function _captureFbInputs() {
   if (g("fbPass")) fbData.password = g("fbPass").value;
   if (g("fbSsid")) fbData.wifi_ssid = g("fbSsid").value.trim();
   if (g("fbPsk")) fbData.wifi_psk = g("fbPsk").value;
-  if (g("fbCity")) fbData.weather_city = g("fbCity").value.trim() || "Local";
+  if (g("fbCountry")) fbData.wifi_country = g("fbCountry").value;
+  if (g("fbCity")) fbData.weather_city = g("fbCity").value.trim() || "Porto, Portugal";
   if (g("fbUnits")) fbData.weather_units = g("fbUnits").value;
 }
 function renderFbStep() {
@@ -2282,12 +2298,17 @@ function renderFbStep() {
       </label>`;
   } else if (fbStep === 1) {
     body.innerHTML = `
-      <h2 style="font-size:20px;">Network &amp; Free Open-Meteo Weather</h2>
-      <p class="g-sub">Optional Wi-Fi credentials and city for the Weather widget (no API key needed).</p>
+      <h2 style="font-size:20px;">Location, Wi-Fi &amp; Weather</h2>
+      <p class="g-sub">Select your country/region to unlock Wi-Fi radio (rfkill), optional Wi-Fi credentials, and Weather city.</p>
       <div class="fb-grid">
+        <label class="fb-field">Location / Wi-Fi Country
+          <select class="cfg-in" id="fbCountry">
+            ${[["PT","Portugal (PT)"],["US","United States (US)"],["GB","United Kingdom (GB)"],["DE","Germany (DE)"],["ES","Spain (ES)"],["FR","France (FR)"],["BR","Brazil (BR)"],["CA","Canada (CA)"],["JP","Japan (JP)"],["AU","Australia (AU)"]].map(([c,lbl]) => `<option value="${c}" ${fbData.wifi_country===c?'selected':''}>${lbl}</option>`).join("")}
+          </select>
+        </label>
+        <label class="fb-field">Weather City<input class="cfg-in" id="fbCity" value="${fbData.weather_city}" placeholder="Porto, Portugal / Lisbon / Tokyo..."></label>
         <label class="fb-field">Wi-Fi SSID (optional)<input class="cfg-in" id="fbSsid" value="${fbData.wifi_ssid}" placeholder="Skip if already connected"></label>
         <label class="fb-field">Wi-Fi Password<input class="cfg-in" id="fbPsk" type="password" value="${fbData.wifi_psk}"></label>
-        <label class="fb-field">Weather City<input class="cfg-in" id="fbCity" value="${fbData.weather_city}" placeholder="Lisbon, Tokyo, London..."></label>
         <label class="fb-field">Temperature Units
           <select class="cfg-in" id="fbUnits">
             <option value="C" ${fbData.weather_units!=='F'?'selected':''}>Celsius (&deg;C)</option>

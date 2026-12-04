@@ -281,6 +281,7 @@ desired = [
     "vt.global_cursor_default=0",
     "logo.nologo",
     "plymouth.ignore-serial-consoles",
+    "cfg80211.ieee80211_regdom=US",
 ]
 for tok in desired:
     key = tok.split("=", 1)[0]

@@ -436,6 +436,16 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertIn("enable", cmds[0])
         self.assertIn("ssh", cmds[0])
 
+        # 3b. set_wifi_country validates 2-letter ISO code and runs rfkill unblock + iw reg set
+        from linux.modern_shell.sys_tools import set_wifi_country
+        self.assertFalse(set_wifi_country("INVALID")["ok"])
+        wcmds = []
+        r_cc = set_wifi_country("pt", runner=lambda argv, timeout=10: (wcmds.append(argv) or (0, "", "")))
+        self.assertTrue(r_cc["ok"])
+        self.assertEqual(r_cc["country"], "PT")
+        self.assertTrue(any("rfkill" in c and "unblock" in c for c in wcmds))
+        self.assertTrue(any("iw" in c and "PT" in c for c in wcmds))
+
         # 4. logind power-key override exists and is wired in build_uconsole_img.sh
         self.assertTrue(os.path.isfile(os.path.join(REPO_ROOT, "linux", "etc", "logind-pinhos.conf")))
         with open(os.path.join(REPO_ROOT, "firmware", "build_uconsole_img.sh"), "r", encoding="utf-8") as f:

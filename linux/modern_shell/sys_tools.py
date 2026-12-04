@@ -150,9 +150,33 @@ def _default_run(argv, timeout=15):
 # ---------------------------------------------------------------------------
 # 3. Network & Wi-Fi (nmcli)
 # ---------------------------------------------------------------------------
+_ISO_COUNTRY_RE = re.compile(r"^[A-Z]{2}$")
+
+
+def set_wifi_country(country, runner=None):
+    """Set Linux Wi-Fi regulatory country code and unblock rfkill so wlan0 scans cleanly."""
+    cc = str(country or "").strip().upper()
+    if not _ISO_COUNTRY_RE.match(cc):
+        return {"ok": False, "error": "Invalid 2-letter ISO country code (e.g. PT, US, GB, DE)"}
+    run = runner or _default_run
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    pfx = [] if is_root else ["sudo", "-n"]
+    run(pfx + ["rfkill", "unblock", "wifi"], timeout=10)
+    run(pfx + ["iw", "reg", "set", cc], timeout=10)
+    run(["nmcli", "radio", "wifi", "on"], timeout=10)
+    return {"ok": True, "country": cc}
+
+
 def wifi_scan(runner=None):
     run = runner or _default_run
     rc, out, err = run(["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY,ACTIVE", "dev", "wifi", "list"], timeout=15)
+    if rc != 0 or not out.strip():
+        # Auto-unblock rfkill & enable Wi-Fi radio once before retrying scan
+        is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+        pfx = [] if is_root else ["sudo", "-n"]
+        run(pfx + ["rfkill", "unblock", "wifi"], timeout=10)
+        run(["nmcli", "radio", "wifi", "on"], timeout=10)
+        rc, out, err = run(["nmcli", "-t", "-f", "SSID,SIGNAL,SECURITY,ACTIVE", "dev", "wifi", "list"], timeout=15)
     if rc != 0:
         return {"ok": False, "networks": [], "error": (err.strip() or "nmcli unavailable (dev/offline)")}
     seen = {}
