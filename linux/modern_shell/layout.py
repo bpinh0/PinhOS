@@ -154,6 +154,7 @@ SYSTEM_COMMANDS = (
     {"id": "cmd:native_term", "title": "Launch Native Terminal (Wayland)", "category": "Native", "action": "launch:terminal", "keywords": "foot alacritty lxterminal wayland labwc"},
     {"id": "cmd:files", "title": "Open File Manager", "category": "System", "action": "window:files", "keywords": "browse explorer storage sd"},
     {"id": "cmd:apps", "title": "Open App Launcher", "category": "System", "action": "window:apps", "keywords": "applets programs drawer"},
+    {"id": "cmd:store", "title": "Open App Store (Community Packages)", "category": "Store", "action": "window:store", "keywords": "install remove update github packages themes apps"},
     {"id": "cmd:themes", "title": "Themes & Appearance", "category": "Settings", "action": "window:themes", "keywords": "colors dark light amber wallpaper"},
     {"id": "cmd:settings", "title": "System Settings & UI Mode", "category": "Settings", "action": "window:settings", "keywords": "config mode modern gui tui"},
     {"id": "cmd:quick", "title": "Toggle Quick Control Panel", "category": "System", "action": "quick:toggle", "keywords": "wifi bluetooth brightness volume power"},

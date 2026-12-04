@@ -7,8 +7,8 @@
 <style>
   :root {
     --bg: #080a0f;
-    --glass: rgba(17, 21, 32, 0.62);
-    --glass-strong: rgba(14, 18, 28, 0.88);
+    --glass: rgba(16, 20, 30, 0.66);
+    --glass-strong: rgba(12, 15, 24, 0.92);
     --border: rgba(255, 255, 255, 0.13);
     --accent: #f59e0b;
     --accent-soft: rgba(245, 158, 11, 0.18);
@@ -19,10 +19,10 @@
     --err: #ef4444;
     --info: #38bdf8;
     --radius: 18px;
-    --shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    --shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  button:focus-visible, input:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 2px;
   }
   body {
@@ -32,11 +32,10 @@
     display: flex; flex-direction: column;
     transition: background 0.35s ease, color 0.25s ease;
   }
-  /* Atmospheric Wallpapers */
   body.wp-aurora_amber {
     background: radial-gradient(circle at 15% 18%, rgba(245,158,11,0.28), transparent 44%),
                 radial-gradient(circle at 85% 22%, rgba(56,189,248,0.20), transparent 42%),
-                radial-gradient(circle at 60% 88%, rgba(168,85,247,0.20), transparent 45%),
+                radial-gradient(circle at 60% 88%, rgba(168,85,247,0.18), transparent 45%),
                 linear-gradient(145deg, #07090f 0%, #101524 55%, #090b12 100%);
   }
   body.wp-midnight_mesh {
@@ -50,8 +49,8 @@
                 linear-gradient(145deg, #040d0a 0%, #091d18 55%, #050a0c 100%);
   }
   body.wp-arctic_glass {
-    --glass: rgba(255, 255, 255, 0.56);
-    --glass-strong: rgba(248, 250, 252, 0.90);
+    --glass: rgba(255, 255, 255, 0.62);
+    --glass-strong: rgba(248, 250, 252, 0.94);
     --border: rgba(15, 23, 42, 0.14);
     --text: #0f172a;
     --muted: #475569;
@@ -61,53 +60,55 @@
                 linear-gradient(145deg, #e2e8f0 0%, #f1f5f9 55%, #dbeafe 100%);
   }
   body.wp-obsidian_minimal {
-    background: radial-gradient(circle at 50% 0%, rgba(245,158,11,0.12), transparent 50%), #090a0d;
+    background: radial-gradient(circle at 50% 0%, rgba(245,158,11,0.14), transparent 50%), #090a0d;
   }
 
-  /* Top Frosted Glass Status Bar */
+  .ico { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+  .ico-lg { width: 34px; height: 34px; stroke: var(--accent); fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+
+  /* Top Frosted Glass Status Bar (touch swipe-down handle) */
   header.topbar {
-    height: 46px; padding: 0 16px;
+    height: 46px; padding: 0 16px; touch-action: none;
     background: var(--glass); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
     border-bottom: 1px solid var(--border);
     display: flex; align-items: center; justify-content: space-between;
     position: relative; z-index: 30;
   }
-  .brand { display: flex; align-items: center; gap: 9px; font-weight: 700; font-size: 14px; }
-  .brand .pine { color: var(--accent); font-size: 17px; }
+  .brand { display: flex; align-items: center; gap: 9px; font-weight: 800; font-size: 14px; white-space: nowrap; }
   .badge {
     font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 999px;
     background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent);
-    letter-spacing: 0.6px;
+    letter-spacing: 0.6px; white-space: nowrap;
   }
   .search-trigger {
     cursor: pointer; display: flex; align-items: center; gap: 8px;
-    padding: 6px 14px; border-radius: 999px; min-width: 240px; justify-content: space-between;
+    padding: 6px 14px; border-radius: 999px; min-width: 250px; justify-content: space-between;
     background: rgba(128,128,128,0.14); border: 1px solid var(--border);
-    color: var(--muted); font-size: 12px; transition: all 0.18s;
+    color: var(--muted); font-size: 12px; transition: all 0.18s; white-space: nowrap;
   }
   .search-trigger:hover { border-color: var(--accent); color: var(--text); }
   .top-pills { display: flex; align-items: center; gap: 8px; font-size: 12px; }
   .pill-btn {
-    cursor: pointer; padding: 5px 11px; border-radius: 999px;
+    cursor: pointer; padding: 6px 12px; border-radius: 999px;
     background: rgba(128,128,128,0.14); border: 1px solid var(--border);
-    color: var(--text); font-size: 12px; font-weight: 600;
-    display: flex; align-items: center; gap: 6px; transition: all 0.15s;
+    color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap;
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
   }
   .pill-btn:hover { border-color: var(--accent); color: var(--accent); }
   .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
-  .dot.off { background: var(--muted); }
 
-  /* Pull-Down Quick Control Drawer */
+  /* Pull-Down Notifications & Quick Controls Shade */
   .quick-drawer {
-    position: fixed; top: 52px; right: 16px; width: 390px; max-width: calc(100vw - 32px);
+    position: fixed; top: 52px; right: 16px; width: 410px; max-width: calc(100vw - 32px);
     background: var(--glass-strong); backdrop-filter: blur(26px); -webkit-backdrop-filter: blur(26px);
     border: 1px solid var(--border); border-radius: 20px; padding: 16px;
-    box-shadow: 0 24px 60px rgba(0,0,0,0.55); z-index: 60;
-    transform: translateY(-14px) scale(0.97); opacity: 0; pointer-events: none;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.58); z-index: 60;
+    transform: translateY(-16px) scale(0.97); opacity: 0; pointer-events: none;
     transition: transform 0.2s cubic-bezier(.2,.8,.2,1), opacity 0.18s ease;
-    display: flex; flex-direction: column; gap: 14px;
+    display: flex; flex-direction: column; gap: 13px;
   }
   .quick-drawer.open { transform: translateY(0) scale(1); opacity: 1; pointer-events: auto; }
+  .shade-handle { width: 44px; height: 4px; border-radius: 999px; background: rgba(128,128,128,0.35); margin: 0 auto; }
   .qc-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
   .qc-tile {
     cursor: pointer; padding: 12px 14px; border-radius: 14px;
@@ -116,30 +117,22 @@
     transition: all 0.15s;
   }
   .qc-tile.on { background: var(--accent-soft); border-color: var(--accent); }
-  .qc-tile .t-title { font-size: 13px; font-weight: 700; }
+  .qc-tile .t-title { font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 6px; }
   .qc-tile .t-sub { font-size: 11px; color: var(--muted); }
   .slider-row { display: flex; flex-direction: column; gap: 6px; }
   .slider-row label { display: flex; justify-content: space-between; font-size: 12px; font-weight: 600; color: var(--muted); }
   input[type=range] { width: 100%; accent-color: var(--accent); cursor: pointer; }
-  .wp-strip { display: flex; gap: 8px; flex-wrap: wrap; }
+  .wp-strip { display: flex; gap: 6px; flex-wrap: wrap; }
   .wp-chip {
     cursor: pointer; padding: 5px 10px; border-radius: 10px; font-size: 11px; font-weight: 600;
     border: 1px solid var(--border); background: rgba(128,128,128,0.14); color: var(--text);
   }
   .wp-chip.active { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-  .qc-footer { display: flex; gap: 8px; justify-content: space-between; border-top: 1px solid var(--border); padding-top: 10px; }
+  .qc-footer { display: flex; gap: 6px; justify-content: space-between; flex-wrap: wrap; border-top: 1px solid var(--border); padding-top: 10px; }
 
   /* Customizable Drag-and-Drop 12x6 Widget Canvas */
-  main.canvas-wrap {
-    flex: 1; padding: 14px 18px 82px; position: relative; overflow: hidden;
-    display: flex; flex-direction: column;
-  }
-  .widget-grid {
-    flex: 1; display: grid;
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-    grid-template-rows: repeat(6, minmax(0, 1fr));
-    gap: 14px; height: 100%;
-  }
+  main.canvas-wrap { flex: 1; padding: 14px 18px 82px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+  .widget-grid { flex: 1; display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 14px; height: 100%; }
   .widget-card {
     background: var(--glass); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px);
     border: 1px solid var(--border); border-radius: var(--radius);
@@ -151,49 +144,41 @@
   .widget-card:hover { border-color: rgba(245,158,11,0.45); }
   .widget-card.dragging { opacity: 0.45; transform: scale(0.97); }
   .widget-card.drop-target { border: 2px dashed var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
-  .w-hdr {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    cursor: grab;
-  }
+  .w-hdr { display: flex; align-items: center; justify-content: space-between; gap: 8px; cursor: grab; }
   .w-hdr:active { cursor: grabbing; }
   .w-title { font-size: 11px; font-weight: 800; letter-spacing: 0.9px; text-transform: uppercase; color: var(--accent); }
   .w-tools { display: none; gap: 4px; }
   body.edit-mode .w-tools { display: flex; }
   body.edit-mode .widget-card { border-style: dashed; border-color: var(--accent); }
   .mini-btn {
-    cursor: pointer; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+    cursor: pointer; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700;
     border: 1px solid var(--border); background: rgba(128,128,128,0.2); color: var(--text);
   }
   .mini-btn.danger { color: #fca5a5; border-color: rgba(239,68,68,0.4); }
 
-  /* Starter Widget Internals */
+  /* Starter Widgets */
   .clock-big { font-size: 44px; font-weight: 800; letter-spacing: -1px; line-height: 1; }
   .clock-date { font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 4px; }
-  .weather-row { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; }
-  .weather-temp { font-size: 32px; font-weight: 800; }
+  .weather-row { display: flex; align-items: center; justify-content: space-between; margin-top: 2px; gap: 10px; cursor: pointer; }
+  .weather-temp { font-size: 30px; font-weight: 800; line-height: 1.05; }
   .pinned-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; flex: 1; align-content: center; }
   .pin-tile {
-    cursor: pointer; padding: 10px 8px; border-radius: 12px; text-align: center;
+    cursor: pointer; padding: 10px 6px; border-radius: 12px; text-align: center;
     background: rgba(128,128,128,0.14); border: 1px solid var(--border);
     color: var(--text); font-size: 12px; font-weight: 700; transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap;
   }
   .pin-tile:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
 
   .gauges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .gauge-box {
-    background: rgba(128,128,128,0.10); border: 1px solid var(--border);
-    border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 12px;
-  }
+  .gauge-box { background: rgba(128,128,128,0.10); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px; display: flex; align-items: center; gap: 12px; }
   .donut { width: 58px; height: 58px; transform: rotate(-90deg); flex-shrink: 0; }
   .donut-bg { fill: none; stroke: rgba(128,128,128,0.22); stroke-width: 7; }
   .donut-fg { fill: none; stroke: var(--accent); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset 0.35s; }
   .g-val { font-size: 20px; font-weight: 800; }
   .g-sub { font-size: 11px; color: var(--muted); }
   .stat-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; }
-  .stat-pill {
-    background: rgba(128,128,128,0.10); border: 1px solid var(--border);
-    border-radius: 11px; padding: 8px 10px;
-  }
+  .stat-pill { background: rgba(128,128,128,0.10); border: 1px solid var(--border); border-radius: 11px; padding: 8px 10px; }
   .stat-pill .k { font-size: 10px; color: var(--muted); text-transform: uppercase; }
   .stat-pill .v { font-size: 14px; font-weight: 700; margin-top: 2px; }
   .bar-track { height: 5px; border-radius: 999px; background: rgba(128,128,128,0.22); margin-top: 5px; overflow: hidden; }
@@ -202,125 +187,121 @@
   textarea.notes-area {
     flex: 1; width: 100%; resize: none; border-radius: 12px; padding: 10px 12px;
     background: rgba(0,0,0,0.22); border: 1px solid var(--border); color: var(--text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45;
-    user-select: text;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45; user-select: text;
   }
   .notes-bar { display: flex; justify-content: space-between; align-items: center; }
-  .btn-primary {
-    cursor: pointer; padding: 7px 14px; border-radius: 10px; border: none;
-    background: var(--accent); color: #090a0d; font-weight: 800; font-size: 12px;
-  }
+  .btn-primary { cursor: pointer; padding: 7px 14px; border-radius: 10px; border: none; background: var(--accent); color: #090a0d; font-weight: 800; font-size: 12px; white-space: nowrap; }
+  .btn-primary:hover { filter: brightness(1.08); }
 
-  /* Command Bar / Spotlight Quick Launcher (Ctrl+K / /) */
-  .cmd-backdrop {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.55); backdrop-filter: blur(8px);
-    display: none; align-items: flex-start; justify-content: center; padding-top: 84px; z-index: 80;
-  }
+  /* Command Bar (Ctrl+K / /) */
+  .cmd-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.55); backdrop-filter: blur(8px); display: none; align-items: flex-start; justify-content: center; padding-top: 80px; z-index: 80; }
   .cmd-backdrop.open { display: flex; }
-  .cmd-modal {
-    width: 580px; max-width: calc(100vw - 32px);
-    background: var(--glass-strong); border: 1px solid var(--accent); border-radius: 20px;
-    box-shadow: 0 28px 70px rgba(0,0,0,0.65); overflow: hidden;
-  }
-  .cmd-input {
-    width: 100%; padding: 16px 18px; border: none; border-bottom: 1px solid var(--border);
-    background: transparent; color: var(--text); font-size: 16px; outline: none; user-select: text;
-  }
+  .cmd-modal { width: 580px; max-width: calc(100vw - 32px); background: var(--glass-strong); border: 1px solid var(--accent); border-radius: 20px; box-shadow: 0 28px 70px rgba(0,0,0,0.65); overflow: hidden; }
+  .cmd-input { width: 100%; padding: 16px 18px; border: none; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); font-size: 16px; outline: none; user-select: text; }
   .cmd-list { max-height: 360px; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-  .cmd-item {
-    cursor: pointer; padding: 10px 14px; border-radius: 12px;
-    display: flex; align-items: center; justify-content: space-between;
-    border: 1px solid transparent; transition: background 0.12s;
-  }
+  .cmd-item { cursor: pointer; padding: 10px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; border: 1px solid transparent; }
   .cmd-item.active, .cmd-item:hover { background: var(--accent-soft); border-color: var(--accent); }
   .cmd-item .ct { font-size: 14px; font-weight: 700; }
   .cmd-item .cs { font-size: 11px; color: var(--muted); }
 
   /* Floating Overlay Windows */
   .window-overlay {
-    position: fixed; inset: 56px 24px 86px;
+    position: fixed; inset: 54px 20px 84px;
     background: var(--glass-strong); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
     border: 1px solid var(--accent); border-radius: 20px;
     display: none; flex-direction: column; overflow: hidden;
     box-shadow: 0 26px 70px rgba(0,0,0,0.65); z-index: 50;
   }
   .window-overlay.open { display: flex; }
-  .win-hdr {
-    height: 46px; padding: 0 18px; border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
-  }
-  .win-title { font-weight: 800; font-size: 14px; color: var(--accent); }
-  .win-close {
-    cursor: pointer; padding: 5px 12px; border-radius: 9px; font-weight: 700; font-size: 12px;
-    background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4);
-  }
+  .win-hdr { height: 46px; padding: 0 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .win-title { font-weight: 800; font-size: 14px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
+  .win-close { cursor: pointer; padding: 5px 12px; border-radius: 9px; font-weight: 700; font-size: 12px; background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
   .win-body { flex: 1; padding: 16px 18px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
   .app-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .app-tile {
-    cursor: pointer; padding: 14px; border-radius: 14px;
-    background: rgba(128,128,128,0.12); border: 1px solid var(--border); transition: all 0.15s;
-  }
+  .app-tile { cursor: pointer; padding: 14px; border-radius: 14px; background: rgba(128,128,128,0.12); border: 1px solid var(--border); transition: all 0.15s; display: flex; flex-direction: column; gap: 6px; }
   .app-tile:hover { border-color: var(--accent); background: var(--accent-soft); transform: translateY(-2px); }
-  .list-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 11px 14px; border-radius: 12px; background: rgba(128,128,128,0.12);
-    border: 1px solid var(--border); cursor: pointer;
-  }
-  .list-row:hover { border-color: var(--accent); }
-  .term-out {
-    flex: 1; background: rgba(5,7,11,0.92); color: #d1fae5; border: 1px solid var(--border);
-    border-radius: 12px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px;
-    overflow-y: auto; white-space: pre-wrap; user-select: text;
-  }
+  .list-row { display: flex; align-items: center; justify-content: space-between; padding: 11px 14px; border-radius: 12px; background: rgba(128,128,128,0.12); border: 1px solid var(--border); gap: 12px; }
+  .list-row.click { cursor: pointer; }
+  .list-row.click:hover { border-color: var(--accent); }
+  .term-out { flex: 1; background: rgba(5,7,11,0.92); color: #d1fae5; border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px; overflow-y: auto; white-space: pre-wrap; user-select: text; }
   .term-in-row { display: flex; gap: 8px; }
-  .term-in {
-    flex: 1; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--border);
-    background: rgba(0,0,0,0.35); color: var(--text); font-family: ui-monospace, monospace; font-size: 13px; user-select: text;
-  }
+  .term-in, .cfg-in { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(0,0,0,0.32); color: var(--text); font-size: 13px; user-select: text; }
+  .cfg-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+  .cfg-tab { cursor: pointer; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(128,128,128,0.12); color: var(--text); font-size: 12px; font-weight: 700; }
+  .cfg-tab.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 
-  /* Bottom Floating Glass Dock */
+  /* Bottom Floating Single-Line Glass Dock */
   nav.dock {
     position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%);
-    height: 58px; padding: 0 12px; border-radius: 20px;
+    height: 56px; padding: 0 12px; border-radius: 20px; max-width: calc(100vw - 24px);
     background: var(--glass-strong); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
-    border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(0,0,0,0.5);
-    display: flex; align-items: center; gap: 8px; z-index: 40;
+    border: 1px solid var(--border); box-shadow: 0 16px 40px rgba(0,0,0,0.52);
+    display: flex; align-items: center; gap: 6px; z-index: 40; flex-wrap: nowrap;
   }
   .dock-btn {
-    cursor: pointer; padding: 9px 14px; border-radius: 13px; border: 1px solid transparent;
+    cursor: pointer; padding: 8px 12px; border-radius: 13px; border: 1px solid transparent;
     background: rgba(128,128,128,0.14); color: var(--text); font-size: 12px; font-weight: 700;
-    display: flex; align-items: center; gap: 6px; transition: all 0.15s;
+    display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;
+    white-space: nowrap; flex-shrink: 0;
   }
   .dock-btn:hover, .dock-btn.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); transform: translateY(-2px); }
   .kbd { font-size: 10px; padding: 1px 5px; border-radius: 5px; background: rgba(128,128,128,0.22); color: var(--muted); }
+
+  /* Full-Screen Obsidian Amber Graphical First-Boot Wizard */
+  .fb-overlay {
+    position: fixed; inset: 0; z-index: 100; display: none;
+    align-items: center; justify-content: center; padding: 24px;
+    background: radial-gradient(circle at 22% 18%, rgba(245,158,11,0.24), transparent 46%),
+                radial-gradient(circle at 80% 82%, rgba(56,189,248,0.14), transparent 46%),
+                #090a0d;
+  }
+  .fb-overlay.open { display: flex; }
+  .fb-card {
+    width: 740px; max-width: 100%; background: rgba(17, 19, 24, 0.92);
+    backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
+    border: 1px solid rgba(245, 158, 11, 0.45); border-radius: 22px;
+    box-shadow: 0 28px 80px rgba(0, 0, 0, 0.72); padding: 26px 28px;
+    display: flex; flex-direction: column; gap: 18px; color: #f4f5f7;
+  }
+  .fb-top { display: flex; align-items: center; justify-content: space-between; }
+  .fb-steps { display: flex; gap: 8px; }
+  .fb-dot { width: 32px; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.12); transition: background 0.2s; }
+  .fb-dot.on { background: #f59e0b; }
+  .fb-body { display: flex; flex-direction: column; gap: 12px; min-height: 240px; }
+  .fb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fb-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #9aa4b6; }
+  .fb-actions { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.09); padding-top: 14px; }
 </style>
 </head>
 <body class="wp-aurora_amber">
-  <header class="topbar">
+  <header class="topbar" id="topBar">
     <div class="brand">
-      <span class="pine">&#9650;</span>
+      <svg class="ico" style="color:var(--accent);" viewBox="0 0 24 24"><path d="M12 2L5 11h4l-3 7h12l-3-7h4z"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
       <span>PinhOS</span>
       <span class="badge" id="uiModeBadge">MODERN</span>
     </div>
     <button class="search-trigger" onclick="openCommandBar()" title="Quick Command Bar (Ctrl+K or /)">
-      <span>Search apps, settings, actions...</span>
+      <span style="display:inline-flex;align-items:center;gap:6px;">
+        <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        Search apps, settings, actions...
+      </span>
       <span class="kbd">Ctrl+K</span>
     </button>
     <div class="top-pills">
-      <button class="pill-btn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q)">
+      <button class="pill-btn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q or swipe down)">
         <span class="dot" id="netDot"></span>
         <span id="batLabel">100%</span>
         <span>&middot;</span>
         <span id="clockSmall">--:--</span>
-        <span>&#9662;</span>
+        <svg class="ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
     </div>
   </header>
 
-  <!-- Pull-Down Quick Control Panel -->
+  <!-- Pull-Down Notifications & Quick Controls Shade -->
   <aside class="quick-drawer" id="quickDrawer" aria-label="Quick Control Panel">
     <div style="display:flex;justify-content:space-between;align-items:center;">
-      <strong style="font-size:13px;color:var(--accent);letter-spacing:0.7px;">QUICK CONTROLS</strong>
+      <strong style="font-size:12px;color:var(--accent);letter-spacing:0.8px;">QUICK CONTROLS &amp; STATUS</strong>
       <span style="font-size:11px;color:var(--muted);" id="qcHostMeta">uConsole CM5</span>
     </div>
     <div class="qc-grid">
@@ -341,8 +322,9 @@
       <button class="pill-btn" onclick="switchMode('gui')">Classic GUI</button>
       <button class="pill-btn" onclick="switchMode('tui')">TUI</button>
       <button class="pill-btn" onclick="openWindow('widgets')">+ Widgets</button>
-      <button class="pill-btn" onclick="location.reload()">Reload</button>
+      <button class="pill-btn" onclick="openWindow('settings')">Settings</button>
     </div>
+    <div class="shade-handle" title="Swipe up to close"></div>
   </aside>
 
   <!-- Customizable Drag-and-Drop Widget Canvas -->
@@ -367,15 +349,37 @@
     <div class="win-body" id="winBody"></div>
   </div>
 
-  <!-- Floating Glass Dock -->
+  <!-- Full-Screen Obsidian Amber Graphical First-Boot Wizard -->
+  <div class="fb-overlay" id="fbOverlay" role="dialog" aria-label="PinhOS First-Boot Setup">
+    <div class="fb-card">
+      <div class="fb-top">
+        <div class="brand">
+          <svg class="ico" style="color:#f59e0b;width:22px;height:22px;" viewBox="0 0 24 24"><path d="M12 2L5 11h4l-3 7h12l-3-7h4z"/><line x1="12" y1="18" x2="12" y2="22"/></svg>
+          <span style="font-size:17px;">PinhOS Setup</span>
+          <span class="badge">OBSIDIAN AMBER</span>
+        </div>
+        <div class="fb-steps" id="fbSteps">
+          <div class="fb-dot on"></div><div class="fb-dot"></div><div class="fb-dot"></div><div class="fb-dot"></div>
+        </div>
+      </div>
+      <div class="fb-body" id="fbBody"></div>
+      <div class="fb-actions">
+        <button class="pill-btn" id="fbBackBtn" onclick="fbNav(-1)">Back</button>
+        <span class="g-sub" id="fbHint">Step 1 of 4</span>
+        <button class="btn-primary" id="fbNextBtn" onclick="fbNav(1)">Continue</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Single-Line Floating Glass Dock -->
   <nav class="dock">
-    <button class="dock-btn" data-win="apps" onclick="openWindow('apps')"><span class="kbd">1</span> Apps</button>
-    <button class="dock-btn" data-win="terminal" onclick="openWindow('terminal')"><span class="kbd">2</span> Terminal</button>
-    <button class="dock-btn" data-win="files" onclick="openWindow('files')"><span class="kbd">3</span> Files</button>
-    <button class="dock-btn" data-win="themes" onclick="openWindow('themes')"><span class="kbd">4</span> Themes</button>
-    <button class="dock-btn" data-win="widgets" onclick="openWindow('widgets')"><span class="kbd">5</span> Widgets</button>
-    <button class="dock-btn" data-win="settings" onclick="openWindow('settings')"><span class="kbd">6</span> Mode</button>
-    <button class="dock-btn" onclick="window.open('https://pinhos.cloud', '_blank')">Cloud DeX</button>
+    <button class="dock-btn" data-win="apps" onclick="openWindow('apps')"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>Apps</button>
+    <button class="dock-btn" data-win="store" onclick="openWindow('store')"><svg class="ico" viewBox="0 0 24 24"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>Store</button>
+    <button class="dock-btn" data-win="terminal" onclick="openWindow('terminal')"><svg class="ico" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>Terminal</button>
+    <button class="dock-btn" data-win="files" onclick="openWindow('files')"><svg class="ico" viewBox="0 0 24 24"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>Files</button>
+    <button class="dock-btn" data-win="widgets" onclick="openWindow('widgets')"><svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>Widgets</button>
+    <button class="dock-btn" data-win="settings" onclick="openWindow('settings')"><svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>Settings</button>
+    <button class="dock-btn" onclick="window.open('https://pinhos.cloud', '_blank')"><svg class="ico" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>Cloud DeX</button>
   </nav>
 
 <script>
@@ -383,49 +387,50 @@ const CIRC = 163;
 let layout = { wallpaper: "aurora_amber", widgets: [] };
 let allWallpapers = ["aurora_amber", "midnight_mesh", "emerald_pulse", "arctic_glass", "obsidian_minimal"];
 let lastTelem = null;
-let lastWeather = { city: "Local", condition: "Offline / Local", temp: null };
+let lastWeather = { city: "Local", units: "C", condition: "Set city in Settings", icon: "cloud_sun", temp: null };
 let cachedApps = [];
 let notesText = "";
 let activeWin = null;
+let activeCfgTab = "general";
+let storeFilter = "all";
 let curFileDir = "";
 let dragSrcId = null;
 let cmdItems = [];
 let cmdSel = 0;
+
+const WEATHER_SVGS = {
+  sun: '<svg class="ico-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
+  cloud_sun: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M20 12h2"/><path d="M17.66 6.34l1.41-1.41"/><path d="M16 12a4 4 0 0 0-7.46-2"/><path d="M17 20H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.5 13a3.5 3.5 0 0 1-.5 7z"/></svg>',
+  cloud: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
+  rain: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M16 13V5a4 4 0 0 0-7.8-1.2A4 4 0 0 0 5 11a3 3 0 0 0 3 3h8a3 3 0 0 0 0-6z"/><line x1="8" y1="17" x2="8" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="16" y1="17" x2="16" y2="21"/></svg>',
+  storm: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>',
+  snow: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>',
+  fog: '<svg class="ico-lg" viewBox="0 0 24 24"><line x1="3" y1="10" x2="21" y2="10"/><line x1="5" y1="14" x2="19" y2="14"/><line x1="7" y1="18" x2="17" y2="18"/></svg>',
+};
 
 function apiPost(url, payload) {
   const headers = { "Content-Type": "application/json" };
   if (window.__PINHOS_TOKEN__) headers["X-PinhOS-Token"] = window.__PINHOS_TOKEN__;
   return fetch(url, { method: "POST", headers, body: JSON.stringify(payload || {}) });
 }
-
 function fmtKB(kb) {
   if (kb >= 1048576) return (kb / 1048576).toFixed(1) + " GB";
   if (kb >= 1024) return Math.round(kb / 1024) + " MB";
   return kb + " KB";
 }
-
 function applyWallpaper(wp) {
   document.body.className = (document.body.classList.contains("edit-mode") ? "edit-mode " : "") + "wp-" + (wp || "aurora_amber");
   const strip = document.getElementById("wpStrip");
-  if (strip) {
-    strip.innerHTML = allWallpapers.map(name => `
-      <button class="wp-chip ${name === wp ? 'active' : ''}" onclick="setWallpaper('${name}')">${name.replace('_', ' ')}</button>
-    `).join("");
-  }
+  if (strip) strip.innerHTML = allWallpapers.map(n => `<button class="wp-chip ${n===wp?'active':''}" onclick="setWallpaper('${n}')">${n.replace('_',' ')}</button>`).join("");
 }
 
 async function loadLayout() {
-  const r = await fetch("/api/layout");
-  const d = await r.json();
-  layout = d.layout || layout;
-  allWallpapers = d.wallpapers || allWallpapers;
-  applyWallpaper(layout.wallpaper);
-  renderWidgets();
+  const r = await fetch("/api/layout"); const d = await r.json();
+  layout = d.layout || layout; allWallpapers = d.wallpapers || allWallpapers;
+  applyWallpaper(layout.wallpaper); renderWidgets();
 }
-
 async function persistLayout() {
-  const r = await apiPost("/api/layout", { layout });
-  const d = await r.json();
+  const r = await apiPost("/api/layout", { layout }); const d = await r.json();
   if (d.layout) layout = d.layout;
 }
 
@@ -437,19 +442,23 @@ function renderWidgets() {
     if (w.type === "clock") {
       inner = `<div class="clock-big" id="wClockTime">--:--</div><div class="clock-date" id="wClockDate">Loading...</div><div class="g-sub" id="wClockUp">Uptime --</div>`;
     } else if (w.type === "weather") {
-      inner = `<div class="weather-row"><div><div class="weather-temp">${lastWeather.temp !== null ? lastWeather.temp + "°" + lastWeather.units : "--°"}</div><div class="g-sub">${lastWeather.city} &middot; ${lastWeather.condition}</div></div><div style="font-size:28px;">&#9925;</div></div>`;
+      const ico = WEATHER_SVGS[lastWeather.icon] || WEATHER_SVGS.cloud_sun;
+      const meta = lastWeather.online && lastWeather.humidity !== null ? ` · ${lastWeather.humidity}% RH` : "";
+      inner = `<div class="weather-row" onclick="activeCfgTab='weather';openWindow('settings')" title="Click to configure Weather city (Open-Meteo)">
+        <div><div class="weather-temp">${lastWeather.temp!==null ? lastWeather.temp+"°"+lastWeather.units : "--°"}</div>
+        <div class="g-sub">${lastWeather.city} &middot; ${lastWeather.condition}${meta}</div></div>${ico}</div>`;
     } else if (w.type === "quick_controls") {
       inner = `<div class="pinned-grid">
         <button class="pin-tile" onclick="toggleQuickFlag('wifi')">Wi-Fi</button>
         <button class="pin-tile" onclick="toggleQuickFlag('ble')">BLE</button>
         <button class="pin-tile" onclick="toggleQuickFlag('muted')">Audio</button>
         <button class="pin-tile" onclick="launchNativeOrWindow('terminal')">Terminal</button>
-        <button class="pin-tile" onclick="launchNativeOrWindow('files')">Files</button>
-        <button class="pin-tile" onclick="openWindow('apps')">Apps</button>
+        <button class="pin-tile" onclick="openWindow('store')">Store</button>
+        <button class="pin-tile" onclick="openWindow('settings')">Settings</button>
       </div>`;
     } else if (w.type === "pinned_apps") {
-      const pins = (cachedApps.length ? cachedApps.slice(0, 6) : [{id:"terminal",name:"Terminal"},{id:"files",name:"Files"},{id:"themes",name:"Themes"}]);
-      inner = `<div class="pinned-grid">${pins.map(a => `<button class="pin-tile" onclick="openWindow('${a.id==='files'||a.id==='themes'||a.id==='terminal'?a.id:'apps'}')">${(a.name||a.id).slice(0,12)}</button>`).join("")}</div>`;
+      const pins = (cachedApps.length ? cachedApps.slice(0, 6) : [{id:"terminal",name:"Terminal"},{id:"files",name:"Files"},{id:"store",name:"Store"}]);
+      inner = `<div class="pinned-grid">${pins.map(a => `<button class="pin-tile" onclick="openWindow('${a.id==='files'||a.id==='store'||a.id==='terminal'?a.id:'apps'}')">${(a.name||a.id).slice(0,11)}</button>`).join("")}</div>`;
     } else if (w.type === "telemetry") {
       inner = `
         <div class="gauges">
@@ -473,138 +482,92 @@ function renderWidgets() {
     return `
       <section class="widget-card" draggable="true" data-wid="${w.id}" style="${style}"
         ondragstart="onDragStart(event,'${w.id}')" ondragover="onDragOver(event)"
-        ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${w.id}')" ondragend="onDragEnd(event)">
+        ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${w.id}')" ondragend="onDragEnd(event)"
+        ontouchstart="onWidgetTouchStart()" ontouchend="onWidgetTouchEnd()">
         <div class="w-hdr">
-          <span class="w-title">${w.type.replace('_', ' ')}</span>
+          <span class="w-title">${w.type.replace('_',' ')}</span>
           <div class="w-tools">
-            <button class="mini-btn" onclick="cycleWidgetSize('${w.id}')" title="Resize widget">Size</button>
-            <button class="mini-btn danger" onclick="removeWidget('${w.id}')" title="Remove widget">&times;</button>
+            <button class="mini-btn" onclick="cycleWidgetSize('${w.id}')">Size</button>
+            <button class="mini-btn danger" onclick="removeWidget('${w.id}')">&times;</button>
           </div>
-        </div>
-        ${inner}
+        </div>${inner}
       </section>`;
   }).join("");
-  const nb = document.getElementById("wNotesBox");
-  if (nb) nb.value = notesText;
-  updateClock();
-  if (lastTelem) paintTelemetry(lastTelem);
+  const nb = document.getElementById("wNotesBox"); if (nb) nb.value = notesText;
+  updateClock(); if (lastTelem) paintTelemetry(lastTelem);
 }
 
-/* Drag-and-Drop Widget Reordering */
-function onDragStart(e, wid) {
-  dragSrcId = wid;
-  e.currentTarget.classList.add("dragging");
-  e.dataTransfer.effectAllowed = "move";
-}
+let lpTimer = null;
+function onWidgetTouchStart() { lpTimer = setTimeout(() => { if (!document.body.classList.contains("edit-mode")) toggleEditMode(); }, 550); }
+function onWidgetTouchEnd() { if (lpTimer) { clearTimeout(lpTimer); lpTimer = null; } }
+
+/* Top-bar touch swipe-down & shade swipe-up */
+let swipeY = null;
+document.getElementById("topBar").addEventListener("touchstart", e => { swipeY = e.touches[0].clientY; }, { passive: true });
+document.getElementById("topBar").addEventListener("touchend", e => {
+  if (swipeY !== null && (e.changedTouches[0].clientY - swipeY) > 28) toggleQuickDrawer(true);
+  swipeY = null;
+}, { passive: true });
+document.getElementById("quickDrawer").addEventListener("touchstart", e => { swipeY = e.touches[0].clientY; }, { passive: true });
+document.getElementById("quickDrawer").addEventListener("touchend", e => {
+  if (swipeY !== null && (swipeY - e.changedTouches[0].clientY) > 36) toggleQuickDrawer(false);
+  swipeY = null;
+}, { passive: true });
+
+function onDragStart(e, wid) { dragSrcId = wid; e.currentTarget.classList.add("dragging"); e.dataTransfer.effectAllowed = "move"; }
 function onDragOver(e) { e.preventDefault(); e.currentTarget.classList.add("drop-target"); }
 function onDragLeave(e) { e.currentTarget.classList.remove("drop-target"); }
 function onDragEnd(e) { e.currentTarget.classList.remove("dragging"); }
 async function onDrop(e, targetId) {
-  e.preventDefault();
-  e.currentTarget.classList.remove("drop-target");
+  e.preventDefault(); e.currentTarget.classList.remove("drop-target");
   if (!dragSrcId || dragSrcId === targetId) return;
-  const list = layout.widgets;
-  const i = list.findIndex(w => w.id === dragSrcId);
-  const j = list.findIndex(w => w.id === targetId);
-  if (i >= 0 && j >= 0) {
-    const tmp = list[i]; list[i] = list[j]; list[j] = tmp;
-    renderWidgets();
-    await persistLayout();
-  }
+  const list = layout.widgets, i = list.findIndex(w => w.id === dragSrcId), j = list.findIndex(w => w.id === targetId);
+  if (i >= 0 && j >= 0) { const t = list[i]; list[i] = list[j]; list[j] = t; renderWidgets(); await persistLayout(); }
   dragSrcId = null;
 }
 
 async function cycleWidgetSize(wid) {
-  const w = layout.widgets.find(x => x.id === wid);
-  if (!w) return;
-  const spans = [[3,2], [4,2], [5,2], [6,3], [7,4], [5,4]];
-  const cur = spans.findIndex(([sw, sh]) => sw === w.w && sh === w.h);
-  const [nw, nh] = spans[(cur + 1) % spans.length];
-  w.w = nw; w.h = nh;
-  renderWidgets();
-  await persistLayout();
+  const w = layout.widgets.find(x => x.id === wid); if (!w) return;
+  const spans = [[3,2],[4,2],[5,2],[6,3],[7,4],[5,4]];
+  const cur = spans.findIndex(([sw,sh]) => sw === w.w && sh === w.h);
+  const [nw,nh] = spans[(cur + 1) % spans.length];
+  w.w = nw; w.h = nh; renderWidgets(); await persistLayout();
 }
-async function removeWidget(wid) {
-  layout.widgets = layout.widgets.filter(x => x.id !== wid);
-  renderWidgets();
-  await persistLayout();
-}
+async function removeWidget(wid) { layout.widgets = layout.widgets.filter(x => x.id !== wid); renderWidgets(); await persistLayout(); }
 async function addWidget(type) {
-  const id = "w_" + type + "_" + Date.now().toString(36);
-  layout.widgets.push({ id, type, x: 0, y: 0, w: type === "telemetry" ? 6 : 4, h: type === "telemetry" || type === "notes" ? 4 : 2, config: {} });
-  renderWidgets();
-  await persistLayout();
-  closeWindow();
+  layout.widgets.push({ id: "w_"+type+"_"+Date.now().toString(36), type, x: 0, y: 0, w: type==="telemetry"?6:4, h: type==="telemetry"||type==="notes"?4:2, enabled: true, config: {} });
+  renderWidgets(); await persistLayout(); closeWindow();
 }
 async function resetLayoutNow() {
-  const r = await apiPost("/api/layout", { reset: true });
-  const d = await r.json();
+  const r = await apiPost("/api/layout", { reset: true }); const d = await r.json();
   if (d.layout) { layout = d.layout; applyWallpaper(layout.wallpaper); renderWidgets(); }
 }
-
 async function launchNativeOrWindow(target) {
-  try {
-    const r = await apiPost("/api/launch", { target });
-    const d = await r.json();
-    if (d.ok) return;
-  } catch (e) {}
+  try { const r = await apiPost("/api/launch", { target }); const d = await r.json(); if (d.ok) return; } catch (e) {}
   openWindow(target === "files" ? "files" : "terminal");
 }
 
-/* Quick Controls Drawer */
-function toggleQuickDrawer(force) {
-  const el = document.getElementById("quickDrawer");
-  if (typeof force === "boolean") el.classList.toggle("open", force);
-  else el.classList.toggle("open");
-}
-function toggleEditMode() {
-  document.body.classList.toggle("edit-mode");
-  document.getElementById("qcEdit").classList.toggle("on", document.body.classList.contains("edit-mode"));
-}
+function toggleQuickDrawer(force) { const el = document.getElementById("quickDrawer"); el.classList.toggle("open", typeof force === "boolean" ? force : undefined); }
+function toggleEditMode() { document.body.classList.toggle("edit-mode"); document.getElementById("qcEdit").classList.toggle("on", document.body.classList.contains("edit-mode")); }
 async function toggleQuickFlag(key) {
   const cur = (lastTelem && lastTelem.quick_controls) || { wifi: true, ble: false, muted: false };
-  const payload = {}; payload[key] = !cur[key];
-  await apiPost("/api/quick-controls", payload);
-  pollTelemetry();
+  const p = {}; p[key] = !cur[key]; await apiPost("/api/quick-controls", p); pollTelemetry();
 }
-async function setBrightness(val) {
-  document.getElementById("blVal").textContent = val + "%";
-  await apiPost("/api/quick-controls", { brightness: Number(val) });
-}
-async function setWallpaper(wp) {
-  layout.wallpaper = wp;
-  applyWallpaper(wp);
-  await apiPost("/api/quick-controls", { wallpaper: wp });
-}
+async function setBrightness(val) { document.getElementById("blVal").textContent = val + "%"; await apiPost("/api/quick-controls", { brightness: Number(val) }); }
+async function setWallpaper(wp) { layout.wallpaper = wp; applyWallpaper(wp); await apiPost("/api/quick-controls", { wallpaper: wp }); }
 
-/* Command Bar (Ctrl+K / /) */
-async function openCommandBar() {
-  toggleQuickDrawer(false);
-  document.getElementById("cmdBackdrop").classList.add("open");
-  const inp = document.getElementById("cmdInput");
-  inp.value = ""; inp.focus();
-  await queryCommands("");
-}
+async function openCommandBar() { toggleQuickDrawer(false); document.getElementById("cmdBackdrop").classList.add("open"); const inp = document.getElementById("cmdInput"); inp.value = ""; inp.focus(); await queryCommands(""); }
 function closeCommandBar() { document.getElementById("cmdBackdrop").classList.remove("open"); }
-async function queryCommands(q) {
-  const r = await fetch("/api/commands?q=" + encodeURIComponent(q || ""));
-  const d = await r.json();
-  cmdItems = d.items || [];
-  cmdSel = 0;
-  renderCmdList();
-}
+async function queryCommands(q) { const r = await fetch("/api/commands?q=" + encodeURIComponent(q || "")); const d = await r.json(); cmdItems = d.items || []; cmdSel = 0; renderCmdList(); }
 function renderCmdList() {
-  const el = document.getElementById("cmdList");
-  el.innerHTML = cmdItems.map((it, i) => `
+  document.getElementById("cmdList").innerHTML = cmdItems.map((it, i) => `
     <div class="cmd-item ${i===cmdSel?'active':''}" onclick="execCommand(${i})">
       <div><div class="ct">${it.title}</div><div class="cs">${it.subtitle || it.category}</div></div>
       <span class="kbd">${it.category}</span>
     </div>`).join("") || "<div class='cs' style='padding:12px;'>No matching commands</div>";
 }
 function execCommand(idx) {
-  const it = cmdItems[idx];
-  closeCommandBar();
-  if (!it) return;
+  const it = cmdItems[idx]; closeCommandBar(); if (!it) return;
   const act = it.action || "";
   if (act.startsWith("window:")) openWindow(act.slice(7));
   else if (act.startsWith("launch:")) launchNativeOrWindow(act.slice(7));
@@ -614,25 +577,19 @@ function execCommand(idx) {
   else if (act.startsWith("app:")) openWindow("apps");
 }
 
-/* Telemetry, Clock & Notes */
 function updateClock() {
-  const d = new Date();
-  const hm = d.toTimeString().slice(0, 5);
+  const d = new Date(), hm = d.toTimeString().slice(0, 5);
   document.getElementById("clockSmall").textContent = hm;
-  const ct = document.getElementById("wClockTime");
-  const cd = document.getElementById("wClockDate");
+  const ct = document.getElementById("wClockTime"), cd = document.getElementById("wClockDate");
   if (ct) ct.textContent = hm;
   if (cd) cd.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
-
 function paintTelemetry(t) {
   document.getElementById("uiModeBadge").textContent = t.ui_mode || "MODERN";
   document.getElementById("qcHostMeta").textContent = `${t.host_os} · v${t.version}`;
   if (t.theme && t.theme.accent) document.documentElement.style.setProperty("--accent", t.theme.accent);
-  const bat = t.battery || {};
-  const bp = bat.percent ?? 100;
-  document.getElementById("batLabel").textContent = `${bp}%${bat.charging ? '+' : ''}`;
-
+  const bat = t.battery || {}, bp = bat.percent ?? 100;
+  document.getElementById("batLabel").textContent = `${bp}%${bat.charging?'+':''}`;
   const qc = t.quick_controls || {};
   document.getElementById("qcWifi").classList.toggle("on", !!qc.wifi);
   document.getElementById("qcIpSub").textContent = qc.wifi ? (t.ip || "Connected") : "Off";
@@ -640,28 +597,13 @@ function paintTelemetry(t) {
   document.getElementById("qcBleSub").textContent = qc.ble ? "On" : "Off";
   document.getElementById("qcSound").classList.toggle("on", !qc.muted);
   document.getElementById("qcSoundSub").textContent = qc.muted ? "Muted" : "Active";
-  if (qc.brightness) {
-    document.getElementById("blSlider").value = qc.brightness;
-    document.getElementById("blVal").textContent = qc.brightness + "%";
-  }
+  if (qc.brightness) { document.getElementById("blSlider").value = qc.brightness; document.getElementById("blVal").textContent = qc.brightness + "%"; }
 
-  const cpu = t.cpu_pct || 0;
-  const cr = document.getElementById("wCpuRing");
-  if (cr) {
-    cr.style.strokeDashoffset = CIRC - (CIRC * cpu / 100);
-    document.getElementById("wCpuVal").textContent = cpu + "%";
-    document.getElementById("wCpuSub").textContent = `${t.cpu_mhz}MHz · ${t.cpu_temp_c}°C`;
-  }
-  const mem = t.memory || {};
-  const rpct = mem.used_pct || 0;
-  const rr = document.getElementById("wRamRing");
-  if (rr) {
-    rr.style.strokeDashoffset = CIRC - (CIRC * rpct / 100);
-    document.getElementById("wRamVal").textContent = rpct + "%";
-    document.getElementById("wRamSub").textContent = `${fmtKB(mem.used_kb||0)} / ${fmtKB(mem.total_kb||0)}`;
-  }
-  const sd = t.storage || {};
-  const dv = document.getElementById("wDiskVal");
+  const cpu = t.cpu_pct || 0, cr = document.getElementById("wCpuRing");
+  if (cr) { cr.style.strokeDashoffset = CIRC - (CIRC * cpu / 100); document.getElementById("wCpuVal").textContent = cpu + "%"; document.getElementById("wCpuSub").textContent = `${t.cpu_mhz}MHz · ${t.cpu_temp_c}°C`; }
+  const mem = t.memory || {}, rpct = mem.used_pct || 0, rr = document.getElementById("wRamRing");
+  if (rr) { rr.style.strokeDashoffset = CIRC - (CIRC * rpct / 100); document.getElementById("wRamVal").textContent = rpct + "%"; document.getElementById("wRamSub").textContent = `${fmtKB(mem.used_kb||0)} / ${fmtKB(mem.total_kb||0)}`; }
+  const sd = t.storage || {}, dv = document.getElementById("wDiskVal");
   if (dv) {
     const tot = sd.total_kb || 0, free = sd.free_kb || 0;
     dv.textContent = fmtKB(free);
@@ -673,76 +615,55 @@ function paintTelemetry(t) {
   const up = document.getElementById("wClockUp");
   if (up) { const m = Math.floor((t.uptime_s||0)/60); up.textContent = `Uptime ${Math.floor(m/60)}h ${m%60}m`; }
 }
-
-async function pollTelemetry() {
-  try {
-    const r = await fetch("/api/telemetry");
-    lastTelem = await r.json();
-    paintTelemetry(lastTelem);
-  } catch (e) {}
-}
-
+async function pollTelemetry() { try { const r = await fetch("/api/telemetry"); lastTelem = await r.json(); paintTelemetry(lastTelem); } catch (e) {} }
 async function loadInitialData() {
   try {
-    const [nr, ar, wr] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/weather")]);
-    const nd = await nr.json(); notesText = (nd.lines || []).join("\n");
-    const ad = await ar.json(); cachedApps = ad.apps || [];
+    const [nr, ar, wr, fr] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/weather"), fetch("/api/firstboot")]);
+    notesText = ((await nr.json()).lines || []).join("\n");
+    cachedApps = (await ar.json()).apps || [];
     lastWeather = await wr.json();
+    const fb = await fr.json();
+    if (fb && fb.defaults) Object.assign(fbData, fb.defaults);
+    if (fb && fb.pending) openFirstBootWizard();
   } catch (e) {}
-  await loadLayout();
-  await pollTelemetry();
+  await loadLayout(); await pollTelemetry();
 }
-
 async function saveNotesNow() {
-  const nb = document.getElementById("wNotesBox");
-  if (!nb) return;
+  const nb = document.getElementById("wNotesBox"); if (!nb) return;
   notesText = nb.value;
-  const r = await apiPost("/api/notes", { lines: notesText.split("\n") });
-  const d = await r.json();
-  const st = document.getElementById("wNotesSt");
-  if (st) st.textContent = d.ok ? "Saved" : "Error";
+  const r = await apiPost("/api/notes", { lines: notesText.split("\n") }); const d = await r.json();
+  const st = document.getElementById("wNotesSt"); if (st) st.textContent = d.ok ? "Saved" : "Error";
 }
 
-/* Windows */
-function closeWindow() {
-  activeWin = null;
-  document.getElementById("winOverlay").classList.remove("open");
-  document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active"));
-}
+function closeWindow() { activeWin = null; document.getElementById("winOverlay").classList.remove("open"); document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active")); }
 
 async function openWindow(kind) {
   toggleQuickDrawer(false);
   if (activeWin === kind) { closeWindow(); return; }
   activeWin = kind;
   document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.win === kind));
-  const title = document.getElementById("winTitle");
-  const body = document.getElementById("winBody");
+  const title = document.getElementById("winTitle"), body = document.getElementById("winBody");
   document.getElementById("winOverlay").classList.add("open");
 
   if (kind === "apps") {
-    title.textContent = "PinhOS App Launcher (APP_META)";
+    title.textContent = "PinhOS App Drawer (APP_META)";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
     body.innerHTML = `<div class="app-grid">${cachedApps.map(a => `
       <div class="app-tile" tabindex="0" onclick="openWindow('terminal')">
         <div style="font-weight:800;font-size:14px;">${a.name||a.id}</div>
         <div class="g-sub">v${a.version||"1.0"} &middot; ${a.category||"app"}</div>
       </div>`).join("") || "<div class='g-sub'>No APP_META apps found.</div>"}</div>`;
+  } else if (kind === "store") {
+    title.textContent = "PinhOS Open-Source App & Theme Store";
+    await renderStoreView();
   } else if (kind === "terminal") {
     title.textContent = "Linux / MicroPython Terminal";
-    body.innerHTML = `<div class="term-out" id="termOut">PinhOS MODERN Terminal ready.\n</div><div class="term-in-row"><input class="term-in" id="termIn" placeholder="$ command..." /><button class="btn-primary" onclick="runTerm()">Run</button></div>`;
+    body.innerHTML = `<div class="term-out" id="termOut">PinhOS MODERN Terminal ready.\n</div><div class="term-in-row"><input class="term-in" id="termIn" placeholder="$ command..." /><button class="btn-primary" onclick="runTerm()">Run</button><button class="pill-btn" onclick="launchNativeOrWindow('terminal')">Native Window</button></div>`;
     const inp = document.getElementById("termIn"); inp.focus();
     inp.addEventListener("keydown", e => { if (e.key === "Enter") runTerm(); });
   } else if (kind === "files") {
     title.textContent = "File Manager (PINHOS_ROOT)";
     await renderFiles(curFileDir);
-  } else if (kind === "themes") {
-    title.textContent = "Themes & Wallpapers";
-    const r = await fetch("/api/themes"); const d = await r.json();
-    body.innerHTML = (d.themes || []).map(th => `
-      <div class="list-row" onclick="applyTheme('${th.id}')">
-        <span><strong style="color:${th.accent}">&#9632;</strong> ${th.name} (${th.id})</span>
-        <span class="badge">${th.active ? "ACTIVE" : "APPLY"}</span>
-      </div>`).join("");
   } else if (kind === "widgets") {
     title.textContent = "Customize Home Widgets (Drag-and-Drop)";
     body.innerHTML = `
@@ -751,62 +672,126 @@ async function openWindow(kind) {
         <button class="pill-btn" onclick="resetLayoutNow();closeWindow()">Reset Default Layout</button>
       </div>
       <div class="app-grid">
-        ${[["clock","Clock & Date"],["weather","Weather"],["quick_controls","Quick Controls"],["telemetry","System Telemetry"],["notes","Quick Notes"],["pinned_apps","Pinned App Tiles"]].map(([t,l]) => `
+        ${[["clock","Clock & Date"],["weather","Weather (Open-Meteo)"],["quick_controls","Quick Controls"],["telemetry","System Telemetry"],["notes","Quick Notes"],["pinned_apps","Pinned App Tiles"]].map(([t,l]) => `
           <div class="app-tile" onclick="addWidget('${t}')"><div style="font-weight:800;">+ ${l}</div><div class="g-sub">Add to canvas</div></div>`).join("")}
       </div>`;
   } else if (kind === "settings") {
-    title.textContent = "UI Mode & Session Control";
-    const cur = (lastTelem && lastTelem.ui_mode) || "MODERN";
-    body.innerHTML = `
-      <div class="app-grid" style="grid-template-columns:repeat(3,1fr);">
-        <div class="app-tile" onclick="switchMode('modern')"><strong>MODERN</strong><div class="g-sub">Glassmorphic 1280&times;720 widget shell (${cur==='MODERN'?'Active':'Switch'})</div></div>
-        <div class="app-tile" onclick="switchMode('gui')"><strong>GUI (Classic)</strong><div class="g-sub">Retro integer-scaled framebuffer desktop</div></div>
-        <div class="app-tile" onclick="switchMode('tui')"><strong>TUI (Terminal)</strong><div class="g-sub">Fast keyboard-first console UI</div></div>
-      </div>
-      <div class="g-sub" id="modeStatus"></div>`;
+    title.textContent = "PinhOS Configuration & Settings";
+    await renderSettingsView();
   }
 }
 
+async function renderStoreView() {
+  const body = document.getElementById("winBody");
+  const r = await fetch("/api/store"); const d = await r.json();
+  const items = (d.items || []).filter(it => storeFilter === "all" || it.kind === storeFilter);
+  body.innerHTML = `
+    <div class="cfg-tabs">
+      ${[["all","All"],["app","Apps"],["theme","Themes"]].map(([k,l]) => `<button class="cfg-tab ${storeFilter===k?'active':''}" onclick="storeFilter='${k}';renderStoreView()">${l}</button>`).join("")}
+      <span class="g-sub" style="margin-left:auto;align-self:center;">Source: ${d.source || "GitHub"} (Free / Open Source)</span>
+    </div>
+    ${items.map(it => `
+      <div class="list-row">
+        <div><div style="font-weight:800;font-size:13px;">${it.name} <span class="g-sub">v${it.version} &middot; ${it.category}</span></div>
+        <div class="g-sub">${it.description || it.file}</div></div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <span class="badge">${it.status.toUpperCase()}</span>
+          ${it.status==="installed" ? `<button class="mini-btn danger" onclick="storeAction('remove','${it.id}','${it.kind}')">Remove</button>`
+            : `<button class="btn-primary" onclick="storeAction('install','${it.id}','${it.kind}')">${it.status==='update'?'Update':'Install'}</button>`}
+        </div>
+      </div>`).join("") || "<div class='g-sub'>No packages in catalog.</div>"}
+    <div class="g-sub" id="storeMsg"></div>`;
+}
+async function storeAction(op, id, kind) {
+  const r = await apiPost("/api/store/" + op, { id, kind }); const d = await r.json();
+  await renderStoreView();
+  const el = document.getElementById("storeMsg");
+  if (el) el.textContent = d.ok ? `${op.toUpperCase()} OK: ${id}` : (d.error || "Failed");
+}
+
+async function renderSettingsView() {
+  const body = document.getElementById("winBody");
+  const tabs = [["general","UI Mode & Themes"],["weather","Weather (Open-Meteo)"],["ota","System & OTA"]];
+  let content = "";
+  if (activeCfgTab === "general") {
+    const tr = await fetch("/api/themes"); const td = await tr.json();
+    const cur = (lastTelem && lastTelem.ui_mode) || "MODERN";
+    content = `
+      <div class="g-sub">UI Mode (Capability-Gated on uConsole CM5)</div>
+      <div class="app-grid" style="grid-template-columns:repeat(3,1fr);">
+        <div class="app-tile" onclick="switchMode('modern')"><strong>MODERN</strong><div class="g-sub">Frameless WebKitGTK + labwc (${cur==='MODERN'?'Active':'Switch'})</div></div>
+        <div class="app-tile" onclick="switchMode('gui')"><strong>GUI (Classic)</strong><div class="g-sub">Retro /dev/fb0 framebuffer desktop</div></div>
+        <div class="app-tile" onclick="switchMode('tui')"><strong>TUI</strong><div class="g-sub">Fast keyboard-first console UI</div></div>
+      </div>
+      <div class="g-sub" id="modeStatus"></div>
+      <div class="g-sub" style="margin-top:6px;">Active Theme (Synced with GUI &amp; TUI)</div>
+      ${(td.themes||[]).map(th => `<div class="list-row click" onclick="applyTheme('${th.id}')"><span><strong style="color:${th.accent}">&#9632;</strong> ${th.name}</span><span class="badge">${th.active?'ACTIVE':'APPLY'}</span></div>`).join("")}`;
+  } else if (activeCfgTab === "weather") {
+    content = `
+      <div class="g-sub">Free Open-Meteo Weather &amp; Geocoding (no API key required)</div>
+      <div class="term-in-row">
+        <input class="cfg-in" id="wxCity" value="${lastWeather.city||''}" placeholder="City name (e.g. Lisbon, Tokyo, London)" />
+        <select class="cfg-in" id="wxUnits" style="max-width:110px;">
+          <option value="C" ${lastWeather.units!=='F'?'selected':''}>Celsius (&deg;C)</option>
+          <option value="F" ${lastWeather.units==='F'?'selected':''}>Fahrenheit (&deg;F)</option>
+        </select>
+        <button class="btn-primary" onclick="saveWeatherCfg()">Save &amp; Fetch</button>
+      </div>
+      <div class="g-sub" id="wxStatus">Current: ${lastWeather.city} &middot; ${lastWeather.condition}</div>`;
+  } else if (activeCfgTab === "ota") {
+    const or = await fetch("/api/ota/status"); const od = await or.json();
+    content = `
+      <div class="list-row"><span>Installed Version</span><strong>v${od.installed_version || "1.1.0"}</strong></div>
+      <div class="list-row"><span>Managed OS Root</span><span class="g-sub">${od.opt_dir || "/opt/pinhos"}</span></div>
+      <div class="list-row"><span>Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn-primary" onclick="checkOtaNow()">Check for OTA Updates</button>
+        <button class="pill-btn" onclick="closeWindow();openFirstBootWizard()">Re-run Setup Wizard</button>
+      </div>
+      <div class="g-sub" id="otaMsg"></div>`;
+  }
+  body.innerHTML = `<div class="cfg-tabs">${tabs.map(([k,l]) => `<button class="cfg-tab ${activeCfgTab===k?'active':''}" onclick="activeCfgTab='${k}';renderSettingsView()">${l}</button>`).join("")}</div>${content}`;
+}
+
+async function saveWeatherCfg() {
+  const city = document.getElementById("wxCity").value.trim(), units = document.getElementById("wxUnits").value;
+  const st = document.getElementById("wxStatus"); if (st) st.textContent = "Fetching Open-Meteo...";
+  const r = await apiPost("/api/weather", { city, units }); const d = await r.json();
+  if (d.weather) { lastWeather = d.weather; renderWidgets(); if (st) st.textContent = `${lastWeather.city}: ${lastWeather.temp!==null?lastWeather.temp+"°"+lastWeather.units:"--"} (${lastWeather.condition})`; }
+}
+async function checkOtaNow() {
+  const el = document.getElementById("otaMsg"); if (el) el.textContent = "Checking GitHub manifest...";
+  const r = await apiPost("/api/ota/check", {}); const d = await r.json();
+  if (el) el.textContent = d.ok ? (d.update_available ? `Update available: v${d.remote_version} (run sudo pinhos-ota apply)` : `Up to date (v${d.installed_version})`) : (d.error || "Check failed");
+}
 async function runTerm() {
   const inp = document.getElementById("termIn"), out = document.getElementById("termOut");
   const cmd = inp.value.trim(); if (!cmd) return; inp.value = "";
   out.textContent += `\n$ ${cmd}\n`;
-  const r = await apiPost("/api/terminal", { cmd });
-  const d = await r.json();
+  const r = await apiPost("/api/terminal", { cmd }); const d = await r.json();
   out.textContent += (d.output || "") + "\n"; out.scrollTop = out.scrollHeight;
 }
 async function renderFiles(path) {
   curFileDir = path || "";
-  const r = await fetch("/api/files?path=" + encodeURIComponent(curFileDir));
-  const d = await r.json();
+  const r = await fetch("/api/files?path=" + encodeURIComponent(curFileDir)); const d = await r.json();
   const up = curFileDir ? curFileDir.split("/").slice(0, -1).join("/") : null;
   let html = `<div class="g-sub">/${curFileDir}</div>`;
-  if (up !== null) html += `<div class="list-row" onclick="renderFiles('${up}')"><span>&#128193; ..</span><span>UP</span></div>`;
-  html += (d.entries || []).map(e => `<div class="list-row" onclick="${e.is_dir?`renderFiles('${e.path}')`:''}"><span>${e.is_dir?'&#128193;':'&#128196;'} ${e.name}</span><span class="g-sub">${e.is_dir?'DIR':e.size+' B'}</span></div>`).join("");
+  if (up !== null) html += `<div class="list-row click" onclick="renderFiles('${up}')"><span>.. (Up)</span><span>DIR</span></div>`;
+  html += (d.entries || []).map(e => `<div class="list-row ${e.is_dir?'click':''}" onclick="${e.is_dir?`renderFiles('${e.path}')`:''}"><span>${e.is_dir?'[DIR]':'[FILE]'} ${e.name}</span><span class="g-sub">${e.is_dir?'DIR':e.size+' B'}</span></div>`).join("");
   document.getElementById("winBody").innerHTML = html;
 }
-async function applyTheme(id) {
-  await apiPost("/api/theme", { id });
-  await pollTelemetry(); openWindow("themes"); openWindow("themes");
-}
+async function applyTheme(id) { await apiPost("/api/theme", { id }); await pollTelemetry(); renderSettingsView(); }
 async function switchMode(mode) {
   if (mode !== "modern" && !confirm(`Switching to ${mode.toUpperCase()} requires session restart/reboot. Proceed?`)) return;
-  const r = await apiPost("/api/mode", { mode, trigger: mode !== "modern" });
-  const d = await r.json();
-  const el = document.getElementById("modeStatus");
-  if (el) el.textContent = d.ok ? `Saved UI Mode: ${d.ui_mode}` : (d.error || "Failed");
+  const r = await apiPost("/api/mode", { mode, trigger: mode !== "modern" }); const d = await r.json();
+  const el = document.getElementById("modeStatus"); if (el) el.textContent = d.ok ? `Saved UI Mode: ${d.ui_mode}` : (d.error || "Failed");
   pollTelemetry();
 }
 
-/* Global Keyboard Parity (Ctrl+K, /, Ctrl+Q, Arrows, Enter, Esc, 1-6) */
 document.addEventListener("keydown", e => {
   const cmdOpen = document.getElementById("cmdBackdrop").classList.contains("open");
-  if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.metaKey && e.code === "Space")) {
-    e.preventDefault(); cmdOpen ? closeCommandBar() : openCommandBar(); return;
-  }
-  if (e.ctrlKey && e.key.toLowerCase() === "q") {
-    e.preventDefault(); toggleQuickDrawer(); return;
-  }
+  if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.metaKey && e.code === "Space")) { e.preventDefault(); cmdOpen ? closeCommandBar() : openCommandBar(); return; }
+  if (e.ctrlKey && e.key.toLowerCase() === "q") { e.preventDefault(); toggleQuickDrawer(); return; }
   if (cmdOpen) {
     if (e.key === "Escape") { closeCommandBar(); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); cmdSel = (cmdSel + 1) % Math.max(1, cmdItems.length); renderCmdList(); return; }
@@ -814,19 +799,121 @@ document.addEventListener("keydown", e => {
     if (e.key === "Enter") { e.preventDefault(); execCommand(cmdSel); return; }
     return;
   }
-  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA")) {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) {
     if (e.key === "Escape") { e.target.blur(); closeWindow(); }
     return;
   }
   if (e.key === "/") { e.preventDefault(); openCommandBar(); return; }
   if (e.key === "Escape") { closeWindow(); toggleQuickDrawer(false); return; }
   if (e.key === "1") openWindow("apps");
-  if (e.key === "2") openWindow("terminal");
-  if (e.key === "3") openWindow("files");
-  if (e.key === "4") openWindow("themes");
+  if (e.key === "2") openWindow("store");
+  if (e.key === "3") openWindow("terminal");
+  if (e.key === "4") openWindow("files");
   if (e.key === "5") openWindow("widgets");
   if (e.key === "6") openWindow("settings");
 });
+
+/* Obsidian Amber Graphical First-Boot Setup Wizard */
+let fbStep = 0;
+const fbData = {
+  hostname: "pinhos-uconsole", timezone: "UTC", username: "pinhos",
+  auth_enabled: false, password: "", wifi_ssid: "", wifi_psk: "",
+  weather_city: "Local", weather_units: "C", ui_mode: "modern", theme: "obsidian_amber",
+};
+
+function openFirstBootWizard() {
+  fbStep = 0;
+  document.getElementById("fbOverlay").classList.add("open");
+  renderFbStep();
+}
+function closeFirstBootWizard() {
+  document.getElementById("fbOverlay").classList.remove("open");
+}
+function _captureFbInputs() {
+  const g = id => document.getElementById(id);
+  if (g("fbHost")) fbData.hostname = g("fbHost").value.trim() || "pinhos-uconsole";
+  if (g("fbTz")) fbData.timezone = g("fbTz").value.trim() || "UTC";
+  if (g("fbAuth")) fbData.auth_enabled = !!g("fbAuth").checked;
+  if (g("fbUser")) fbData.username = g("fbUser").value.trim() || "pinhos";
+  if (g("fbPass")) fbData.password = g("fbPass").value;
+  if (g("fbSsid")) fbData.wifi_ssid = g("fbSsid").value.trim();
+  if (g("fbPsk")) fbData.wifi_psk = g("fbPsk").value;
+  if (g("fbCity")) fbData.weather_city = g("fbCity").value.trim() || "Local";
+  if (g("fbUnits")) fbData.weather_units = g("fbUnits").value;
+}
+function renderFbStep() {
+  const dots = document.querySelectorAll("#fbSteps .fb-dot");
+  dots.forEach((d, i) => d.classList.toggle("on", i <= fbStep));
+  document.getElementById("fbBackBtn").style.visibility = fbStep === 0 ? "hidden" : "visible";
+  document.getElementById("fbHint").textContent = `Step ${fbStep + 1} of 4`;
+  document.getElementById("fbNextBtn").textContent = fbStep === 3 ? "Launch PinhOS" : "Continue";
+  const body = document.getElementById("fbBody");
+  if (fbStep === 0) {
+    body.innerHTML = `
+      <h2 style="font-size:20px;">Welcome to PinhOS on uConsole CM5</h2>
+      <p class="g-sub">Configure device identity, timezone, and optional local login.</p>
+      <div class="fb-grid">
+        <label class="fb-field">Hostname<input class="cfg-in" id="fbHost" value="${fbData.hostname}"></label>
+        <label class="fb-field">Timezone<input class="cfg-in" id="fbTz" value="${fbData.timezone}" placeholder="UTC / Europe/Lisbon"></label>
+        <label class="fb-field">Username<input class="cfg-in" id="fbUser" value="${fbData.username}"></label>
+        <label class="fb-field">Optional Login Password<input class="cfg-in" id="fbPass" type="password" value="${fbData.password}" placeholder="Leave blank for auto-login"></label>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
+        <input type="checkbox" id="fbAuth" ${fbData.auth_enabled?'checked':''}> Require PinhOS login prompt on boot
+      </label>`;
+  } else if (fbStep === 1) {
+    body.innerHTML = `
+      <h2 style="font-size:20px;">Network &amp; Free Open-Meteo Weather</h2>
+      <p class="g-sub">Optional Wi-Fi credentials and city for the Weather widget (no API key needed).</p>
+      <div class="fb-grid">
+        <label class="fb-field">Wi-Fi SSID (optional)<input class="cfg-in" id="fbSsid" value="${fbData.wifi_ssid}" placeholder="Skip if already connected"></label>
+        <label class="fb-field">Wi-Fi Password<input class="cfg-in" id="fbPsk" type="password" value="${fbData.wifi_psk}"></label>
+        <label class="fb-field">Weather City<input class="cfg-in" id="fbCity" value="${fbData.weather_city}" placeholder="Lisbon, Tokyo, London..."></label>
+        <label class="fb-field">Temperature Units
+          <select class="cfg-in" id="fbUnits">
+            <option value="C" ${fbData.weather_units!=='F'?'selected':''}>Celsius (&deg;C)</option>
+            <option value="F" ${fbData.weather_units==='F'?'selected':''}>Fahrenheit (&deg;F)</option>
+          </select>
+        </label>
+      </div>`;
+  } else if (fbStep === 2) {
+    body.innerHTML = `
+      <h2 style="font-size:20px;">Choose UI Mode &amp; Starter Theme</h2>
+      <div class="app-grid" style="grid-template-columns:repeat(3,1fr);">
+        ${[["modern","MODERN","Glassmorphic 1280x720 WebKitGTK"],["gui","Classic GUI","Retro /dev/fb0 framebuffer"],["tui","TUI","Fast terminal console"]].map(([m,t,s]) => `
+          <div class="app-tile" style="${fbData.ui_mode===m?'border-color:#f59e0b;background:rgba(245,158,11,0.18);':''}" onclick="fbData.ui_mode='${m}';renderFbStep()">
+            <strong>${t}</strong><span class="g-sub">${s}</span>
+          </div>`).join("")}
+      </div>
+      <div class="wp-strip" style="margin-top:6px;">
+        ${[["obsidian_amber","Obsidian Amber"],["cyber_amber","Cyber Amber"],["phosphor_green","Phosphor Green"],["arctic_daylight","Arctic Daylight"],["synthwave_pulse","Synthwave Pulse"]].map(([tid,lbl]) => `
+          <button class="wp-chip ${fbData.theme===tid?'active':''}" onclick="fbData.theme='${tid}';renderFbStep()">${lbl}</button>`).join("")}
+      </div>`;
+  } else {
+    body.innerHTML = `
+      <h2 style="font-size:20px;">Ready to Launch PinhOS</h2>
+      <div class="list-row"><span>Device &amp; Timezone</span><strong>${fbData.hostname} &middot; ${fbData.timezone}</strong></div>
+      <div class="list-row"><span>UI Mode &amp; Theme</span><strong>${fbData.ui_mode.toUpperCase()} &middot; ${fbData.theme}</strong></div>
+      <div class="list-row"><span>Weather (Open-Meteo)</span><strong>${fbData.weather_city} (&deg;${fbData.weather_units})</strong></div>
+      <div class="list-row"><span>Local Auth</span><strong>${fbData.auth_enabled ? 'Enabled (' + fbData.username + ')' : 'Disabled (Auto-boot)'}</strong></div>`;
+  }
+}
+async function fbNav(delta) {
+  _captureFbInputs();
+  if (delta > 0 && fbStep === 3) {
+    const btn = document.getElementById("fbNextBtn");
+    btn.textContent = "Applying...";
+    const r = await apiPost("/api/firstboot", fbData);
+    const d = await r.json();
+    if (d.weather) lastWeather = d.weather;
+    closeFirstBootWizard();
+    await loadLayout();
+    await pollTelemetry();
+    return;
+  }
+  fbStep = Math.max(0, Math.min(3, fbStep + delta));
+  renderFbStep();
+}
 
 setInterval(updateClock, 1000);
 loadInitialData();

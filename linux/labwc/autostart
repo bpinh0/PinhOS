@@ -1,10 +1,15 @@
-#!/usr/bin/env bash
+#!/bin/sh
 # PinhOS MODERN — labwc Wayland Compositor Autostart (linux/labwc/autostart)
-# Invoked automatically when labwc starts without an explicit `-s` startup command.
+# POSIX sh compatible (labwc executes autostart with /bin/sh).
+# Rotates the uConsole 720x1280 portrait DSI panel to 1280x720 landscape.
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PINHOS_REPO_DIR="$(cd "${SCRIPT_DIR}/../.." && pwd)"
+if command -v wlr-randr >/dev/null 2>&1; then
+    DSI_OUT="$(wlr-randr 2>/dev/null | awk '/^DSI-/{print $1; exit}')"
+    if [ -n "$DSI_OUT" ]; then
+        wlr-randr --output "$DSI_OUT" --transform "${PINHOS_DSI_TRANSFORM:-270}" 2>/dev/null || true
+    fi
+fi
 
 if [ "${PINHOS_LABWC_MANAGED:-0}" != "1" ]; then
-    "${PINHOS_REPO_DIR}/scripts/run_uconsole_modern.sh" >/dev/null 2>&1 &
+    /usr/local/bin/pinhos-modern >/dev/null 2>&1 &
 fi

@@ -20,6 +20,8 @@ export PINHOS_BOARD="${PINHOS_BOARD:-uconsole}"
 export PINHOS_ROOT="${PINHOS_ROOT:-${HOME}/.local/share/pinhos}"
 export PINHOS_MODERN_HOST="127.0.0.1"
 export PINHOS_MODERN_PORT="${PINHOS_MODERN_PORT:-0}"
+# Fix WebKit2GTK DMA-BUF rendering glitch on Raspberry Pi CM5 Broadcom V3D GPU
+export WEBKIT_DISABLE_DMABUF_RENDERER="${WEBKIT_DISABLE_DMABUF_RENDERER:-1}"
 
 DRY_RUN="${PINHOS_DRY_RUN:-0}"
 DEV_MODE="0"

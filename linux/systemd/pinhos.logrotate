@@ -1,0 +1,10 @@
+/var/log/pinhos/*.log {
+    weekly
+    rotate 4
+    maxsize 5M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

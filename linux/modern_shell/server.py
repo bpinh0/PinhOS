@@ -40,6 +40,7 @@ from linux.modern_shell.layout import (
     load_widget_layout,
     save_widget_layout,
 )
+from linux.modern_shell.weather import OpenMeteoClient
 
 
 def _read_uptime_s():
@@ -164,6 +165,7 @@ class ModernShellState:
         self.notes_path = os.path.join(self.storage_root, "notes.txt")
         self.layout_path = os.path.join(self.storage_root, "modern_layout.json")
         self.layout = load_widget_layout(self.layout_path)
+        self.weather_client = OpenMeteoClient()
         self.quick_state = {
             "wifi": True,
             "ble": False,
@@ -241,24 +243,215 @@ class ModernShellState:
         idx = build_command_index(apps)
         return filter_commands(query, idx, limit=14)
 
-    def get_weather(self):
-        """Return lightweight local/offline weather summary (graceful offline fallback)."""
+    def get_weather(self, force=False):
+        """Return live cached Open-Meteo weather or graceful offline fallback."""
         city = "Local"
         units = "C"
+        lat = None
+        lon = None
         for w in self.layout.get("widgets", []):
             if w.get("type") == "weather":
                 cfg = w.get("config") or {}
                 city = str(cfg.get("city") or "Local")
                 units = str(cfg.get("units") or "C").upper()
+                lat = cfg.get("lat")
+                lon = cfg.get("lon")
                 break
+        return self.weather_client.get_weather(city=city, units=units, lat=lat, lon=lon, force=force)
+
+    def update_weather_config(self, city=None, units=None, lat=None, lon=None):
+        updated = False
+        for w in self.layout.get("widgets", []):
+            if w.get("type") == "weather":
+                cfg = w.setdefault("config", {})
+                if city is not None:
+                    cfg["city"] = str(city).strip() or "Local"
+                if units is not None:
+                    cfg["units"] = "F" if str(units).strip().upper() == "F" else "C"
+                if lat is not None and lon is not None:
+                    cfg["lat"] = float(lat)
+                    cfg["lon"] = float(lon)
+                else:
+                    cfg.pop("lat", None)
+                    cfg.pop("lon", None)
+                updated = True
+                break
+        if updated:
+            self.layout = save_widget_layout(self.layout_path, self.layout)
+        return self.get_weather(force=True)
+
+    def get_store_catalog(self):
+        """Load open-source PinhOS community store_index.json and classify install state."""
+        raw = None
+        for p in (os.path.join(self.storage_root, "store_index.json"), os.path.join(REPO_ROOT, "store_index.json")):
+            if os.path.isfile(p):
+                try:
+                    with open(p, "r", encoding="utf-8") as f:
+                        raw = json.load(f)
+                    break
+                except Exception:
+                    pass
+        if not isinstance(raw, dict):
+            raw = {"apps": [], "themes": []}
+
+        installed_apps = {a["id"]: a for a in _discover_apps(REPO_ROOT, self.storage_root)}
+        installed_themes = set(self.theme_mgr.list_themes())
+
+        items = []
+        for entry in (raw.get("apps") or []):
+            if not isinstance(entry, dict) or not entry.get("id"):
+                continue
+            aid = str(entry["id"])
+            inst = installed_apps.get(aid)
+            st = "installed" if inst else "available"
+            if inst and str(entry.get("version", "")) and str(inst.get("version", "")) != str(entry.get("version", "")):
+                st = "update"
+            items.append({
+                "id": aid,
+                "kind": "app",
+                "name": str(entry.get("name") or aid),
+                "version": str(entry.get("version") or "1.0.0"),
+                "category": str(entry.get("category") or "Tools"),
+                "description": str(entry.get("description") or ""),
+                "file": str(entry.get("file") or f"apps/{aid}.py"),
+                "status": st,
+            })
+        for entry in (raw.get("themes") or []):
+            if not isinstance(entry, dict) or not entry.get("id"):
+                continue
+            tid = str(entry["id"])
+            items.append({
+                "id": tid,
+                "kind": "theme",
+                "name": str(entry.get("name") or tid),
+                "version": str(entry.get("version") or "1.0.0"),
+                "category": "Themes",
+                "description": str(entry.get("description") or "PinhOS theme"),
+                "file": str(entry.get("file") or f"themes/{tid}.json"),
+                "status": "installed" if tid in installed_themes else "available",
+            })
+        return {"items": items, "source": "bpinh0/PinhOS (Open Source)"}
+
+    def store_install(self, item_id, kind="app"):
+        """Install an app/theme from local repo or free GitHub raw URL into PINHOS_ROOT."""
+        cid = str(item_id or "").strip()
+        if not cid or "/" in cid or "\\" in cid or ".." in cid:
+            return {"ok": False, "error": "Invalid package id"}
+        k = "theme" if str(kind).lower() == "theme" else "app"
+        rel = f"themes/{cid}.json" if k == "theme" else f"apps/{cid}.py"
+        dst = os.path.join(self.storage_root, rel)
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        src_local = os.path.join(REPO_ROOT, rel)
+        if os.path.isfile(src_local):
+            shutil.copy2(src_local, dst)
+            return {"ok": True, "id": cid, "kind": k, "source": "local"}
+        repo = str(self.cfg.get("ota_repo", "bpinh0/PinhOS"))
+        branch = str(self.cfg.get("ota_branch", "main"))
+        url = f"https://raw.githubusercontent.com/{repo}/{branch}/{rel}"
+        try:
+            with urllib.request.urlopen(url, timeout=8) as resp:
+                data = resp.read()
+            tmp = dst + ".tmp"
+            with open(tmp, "wb") as f:
+                f.write(data)
+            os.replace(tmp, dst)
+            return {"ok": True, "id": cid, "kind": k, "source": "github"}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def store_remove(self, item_id, kind="app"):
+        cid = str(item_id or "").strip()
+        if not cid or "/" in cid or "\\" in cid or ".." in cid:
+            return {"ok": False, "error": "Invalid package id"}
+        k = "theme" if str(kind).lower() == "theme" else "app"
+        if k == "theme" and cid in ("cyber_amber", "obsidian_amber", self.theme_mgr.active.id):
+            return {"ok": False, "error": "Cannot remove protected/active default theme"}
+        rel = f"themes/{cid}.json" if k == "theme" else f"apps/{cid}.py"
+        dst = os.path.join(self.storage_root, rel)
+        if os.path.isfile(dst):
+            os.remove(dst)
+            return {"ok": True, "id": cid, "kind": k}
+        return {"ok": False, "error": "Package not installed in user storage"}
+
+    def get_ota_status(self):
+        try:
+            from scripts.pinhos_ota import LinuxOtaManager
+            return LinuxOtaManager(dry_run=True).status()
+        except Exception as exc:
+            return {"installed_version": self.manifest.get("version", "1.1.0"), "error": str(exc)}
+
+    def check_ota_update(self):
+        try:
+            from scripts.pinhos_ota import LinuxOtaManager
+            return LinuxOtaManager(dry_run=True).check()
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
+
+    def get_firstboot_status(self):
+        """Return whether the graphical Obsidian Amber First-Boot Wizard should display."""
+        from linux.fhs import FIRSTBOOT_PENDING
+        user_marker = os.path.join(self.storage_root, "firstboot.pending")
+        pending = os.path.isfile(FIRSTBOOT_PENDING) or os.path.isfile(user_marker)
+        wx = self.get_weather(force=False)
         return {
-            "city": city,
-            "units": units,
-            "configured": False,
-            "temp": None,
-            "condition": "Offline / Local",
-            "hint": "Set city in Weather widget or connect Wi-Fi",
+            "pending": pending,
+            "defaults": {
+                "hostname": socket.gethostname() or "pinhos-uconsole",
+                "timezone": "UTC",
+                "username": "pinhos",
+                "ui_mode": "modern",
+                "theme": self.theme_mgr.active.id or "obsidian_amber",
+                "weather_city": wx.get("city", "Local"),
+                "weather_units": wx.get("units", "C"),
+            },
         }
+
+    def complete_firstboot(self, body):
+        """Persist graphical First-Boot Wizard settings cleanly via FirstBootWizard."""
+        from linux.firstboot.wizard import FirstBootWizard
+        user_home = os.path.dirname(os.path.dirname(os.path.dirname(self.storage_root))) if self.storage_root.endswith(".local/share/pinhos") else os.path.expanduser("~")
+        wiz = FirstBootWizard(user_home=user_home, dry_run=False)
+        # Apply user-level config, theme, weather, and clear any pending marker
+        mode = str(body.get("ui_mode") or "modern").strip().lower()
+        theme = str(body.get("theme") or "obsidian_amber").strip().lower()
+        city = str(body.get("weather_city") or "Local").strip() or "Local"
+        units = str(body.get("weather_units") or "C").strip().upper()
+
+        self.cfg.set("ui_mode", mode, save_now=False, board=self.board)
+        self.cfg.set("theme", theme, save_now=False, board=self.board)
+        self.cfg.set("setup_complete", True, save_now=True, board=self.board)
+        try:
+            self.theme_mgr.apply(theme, persist=True)
+        except Exception:
+            pass
+        wx = self.update_weather_config(city=city, units=units)
+
+        # Also attempt system-level FHS wizard apply if writable (e.g. /etc/pinhos, Wi-Fi, hostname)
+        try:
+            wiz.apply_settings(
+                hostname=body.get("hostname") or "pinhos-uconsole",
+                timezone=body.get("timezone") or "UTC",
+                username=body.get("username") or "pinhos",
+                auth_enabled=bool(body.get("auth_enabled", False)),
+                password=str(body.get("password") or ""),
+                wifi_ssid=str(body.get("wifi_ssid") or ""),
+                wifi_psk=str(body.get("wifi_psk") or ""),
+                ui_mode=mode,
+                theme=theme,
+                weather_city=city,
+                weather_units=units,
+                start_service=False,
+            )
+        except Exception:
+            pass
+
+        user_marker = os.path.join(self.storage_root, "firstboot.pending")
+        if os.path.isfile(user_marker):
+            try:
+                os.remove(user_marker)
+            except OSError:
+                pass
+        return {"ok": True, "ui_mode": mode.upper(), "theme": theme, "weather": wx}
 
     def apply_quick_controls(self, payload):
         if not isinstance(payload, dict):
@@ -431,8 +624,8 @@ def make_handler(state):
 
             if route == "/api/themes":
                 themes = []
-                for tid in state.theme_mgr.list_ids():
-                    t = state.theme_mgr.get(tid)
+                for tid in state.theme_mgr.list_themes():
+                    t = state.theme_mgr.themes.get(tid) if hasattr(state.theme_mgr, "themes") else None
                     accent = "#F59E0B"
                     if t and isinstance(getattr(t, "raw", None), dict):
                         accent = t.raw.get("colors", {}).get("accent", accent)
@@ -459,7 +652,19 @@ def make_handler(state):
                 return
 
             if route == "/api/weather":
-                self._send_json(200, state.get_weather())
+                self._send_json(200, state.get_weather(force=(qs.get("refresh", ["0"])[0] == "1")))
+                return
+
+            if route == "/api/store":
+                self._send_json(200, state.get_store_catalog())
+                return
+
+            if route == "/api/ota/status":
+                self._send_json(200, state.get_ota_status())
+                return
+
+            if route == "/api/firstboot":
+                self._send_json(200, state.get_firstboot_status())
                 return
 
             self._send_json(404, {"error": "Not found"})
@@ -532,6 +737,36 @@ def make_handler(state):
                     dry_run=bool(body.get("dry_run", False)),
                 )
                 self._send_json(200 if res.get("ok") else 403, res)
+                return
+
+            if route == "/api/weather":
+                res = state.update_weather_config(
+                    city=body.get("city"),
+                    units=body.get("units"),
+                    lat=body.get("lat"),
+                    lon=body.get("lon"),
+                )
+                self._send_json(200, {"ok": True, "weather": res})
+                return
+
+            if route == "/api/store/install":
+                res = state.store_install(body.get("id"), kind=body.get("kind", "app"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/store/remove":
+                res = state.store_remove(body.get("id"), kind=body.get("kind", "app"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/ota/check":
+                res = state.check_ota_update()
+                self._send_json(200 if res.get("ok") else 502, res)
+                return
+
+            if route == "/api/firstboot":
+                res = state.complete_firstboot(body)
+                self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             self._send_json(404, {"error": "Not found"})
