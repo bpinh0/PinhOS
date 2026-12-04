@@ -1,0 +1,30 @@
+[Unit]
+Description=PinhOS Classic GUI/TUI (MicroPython /dev/fb0) on uConsole CM5
+After=local-fs.target systemd-udevd.service sound.target network-online.target pinhos-firstboot.service
+Wants=network-online.target
+StartLimitIntervalSec=60
+StartLimitBurst=5
+
+[Service]
+Type=simple
+User=pinhos
+Group=video
+SupplementaryGroups=input audio
+WorkingDirectory=/opt/pinhos
+Environment=PINHOS_BOARD=uconsole
+Environment=PINHOS_ROOT=/home/pinhos/.local/share/pinhos
+Environment=PINHOS_UCONSOLE_SCALE=2
+RuntimeDirectory=pinhos
+RuntimeDirectoryMode=0755
+ExecStart=/opt/pinhos/scripts/run_uconsole.sh
+Restart=on-failure
+RestartSec=3
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+TTYPath=/dev/tty2
+TTYReset=yes
+TTYVHangup=yes
+
+[Install]
+WantedBy=multi-user.target

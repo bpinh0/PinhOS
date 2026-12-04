@@ -29,6 +29,12 @@ from linux.modern_shell.server import (
     create_server,
     validate_launch_request,
 )
+from linux.modern_shell.weather import (
+    OpenMeteoClient,
+    decode_wmo_code,
+    offline_weather,
+    parse_open_meteo_response,
+)
 
 
 class TestWebKitSecurityPolicies(unittest.TestCase):
@@ -195,8 +201,86 @@ class TestPerBootTokenEnforcementLiveServer(unittest.TestCase):
                     body={"target": "bash"},
                 )
                 self.assertEqual(code_bad_launch, 403)
+
+                # 5. App Store catalog & OTA status endpoints respond cleanly
+                c_store, raw_store = self._dispatch(handler_cls, "GET", "/api/store")
+                self.assertEqual(c_store, 200)
+                store_data = json.loads(raw_store.decode("utf-8"))
+                self.assertIn("items", store_data)
+
+                c_ota, raw_ota = self._dispatch(handler_cls, "GET", "/api/ota/status")
+                self.assertEqual(c_ota, 200)
+                self.assertIn("installed_version", json.loads(raw_ota.decode("utf-8")))
+
+                c_fb, raw_fb = self._dispatch(handler_cls, "GET", "/api/firstboot")
+                self.assertEqual(c_fb, 200)
+                self.assertIn("pending", json.loads(raw_fb.decode("utf-8")))
             finally:
                 b.deinit()
+
+
+class TestOpenMeteoWeatherAndStore(unittest.TestCase):
+    def test_open_meteo_parsing_wmo_codes_and_offline_fallback(self):
+        self.assertEqual(decode_wmo_code(0), ("Clear Sky", "sun"))
+        self.assertEqual(decode_wmo_code(63), ("Rain", "rain"))
+        self.assertEqual(decode_wmo_code(95), ("Thunderstorm", "storm"))
+
+        sample = {
+            "current": {
+                "temperature_2m": 21.4,
+                "relative_humidity_2m": 58,
+                "weather_code": 2,
+                "wind_speed_10m": 12.3,
+            }
+        }
+        parsed = parse_open_meteo_response(sample, city="Lisbon", units="C")
+        self.assertTrue(parsed["online"])
+        self.assertTrue(parsed["configured"])
+        self.assertEqual(parsed["city"], "Lisbon")
+        self.assertEqual(parsed["temp"], 21.4)
+        self.assertEqual(parsed["humidity"], 58)
+        self.assertEqual(parsed["condition"], "Partly Cloudy")
+        self.assertEqual(parsed["icon"], "cloud_sun")
+
+        # Mocked OpenMeteoClient geocode + forecast (zero live network)
+        def fake_opener(url):
+            if "geocoding-api" in url:
+                return {"results": [{"latitude": 38.72, "longitude": -9.14, "name": "Lisbon"}]}
+            return sample
+
+        cli = OpenMeteoClient(opener=fake_opener)
+        w = cli.get_weather(city="Lisbon", units="C")
+        self.assertTrue(w["online"])
+        self.assertEqual(w["temp"], 21.4)
+
+        # Offline / network failure degrades gracefully without raising
+        def failing_opener(_url):
+            raise OSError("network unreachable")
+
+        cli_off = OpenMeteoClient(opener=failing_opener)
+        w_off = cli_off.get_weather(city="Lisbon", units="C")
+        self.assertFalse(w_off["online"])
+        self.assertIsNone(w_off["temp"])
+        self.assertEqual(w_off["icon"], "cloud_sun")
+
+        # Unconfigured "Local" returns clean offline fallback without hitting network
+        w_unconf = cli_off.get_weather(city="Local", units="C")
+        self.assertFalse(w_unconf["configured"])
+
+    def test_store_protected_theme_and_local_install_remove(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            # Protected default theme cannot be removed
+            res_prot = st.store_remove("obsidian_amber", kind="theme")
+            self.assertFalse(res_prot["ok"])
+            # Local repo theme installs cleanly into PINHOS_ROOT/themes
+            res_inst = st.store_install("phosphor_green", kind="theme")
+            self.assertTrue(res_inst["ok"])
+            self.assertTrue(os.path.isfile(os.path.join(tmp, "themes", "phosphor_green.json")))
+            res_rm = st.store_remove("phosphor_green", kind="theme")
+            self.assertTrue(res_rm["ok"])
+            b.deinit()
 
 
 if __name__ == "__main__":

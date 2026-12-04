@@ -1,0 +1,20 @@
+[Unit]
+Description=PinhOS First-Boot Installation Wizard (uConsole CM5)
+ConditionPathExists=/var/lib/pinhos/state/firstboot.pending
+After=local-fs.target systemd-udevd.service NetworkManager.service userconfig.service
+Before=pinhos-uconsole-modern.service pinhos-uconsole.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pinhos-firstboot
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

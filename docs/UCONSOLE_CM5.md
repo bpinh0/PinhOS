@@ -215,7 +215,7 @@ chmod +x scripts/run_uconsole_modern.sh scripts/switch_ui_mode.sh
 ./scripts/run_uconsole_modern.sh
 ```
 
-- **Bare uConsole CM5 TTY (`multi-user.target`):** Automatically starts `labwc -C linux/labwc` and launches the frameless, fullscreen `1280×720` `WebKitGTK` shell (`linux/modern_shell/host.py`) with per-boot `X-PinhOS-Token` authentication, strict `127.0.0.1` origin locking, and allowlisted native Wayland app launching (`POST /api/launch`).
+- **Bare uConsole CM5 TTY (`multi-user.target`):** Automatically starts `labwc -C linux/labwc` (rotating `DSI-2` to `270°` landscape via `wlr-randr`), sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` for crisp Broadcom V3D rendering, and launches the frameless `1280×720` `WebKitGTK` shell (`linux/modern_shell/host.py`) with inline SVG icons, free Open-Meteo weather, touch swipe-down Quick Controls shade, dedicated Settings, open-source App Store, per-boot `X-PinhOS-Token` authentication, strict `127.0.0.1` origin locking, and allowlisted native Wayland app launching (`POST /api/launch`).
 - **Active Wayland / WSL2 Dev Session:** Launches `host.py` directly (pass `--dev` or `--windowed` to enable developer tools and a fixed `1280×720` window).
 
 ### 6.4 Systemd Service Unit for `MODERN` Mode (Rate-Limited)
@@ -257,4 +257,57 @@ WantedBy=multi-user.target
 
 - `GUI` <-> `TUI` switches live in-process.
 - Switching into or out of `MODERN` prompts for confirmation, persists `ui_mode` to `config.json`, and invokes `scripts/switch_ui_mode.sh` to swap between `pinhos-uconsole.service` (`GUI`/`TUI`) and `pinhos-uconsole-modern.service` (`MODERN`).
+
+---
+
+## 7. Standard Linux FHS Directory Map, Single-Image Builder, First-Boot Wizard & OTA
+
+PinhOS on uConsole CM5 strictly follows the **Linux Filesystem Hierarchy Standard (FHS)** (defined in `linux/fhs.py`) so OS payloads, system configs, mutable state, logs, ephemeral runtime files, and user data stay cleanly separated across OTA updates:
+
+| Path | Role | OTA Behavior |
+| :--- | :--- | :--- |
+| `/opt/pinhos/` | Managed PinhOS OS & shell payload (`core/`, `ui/`, `boards/`, `linux/`, `scripts/`) | **Atomically swapped** on OTA |
+| `/usr/local/bin/` | Thin CLI wrappers (`pinhos-ota`, `pinhos-firstboot`, `pinhos-modern`, `pinhos-mode`) | Preserved |
+| `/usr/local/share/pinhos/` | Read-only shared defaults, themes, and templates | Read-only |
+| `/etc/pinhos/` | System-wide configs (`pinhos.conf`, `ota.conf`, `modern_layout.json`) & `/etc/systemd/system/pinhos-*.service` | **Preserved** across OTA |
+| `/var/lib/pinhos/` | Persistent OS state, OTA staging/snapshot (`/var/lib/pinhos/ota/{staging,prev,current.json}`), & `/var/lib/pinhos/state/firstboot.pending` | **Preserved** across OTA |
+| `/var/log/pinhos/` | Persistent bounded logs (`firstboot.log`, `ota.log`) managed by `/etc/logrotate.d/pinhos` | Preserved (rotated) |
+| `/run/pinhos/` | Ephemeral runtime state (PIDs, IPC locks, per-boot tokens) | Cleared on reboot |
+| `/dev/` | Kernel hardware interfaces only (`/dev/fb0`, `/dev/dri/*`, `/dev/input/*`, `/dev/snd/*`, `/dev/loop*` during build) | Never stores app files |
+| `/home/<user>/` | User config (`~/.config/pinhos/`) & data (`~/.local/share/pinhos/notes.txt`, user workspaces) | **Preserved** across OTA |
+
+### 7.1 Building a Single Flashable Debian CM5 Image (`firmware/build_uconsole_img.sh`)
+
+On a Linux host or WSL2 (with `qemu-user-static`, `xz-utils`, and `util-linux` installed):
+
+```bash
+# Dry-run check (no root or base image needed)
+./firmware/build_uconsole_img.sh --dry-run
+
+# Build flashable ARM64 image + SHA-256 checksum
+sudo ./firmware/build_uconsole_img.sh --base-img /path/to/uconsole-cm5-debian-lite.img.xz
+```
+
+Outputs:
+- `firmware/dist/pinhos-uconsole-cm5-<version>.img.xz`
+- `firmware/dist/pinhos-uconsole-cm5-<version>.img.xz.sha256`
+
+### 7.2 First-Boot Installation Wizard (`pinhos-firstboot`)
+
+When `/var/lib/pinhos/state/firstboot.pending` is present, `pinhos-firstboot.service` automatically launches `linux/firstboot/wizard.py` on first boot (walking through hostname, optional `auth.enabled` PBKDF2-SHA256 login, timezone, Wi-Fi via `nmcli`, default UI mode `MODERN`/`GUI`/`TUI`, and starter theme `obsidian_amber`), removes `firstboot.pending`, logs to `/var/log/pinhos/firstboot.log`, and starts the chosen PinhOS service. Re-run anytime with:
+
+```bash
+sudo pinhos-firstboot --reconfigure
+```
+
+### 7.3 Safe Atomic OTA Updates & Automatic Rollback (`pinhos-ota`)
+
+```bash
+pinhos-ota status                                       # Installed version & rollback snapshot status
+pinhos-ota check                                        # Check remote GitHub version.json
+sudo pinhos-ota apply --tarball release.tar.gz --sha256 <64-hex>
+sudo pinhos-ota rollback                                # Manually restore /var/lib/pinhos/ota/prev -> /opt/pinhos
+```
+
+`pinhos-ota apply` verifies SHA-256 before extraction, blocks tar path traversal, stages into `/var/lib/pinhos/ota/staging`, snapshots `/opt/pinhos` -> `/var/lib/pinhos/ota/prev`, swaps `/opt/pinhos` atomically (never touching `/etc/pinhos`, `/var/lib/pinhos`, or `/home/<user>`), restarts the active service, and **automatically rolls back** if the post-swap health check fails.
 
