@@ -170,6 +170,11 @@ mkdir -p "${WORK_MNT}/usr/share/plymouth/themes/pinhos"
 cp -r "${REPO_ROOT}/linux/plymouth/pinhos/." "${WORK_MNT}/usr/share/plymouth/themes/pinhos/"
 chmod 0644 "${WORK_MNT}"/usr/share/plymouth/themes/pinhos/*
 
+# Install logind power-key override so short-press sleeps screen & hold opens Power Dialog
+mkdir -p "${WORK_MNT}/etc/systemd/logind.conf.d"
+cp "${REPO_ROOT}/linux/etc/logind-pinhos.conf" "${WORK_MNT}/etc/systemd/logind.conf.d/pinhos-power.conf"
+chmod 0644 "${WORK_MNT}/etc/systemd/logind.conf.d/pinhos-power.conf"
+
 # Thin CLI wrappers in /usr/local/bin
 cat > "${WORK_MNT}/usr/local/bin/pinhos-ota" <<'EOF'
 #!/usr/bin/env bash

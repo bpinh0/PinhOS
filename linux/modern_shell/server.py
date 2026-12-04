@@ -44,10 +44,12 @@ from linux.modern_shell.layout import (
 from linux.modern_shell.weather import OpenMeteoClient
 from linux.modern_shell.sys_tools import (
     IoRateTracker,
+    PowerButtonController,
     SerialConsoleManager,
     add_ssh_key,
     capture_screenshot,
     remove_ssh_key,
+    ssh_set_boot,
     ssh_status,
     ssh_toggle,
     wifi_connect,
@@ -182,6 +184,25 @@ class ModernShellState:
         self.weather_client = OpenMeteoClient()
         self.io_tracker = IoRateTracker()
         self.serial_mgr = SerialConsoleManager()
+        self.screen_asleep = False
+        self.power_dialog_open = False
+        self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
+        self.power_btn = PowerButtonController(
+            long_press_s=0.8,
+            on_short_press=lambda: self.set_screen_sleep(not self.screen_asleep),
+            on_long_press=lambda: self.set_power_dialog(True),
+        )
+        # Auto-open COM/Serial port on boot if configured and present
+        sc_init = self.layout.get("system_card") or {}
+        if sc_init.get("com_auto_boot") and sc_init.get("com_boot_port"):
+            try:
+                self.serial_mgr.open(
+                    sc_init.get("com_boot_port"),
+                    sc_init.get("com_boot_baud", 115200),
+                    sc_init.get("com_boot_framing", "8N1"),
+                )
+            except Exception:
+                pass
         self.quick_state = {
             "wifi": True,
             "ble": False,
@@ -251,6 +272,8 @@ class ModernShellState:
             "quick_controls": dict(self.quick_state),
             "wallpaper": self.layout.get("wallpaper", "obsidian_deck"),
             "system_card": self.layout.get("system_card", validate_system_card(None)),
+            "screen_asleep": bool(self.screen_asleep),
+            "power_dialog_open": bool(self.power_dialog_open),
         }
 
     def get_layout(self):
@@ -310,6 +333,39 @@ class ModernShellState:
 
     def take_screenshot(self):
         return capture_screenshot(repo_root=REPO_ROOT)
+
+    def set_screen_sleep(self, asleep):
+        want = bool(asleep)
+        if want and not self.screen_asleep:
+            self._saved_brightness = max(10, int(self.quick_state.get("brightness", 80)))
+            self.screen_asleep = True
+            try:
+                self.board.set_backlight(0)
+            except Exception:
+                pass
+            if shutil.which("wlr-randr"):
+                try:
+                    subprocess.Popen(["wlr-randr", "--output", "DSI-2", "--off"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
+        elif (not want) and self.screen_asleep:
+            self.screen_asleep = False
+            try:
+                self.board.set_backlight(self._saved_brightness)
+            except Exception:
+                pass
+            if shutil.which("wlr-randr"):
+                try:
+                    subprocess.Popen(["wlr-randr", "--output", "DSI-2", "--on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except Exception:
+                    pass
+        return {"ok": True, "screen_asleep": self.screen_asleep, "brightness": 0 if self.screen_asleep else self._saved_brightness}
+
+    def set_power_dialog(self, is_open):
+        self.power_dialog_open = bool(is_open)
+        if self.power_dialog_open and self.screen_asleep:
+            self.set_screen_sleep(False)
+        return {"ok": True, "power_dialog_open": self.power_dialog_open}
 
     def handle_power_action(self, action, confirmed=False):
         act = str(action or "").strip().lower()
@@ -972,6 +1028,54 @@ def make_handler(state):
             if route == "/api/ssh/toggle":
                 res = ssh_toggle(bool(body.get("enable")))
                 self._send_json(200, res)
+                return
+
+            if route == "/api/ssh/boot":
+                res = ssh_set_boot(bool(body.get("enable")))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/serial/boot":
+                sc = state.update_system_card({
+                    "com_auto_boot": bool(body.get("auto_boot")),
+                    "com_boot_port": str(body.get("port") or ""),
+                    "com_boot_baud": int(body.get("baud") or 115200),
+                    "com_boot_framing": str(body.get("framing") or "8N1"),
+                })
+                self._send_json(200, {"ok": True, "system_card": sc})
+                return
+
+            if route == "/api/system/sleep":
+                res = state.set_screen_sleep(bool(body.get("asleep", True)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/power/dialog":
+                res = state.set_power_dialog(bool(body.get("open", False)))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/power/event":
+                ev = str(body.get("event") or "").strip().lower()
+                if ev == "down":
+                    act = state.power_btn.handle_key_down()
+                elif ev == "up":
+                    act = state.power_btn.handle_key_up()
+                elif ev == "short":
+                    state.set_screen_sleep(not state.screen_asleep)
+                    act = "short_press"
+                elif ev == "long":
+                    state.set_power_dialog(True)
+                    act = "long_press"
+                else:
+                    self._send_json(400, {"ok": False, "error": "Invalid power event"})
+                    return
+                self._send_json(200, {
+                    "ok": True,
+                    "action": act,
+                    "screen_asleep": state.screen_asleep,
+                    "power_dialog_open": state.power_dialog_open,
+                })
                 return
 
             if route == "/api/ssh/keys":

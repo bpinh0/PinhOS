@@ -60,6 +60,11 @@ DEFAULT_SYSTEM_CARD = {
     "ui_scale": 1.0,
     "clock_24h": True,
     "timezone": "UTC",
+    "sleep_timeout_s": 300,
+    "com_auto_boot": False,
+    "com_boot_port": "",
+    "com_boot_baud": 115200,
+    "com_boot_framing": "8N1",
 }
 
 DEFAULT_LAYOUT = {
@@ -110,6 +115,24 @@ def validate_system_card(raw):
     tz = str(raw.get("timezone", out["timezone"]) or "UTC").strip()[:48]
     if tz:
         out["timezone"] = tz
+    try:
+        st = int(raw.get("sleep_timeout_s", out["sleep_timeout_s"]))
+        out["sleep_timeout_s"] = 0 if st <= 0 else max(30, min(3600, st))
+    except Exception:
+        pass
+    if "com_auto_boot" in raw:
+        out["com_auto_boot"] = bool(raw.get("com_auto_boot"))
+    bp = str(raw.get("com_boot_port", out["com_boot_port"]) or "").strip()[:64]
+    out["com_boot_port"] = bp
+    try:
+        bb = int(raw.get("com_boot_baud", out["com_boot_baud"]))
+        if bb in (9600, 19200, 38400, 57600, 115200, 230400, 460800, 921600):
+            out["com_boot_baud"] = bb
+    except Exception:
+        pass
+    bf = str(raw.get("com_boot_framing", out["com_boot_framing"]) or "8N1").strip().upper()
+    if bf in ("8N1", "8E1", "8O1", "7E1"):
+        out["com_boot_framing"] = bf
     return out
 
 
