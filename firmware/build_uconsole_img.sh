@@ -165,7 +165,6 @@ cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
 chmod 0644 "${WORK_MNT}"/etc/systemd/system/pinhos-*.service
-
 # Install PinhOS Plymouth boot splash theme (Issue #134)
 mkdir -p "${WORK_MNT}/usr/share/plymouth/themes/pinhos"
 cp -r "${REPO_ROOT}/linux/plymouth/pinhos/." "${WORK_MNT}/usr/share/plymouth/themes/pinhos/"

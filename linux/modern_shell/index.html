@@ -29,7 +29,8 @@
   }
   * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 2px;
+    outline: 2px solid #f59e0b; outline-offset: 2px;
+    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
   }
   body {
     width: 100vw; height: 100vh; overflow: hidden;
@@ -213,21 +214,34 @@
     transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
     position: relative; overflow: hidden;
   }
-  .deck-tile:hover { transform: translateY(-2px); border-color: rgba(245,158,11,0.55); }
-  .deck-tile.tile-term { background: #1e2026; }
-  .deck-tile.tile-files { background: var(--tile-accent); border-color: rgba(255,255,255,0.18); }
-  .deck-tile.tile-files:hover { border-color: #93c5fd; filter: brightness(1.06); }
+  .deck-tile:hover, .deck-tile:focus-visible {
+    transform: translateY(-2px);
+    border-color: #f59e0b;
+    background: rgba(245, 158, 11, 0.12);
+  }
+  .deck-tile.tile-term { background: #191b22; }
+  .deck-tile.tile-files {
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.16), rgba(25, 22, 18, 0.94));
+    border: 1.5px solid rgba(245, 158, 11, 0.72);
+  }
+  .deck-tile.tile-files:hover, .deck-tile.tile-files:focus-visible {
+    border-color: #ffb020;
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.24), rgba(30, 24, 16, 0.96));
+  }
   .tile-row { display: flex; align-items: center; gap: 12px; }
   .tile-ico { width: 28px; height: 28px; flex-shrink: 0; }
-  .tile-name { font-size: 17px; font-weight: 600; line-height: 1.2; }
+  .tile-name { font-size: 17px; font-weight: 600; line-height: 1.2; color: #f8fafc; }
   .tile-sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
-  .tile-files .tile-sub { color: rgba(255,255,255,0.82); }
+  .tile-files .tile-sub { color: #fde68a; }
   .term-preview {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 12px; line-height: 1.45; color: #7ee787;
-    background: rgba(0,0,0,0.34); border-radius: 9px; padding: 8px 10px;
+    background: rgba(0,0,0,0.38); border-radius: 9px; padding: 8px 10px;
     white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   }
+  .spark-legend { display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--muted); margin-top: 4px; }
+  .spark-leg-item { display: inline-flex; align-items: center; gap: 5px; }
+  .spark-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
 
   /* 4-Column App Drawer Grid (matches drawer.jpeg mockup) */
   .drawer-grid {
@@ -238,12 +252,17 @@
     cursor: pointer; background: var(--tile-bg); border: 1px solid var(--border);
     border-radius: 16px; padding: 16px 10px 13px;
     display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 9px; text-align: center; transition: transform 0.14s, border-color 0.15s;
+    gap: 9px; text-align: center; transition: transform 0.14s, border-color 0.15s, background 0.15s;
   }
-  .drawer-tile:hover { transform: translateY(-2px); border-color: var(--accent); }
-  .drawer-tile.highlight { background: var(--tile-accent); border-color: rgba(255,255,255,0.2); }
+  .drawer-tile:hover, .drawer-tile:focus-visible {
+    transform: translateY(-2px); border-color: #f59e0b; background: rgba(245, 158, 11, 0.13);
+  }
+  .drawer-tile.highlight {
+    background: linear-gradient(145deg, rgba(245, 158, 11, 0.18), rgba(24, 21, 16, 0.96));
+    border: 1.5px solid #f59e0b;
+  }
   .drawer-tile svg { width: 34px; height: 34px; }
-  .drawer-tile span { font-size: 12px; font-weight: 600; color: var(--text); line-height: 1.2; }
+  .drawer-tile span { font-size: 12px; font-weight: 600; color: #f8fafc; line-height: 1.2; }
 
   /* Customizable Drag-and-Drop 12x6 Widget Canvas */
   main.canvas-wrap { flex: 1; padding: 14px 18px 74px; position: relative; overflow: hidden; display: flex; flex-direction: column; }
@@ -318,15 +337,52 @@
   .cmd-item .ct { font-size: 14px; font-weight: 700; }
   .cmd-item .cs { font-size: 11px; color: var(--muted); }
 
-  /* Floating Overlay Windows */
+  /* Floating Overlay Windows (high-opacity dark backdrop so System Card never bleeds through) */
+  .win-scrim {
+    position: fixed; inset: 0; background: rgba(6, 8, 12, 0.86);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+    display: none; z-index: 48;
+  }
+  .win-scrim.open { display: block; }
   .window-overlay {
-    position: fixed; inset: 54px 20px 84px;
-    background: var(--glass-strong); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px);
-    border: 1px solid var(--accent); border-radius: 20px;
+    position: fixed; inset: 52px 20px 80px;
+    background: rgba(10, 12, 16, 0.96); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border: 1.5px solid rgba(245, 158, 11, 0.65); border-radius: 20px;
     display: none; flex-direction: column; overflow: hidden;
-    box-shadow: 0 26px 70px rgba(0,0,0,0.65); z-index: 50;
+    box-shadow: 0 28px 80px rgba(0,0,0,0.82); z-index: 50;
   }
   .window-overlay.open { display: flex; }
+
+  /* Two-Pane Consumer Settings Control Center */
+  .settings-split { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 16px; flex: 1; min-height: 0; }
+  .settings-nav {
+    display: flex; flex-direction: column; gap: 6px;
+    border-right: 1px solid var(--border); padding-right: 12px; overflow-y: auto;
+  }
+  .settings-nav-btn {
+    cursor: pointer; text-align: left; padding: 10px 12px; border-radius: 12px;
+    border: 1px solid transparent; background: rgba(255,255,255,0.03); color: var(--text);
+    font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 9px;
+    transition: all 0.14s;
+  }
+  .settings-nav-btn:hover, .settings-nav-btn:focus-visible { border-color: #f59e0b; background: rgba(245,158,11,0.12); }
+  .settings-nav-btn.active { background: rgba(245,158,11,0.18); border-color: #f59e0b; color: #ffb020; }
+  .settings-pane { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 4px; }
+  .cfg-card {
+    background: rgba(20, 22, 27, 0.92); border: 1px solid var(--border);
+    border-radius: 14px; padding: 13px 15px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .cfg-card-title { font-size: 12px; font-weight: 800; letter-spacing: 0.7px; text-transform: uppercase; color: #f59e0b; }
+
+  /* Toast Notification */
+  .toast {
+    position: fixed; top: 58px; left: 50%; transform: translateX(-50%) translateY(-10px);
+    padding: 9px 18px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    background: rgba(16, 18, 24, 0.96); color: #fde68a;
+    border: 1px solid #f59e0b; box-shadow: 0 12px 32px rgba(0,0,0,0.65);
+    opacity: 0; pointer-events: none; transition: all 0.2s ease; z-index: 120;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
   .win-hdr { height: 46px; padding: 0 18px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
   .win-title { font-weight: 800; font-size: 14px; color: var(--accent); display: flex; align-items: center; gap: 8px; }
   .win-close { cursor: pointer; padding: 5px 12px; border-radius: 9px; font-weight: 700; font-size: 12px; background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.4); }
@@ -402,6 +458,9 @@
       <span class="kbd">Ctrl+K</span>
     </button>
     <div class="top-pills">
+      <button class="pill-btn" id="shotBtn" onclick="takeScreenshotNow()" title="Take Screenshot (Ctrl+Shift+S / PrintScreen)">
+        <svg class="ico" style="width:14px;height:14px;" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
       <button class="pill-btn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q or swipe down)">
         <span class="dot" id="netDot"></span>
         <span id="batLabel">100%</span>
@@ -452,7 +511,10 @@
             <button class="icon-circle" onclick="openWindow('apps')" title="Open App Drawer">
               <svg class="ico" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
             </button>
-            <button class="icon-circle" onclick="activeCfgTab='general';openWindow('settings')" title="System Settings">
+            <button class="icon-circle" onclick="openWindow('syscard')" title="Configure System Card Charts">
+              <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+            </button>
+            <button class="icon-circle" onclick="activeCfgTab='appearance';openWindow('settings')" title="System Settings">
               <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
             </button>
           </div>
@@ -461,12 +523,12 @@
           <div class="sys-top">
             <span class="sys-ver" id="deckOsVer">PinhOS v1.1.0</span>
             <button class="sys-wx-pill" id="deckWxPill" onclick="activeCfgTab='weather';openWindow('settings')" title="Configure Open-Meteo Weather">
-              <span id="deckWxText">--°C · Local</span>
+              <span id="deckWxText">--°C · Porto, Portugal</span>
             </button>
           </div>
           <div class="sys-mid">
             <div class="spark-wrap">
-              <svg class="spark-svg" viewBox="0 0 260 120" preserveAspectRatio="none">
+              <svg class="spark-svg" viewBox="0 0 260 116" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="sparkStrokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
                     <stop offset="0%" stop-color="#f59e0b"/>
@@ -474,13 +536,17 @@
                     <stop offset="100%" stop-color="#2dd4bf"/>
                   </linearGradient>
                   <linearGradient id="sparkFillGrad" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#2dd4bf" stop-opacity="0.34"/>
-                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.02"/>
+                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.28"/>
+                    <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0.02"/>
                   </linearGradient>
                 </defs>
-                <path id="deckSparkArea" d="M0,120 L260,120 Z" fill="url(#sparkFillGrad)"/>
-                <path id="deckSparkLine" d="M0,80 L260,80" fill="none" stroke="url(#sparkStrokeGrad)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="deckSparkArea" d="M0,116 L260,116 Z" fill="url(#sparkFillGrad)"/>
+                <path id="deckSparkLine" d="M0,80 L260,80" fill="none" stroke="url(#sparkStrokeGrad)" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"/>
+                <path id="deckMemLine" d="" fill="none" stroke="#2dd4bf" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.88"/>
+                <path id="deckDiskLine" d="" fill="none" stroke="#38bdf8" stroke-width="1.8" stroke-dasharray="4 3" stroke-linecap="round" opacity="0.85"/>
+                <path id="deckNetLine" d="" fill="none" stroke="#a78bfa" stroke-width="1.8" stroke-linecap="round" opacity="0.85"/>
               </svg>
+              <div class="spark-legend" id="deckSparkLegend"></div>
             </div>
             <div class="ram-ring-wrap">
               <svg viewBox="0 0 120 120">
@@ -544,29 +610,29 @@
           </button>
 
           <button class="deck-tile tile-files" onclick="openWindow('files')">
-            <svg class="tile-ico" style="width:36px;height:36px;color:#bfdbfe;" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
+            <svg class="tile-ico" style="width:36px;height:36px;color:#ffb020;" viewBox="0 0 24 24" fill="currentColor"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/></svg>
             <div>
               <div class="tile-name">Files</div>
               <div class="tile-sub">Browse PINHOS_ROOT</div>
             </div>
           </button>
 
-          <button class="deck-tile" onclick="activeCfgTab='general';openWindow('settings')">
+          <button class="deck-tile" onclick="activeCfgTab='network';openWindow('settings')">
             <div class="tile-row">
               <svg class="tile-ico" style="color:#94a3b8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
               <div>
                 <div class="tile-name">Settings</div>
-                <div class="tile-sub">Themes &amp; UI Mode</div>
+                <div class="tile-sub">System, Wi-Fi &amp; COM</div>
               </div>
             </div>
           </button>
 
-          <button class="deck-tile" onclick="toggleQuickDrawer(true)">
+          <button class="deck-tile" onclick="activeCfgTab='network';openWindow('settings')">
             <div class="tile-row">
               <svg class="tile-ico" style="color:#38bdf8;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/></svg>
               <div>
                 <div class="tile-name">Network</div>
-                <div class="tile-sub" id="deckNetSub">Wi-Fi &amp; Controls</div>
+                <div class="tile-sub" id="deckNetSub">Wi-Fi &amp; Interfaces</div>
               </div>
             </div>
           </button>
@@ -581,7 +647,7 @@
             </div>
           </button>
 
-          <button class="deck-tile" onclick="activeCfgTab='ota';openWindow('settings')">
+          <button class="deck-tile" onclick="activeCfgTab='system';openWindow('settings')">
             <div class="tile-row">
               <svg class="tile-ico" style="color:#2dd4bf;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><polyline points="9 11 12 14 15 11"/><line x1="12" y1="8" x2="12" y2="14"/></svg>
               <div>
@@ -605,7 +671,8 @@
     </div>
   </div>
 
-  <!-- Floating Window Overlay -->
+  <!-- Floating Window Overlay & High-Opacity Scrim -->
+  <div class="win-scrim" id="winScrim" onclick="closeWindow()"></div>
   <div class="window-overlay" id="winOverlay">
     <div class="win-hdr">
       <span class="win-title" id="winTitle">Window</span>
@@ -613,6 +680,7 @@
     </div>
     <div class="win-body" id="winBody"></div>
   </div>
+  <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
 
   <!-- Full-Screen Obsidian Amber Graphical First-Boot Wizard -->
   <div class="fb-overlay" id="fbOverlay" role="dialog" aria-label="PinhOS First-Boot Setup">
@@ -651,15 +719,21 @@
 const CIRC = 163;
 const DECK_RAM_CIRC = 301.6;
 const DECK_CPU_CIRC = 94.2;
-let cpuHistory = [18, 24, 21, 32, 28, 38, 34, 46, 42, 36, 48, 44, 52, 46, 38, 42];
-let layout = { wallpaper: "obsidian_deck", widgets: [] };
+let cpuHistory = [16, 22, 19, 28, 25, 34, 30, 41, 37, 33, 44, 39, 46, 40, 35, 38];
+let memHistory = [32, 33, 33, 34, 34, 35, 35, 36, 35, 35, 36, 37, 36, 36, 35, 36];
+let diskHistory = [0.4, 0.8, 1.2, 0.5, 0.3, 2.1, 1.4, 0.6, 0.9, 1.8, 0.7, 0.4, 1.1, 0.5, 0.8, 0.6];
+let netHistory = [12, 24, 18, 45, 30, 62, 28, 19, 34, 52, 41, 25, 38, 29, 22, 31];
+let sysCardCfg = { metrics: ["cpu", "memory", "disk_io", "net_io"], primary_ring: "free_ram", poll_ms: 2000, glass_opacity: 0.92, ui_scale: 1.0, clock_24h: true, timezone: "UTC" };
+let pollTimerId = null;
+let serialPollId = null;
+let layout = { wallpaper: "obsidian_deck", system_card: sysCardCfg, widgets: [] };
 let allWallpapers = ["obsidian_deck", "aurora_amber", "midnight_mesh", "emerald_pulse", "arctic_glass", "obsidian_minimal"];
 let lastTelem = null;
-let lastWeather = { city: "Local", units: "C", condition: "Set city in Settings", icon: "cloud_sun", temp: null };
+let lastWeather = { city: "Porto, Portugal", units: "C", condition: "Fetching Open-Meteo...", icon: "cloud_sun", temp: null };
 let cachedApps = [];
 let notesText = "";
 let activeWin = null;
-let activeCfgTab = "general";
+let activeCfgTab = "network";
 let storeFilter = "all";
 let curFileDir = "";
 let dragSrcId = null;
@@ -692,16 +766,44 @@ function applyWallpaper(wp) {
   if (strip) strip.innerHTML = allWallpapers.map(n => `<button class="wp-chip ${n===wp?'active':''}" onclick="setWallpaper('${n}')">${n.replace('_',' ')}</button>`).join("");
 }
 
-function updateDeckSparkline(cpuPct) {
-  cpuHistory.push(Math.max(4, Math.min(98, Number(cpuPct) || 0)));
-  if (cpuHistory.length > 24) cpuHistory.shift();
-  const lineEl = document.getElementById("deckSparkLine");
-  const areaEl = document.getElementById("deckSparkArea");
-  if (!lineEl || !areaEl || cpuHistory.length < 2) return;
-  const w = 260, h = 112;
-  const pts = cpuHistory.map((v, i) => {
-    const x = (i / (cpuHistory.length - 1)) * w;
-    const y = h - (v / 100) * (h - 14) - 6;
+function showToast(msg, ms) {
+  const el = document.getElementById("toastEl");
+  if (!el) return;
+  el.textContent = msg;
+  el.classList.add("show");
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => el.classList.remove("show"), ms || 2400);
+}
+
+async function takeScreenshotNow() {
+  showToast("Capturing screenshot...", 1200);
+  try {
+    const r = await apiPost("/api/screenshot", {});
+    const d = await r.json();
+    showToast(d.ok ? `Screenshot saved (${d.method || "ok"})` : (d.error || "Screenshot failed"), 2800);
+  } catch (e) {
+    showToast("Screenshot failed", 2400);
+  }
+}
+
+function applyAppearanceTokens(sc) {
+  if (!sc) return;
+  sysCardCfg = Object.assign({}, sysCardCfg, sc);
+  const op = Number(sysCardCfg.glass_opacity || 0.92);
+  document.documentElement.style.setProperty("--glass", `rgba(20, 22, 27, ${op})`);
+  const scale = Number(sysCardCfg.ui_scale || 1.0);
+  document.documentElement.style.fontSize = Math.round(scale * 16) + "px";
+  if (pollTimerId) clearInterval(pollTimerId);
+  pollTimerId = setInterval(pollTelemetry, Math.max(500, Number(sysCardCfg.poll_ms || 2000)));
+}
+
+function _buildCurvePath(values, maxVal) {
+  if (!values || values.length < 2) return "";
+  const w = 260, h = 104, hi = Math.max(1, maxVal || 100);
+  const pts = values.map((v, i) => {
+    const x = (i / (values.length - 1)) * w;
+    const norm = Math.max(0, Math.min(1, Number(v || 0) / hi));
+    const y = h - norm * (h - 14) - 6;
     return [x, y];
   });
   let d = `M${pts[0][0].toFixed(1)},${pts[0][1].toFixed(1)}`;
@@ -711,14 +813,52 @@ function updateDeckSparkline(cpuPct) {
     d += ` Q${pts[i - 1][0].toFixed(1)},${pts[i - 1][1].toFixed(1)} ${xc},${yc}`;
   }
   const last = pts[pts.length - 1];
-  d += ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
-  lineEl.setAttribute("d", d);
-  areaEl.setAttribute("d", `${d} L${w},120 L0,120 Z`);
+  return d + ` L${last[0].toFixed(1)},${last[1].toFixed(1)}`;
+}
+
+function updateDeckSparkline(cpuPct, memPct, diskMbs, netKbs) {
+  cpuHistory.push(Math.max(2, Math.min(100, Number(cpuPct) || 0)));
+  memHistory.push(Math.max(2, Math.min(100, Number(memPct) || 0)));
+  diskHistory.push(Math.max(0, Number(diskMbs) || 0));
+  netHistory.push(Math.max(0, Number(netKbs) || 0));
+  [cpuHistory, memHistory, diskHistory, netHistory].forEach(arr => { if (arr.length > 24) arr.shift(); });
+
+  const metrics = (sysCardCfg && Array.isArray(sysCardCfg.metrics)) ? sysCardCfg.metrics : ["cpu", "memory", "disk_io", "net_io"];
+  const lineEl = document.getElementById("deckSparkLine");
+  const areaEl = document.getElementById("deckSparkArea");
+  const memEl = document.getElementById("deckMemLine");
+  const diskEl = document.getElementById("deckDiskLine");
+  const netEl = document.getElementById("deckNetLine");
+  const legEl = document.getElementById("deckSparkLegend");
+
+  if (lineEl && areaEl) {
+    if (metrics.includes("cpu")) {
+      const d = _buildCurvePath(cpuHistory, 100);
+      lineEl.setAttribute("d", d);
+      areaEl.setAttribute("d", `${d} L260,116 L0,116 Z`);
+    } else {
+      lineEl.setAttribute("d", "");
+      areaEl.setAttribute("d", "");
+    }
+  }
+  if (memEl) memEl.setAttribute("d", metrics.includes("memory") ? _buildCurvePath(memHistory, 100) : "");
+  if (diskEl) diskEl.setAttribute("d", metrics.includes("disk_io") ? _buildCurvePath(diskHistory, Math.max(5, ...diskHistory)) : "");
+  if (netEl) netEl.setAttribute("d", metrics.includes("net_io") ? _buildCurvePath(netHistory, Math.max(50, ...netHistory)) : "");
+
+  if (legEl) {
+    const items = [];
+    if (metrics.includes("cpu")) items.push(`<span class="spark-leg-item"><span class="spark-dot" style="background:#f59e0b"></span>CPU ${cpuPct}%</span>`);
+    if (metrics.includes("memory")) items.push(`<span class="spark-leg-item"><span class="spark-dot" style="background:#2dd4bf"></span>RAM ${memPct}%</span>`);
+    if (metrics.includes("disk_io")) items.push(`<span class="spark-leg-item"><span class="spark-dot" style="background:#38bdf8"></span>Disk ${(diskMbs||0).toFixed(1)} MB/s</span>`);
+    if (metrics.includes("net_io")) items.push(`<span class="spark-leg-item"><span class="spark-dot" style="background:#a78bfa"></span>Net ${(netKbs||0).toFixed(0)} KB/s</span>`);
+    legEl.innerHTML = items.join("");
+  }
 }
 
 async function loadLayout() {
   const r = await fetch("/api/layout"); const d = await r.json();
   layout = d.layout || layout; allWallpapers = d.wallpapers || allWallpapers;
+  if (layout.system_card) applyAppearanceTokens(layout.system_card);
   applyWallpaper(layout.wallpaper); renderWidgets();
 }
 async function persistLayout() {
@@ -870,7 +1010,9 @@ function execCommand(idx) {
 }
 
 function updateClock() {
-  const d = new Date(), hm = d.toTimeString().slice(0, 5);
+  const d = new Date();
+  const use24 = sysCardCfg ? sysCardCfg.clock_24h !== false : true;
+  const hm = use24 ? d.toTimeString().slice(0, 5) : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   document.getElementById("clockSmall").textContent = hm;
   const ct = document.getElementById("wClockTime"), cd = document.getElementById("wClockDate");
   if (ct) ct.textContent = hm;
@@ -907,20 +1049,33 @@ function paintTelemetry(t) {
   const up = document.getElementById("wClockUp");
   if (up) { const m = Math.floor((t.uptime_s||0)/60); up.textContent = `Uptime ${Math.floor(m/60)}h ${m%60}m`; }
 
-  // Paint Obsidian Deck System Card (sparkline + RAM/CPU arcs + weather)
+  // Paint Obsidian Deck System Card (multi-series sparkline + configurable ring + weather)
+  if (t.system_card) sysCardCfg = Object.assign({}, sysCardCfg, t.system_card);
   const dVer = document.getElementById("deckOsVer");
   if (dVer) dVer.textContent = `PinhOS v${t.version || "1.1.0"}`;
   const dWx = document.getElementById("deckWxText");
   if (dWx && lastWeather) {
-    dWx.textContent = `${lastWeather.temp !== null ? lastWeather.temp + "°" + (lastWeather.units || "C") : "--°C"} · ${lastWeather.city || "Local"}`;
+    dWx.textContent = `${lastWeather.temp !== null ? lastWeather.temp + "°" + (lastWeather.units || "C") : "--°C"} · ${lastWeather.city || "Porto, Portugal"}`;
   }
-  updateDeckSparkline(cpu);
+  const io = t.io || {};
+  updateDeckSparkline(cpu, rpct, io.disk_total_mbs || 0, io.net_total_kbs || 0);
   const freeKb = mem.free_kb ?? Math.max(0, (mem.total_kb || 0) - (mem.used_kb || 0));
   const freePct = (mem.total_kb || 0) > 0 ? Math.round((freeKb * 100) / mem.total_kb) : 0;
   const dRamArc = document.getElementById("deckRamArc");
-  if (dRamArc) dRamArc.style.strokeDashoffset = (DECK_RAM_CIRC - (DECK_RAM_CIRC * freePct / 100)).toFixed(1);
   const dRamFree = document.getElementById("deckRamFree");
-  if (dRamFree) dRamFree.textContent = fmtKB(freeKb);
+  const dRamLbl = document.querySelector(".ram-ring-lbl");
+  const ringMode = (sysCardCfg && sysCardCfg.primary_ring) || "free_ram";
+  let ringPct = freePct, ringVal = fmtKB(freeKb), ringLabel = "Free RAM";
+  if (ringMode === "cpu_load") {
+    ringPct = cpu; ringVal = `${cpu}%`; ringLabel = "CPU Load";
+  } else if (ringMode === "io_throughput") {
+    const totMbs = (io.disk_total_mbs || 0) + ((io.net_total_kbs || 0) / 1024);
+    ringPct = Math.min(100, Math.round(totMbs * 10));
+    ringVal = `${totMbs.toFixed(1)} MB/s`; ringLabel = "I/O Throughput";
+  }
+  if (dRamArc) dRamArc.style.strokeDashoffset = (DECK_RAM_CIRC - (DECK_RAM_CIRC * ringPct / 100)).toFixed(1);
+  if (dRamFree) dRamFree.textContent = ringVal;
+  if (dRamLbl) dRamLbl.textContent = ringLabel;
   const dCpuArc = document.getElementById("deckCpuArc");
   if (dCpuArc) dCpuArc.style.strokeDashoffset = (DECK_CPU_CIRC - (DECK_CPU_CIRC * cpu / 100)).toFixed(1);
   const dCpuPct = document.getElementById("deckCpuPct");
@@ -932,20 +1087,24 @@ function paintTelemetry(t) {
   const dDisk = document.getElementById("deckDiskFree");
   if (dDisk) dDisk.textContent = `Free ${fmtKB(sd.free_kb || 0)}`;
   const dNet = document.getElementById("deckNetSub");
-  if (dNet) dNet.textContent = t.ip ? `IP ${t.ip}` : "Wi-Fi & Controls";
+  if (dNet) dNet.textContent = t.ip ? `IP ${t.ip}` : "Wi-Fi & Interfaces";
 }
 async function pollTelemetry() { try { const r = await fetch("/api/telemetry"); lastTelem = await r.json(); paintTelemetry(lastTelem); } catch (e) {} }
 async function loadInitialData() {
+  updateClock();
+  loadLayout();
+  pollTelemetry();
   try {
-    const [nr, ar, wr, fr] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/weather"), fetch("/api/firstboot")]);
+    const [nr, ar, fr] = await Promise.all([fetch("/api/notes"), fetch("/api/apps"), fetch("/api/firstboot")]);
     notesText = ((await nr.json()).lines || []).join("\n");
     cachedApps = (await ar.json()).apps || [];
-    lastWeather = await wr.json();
     const fb = await fr.json();
     if (fb && fb.defaults) Object.assign(fbData, fb.defaults);
     if (fb && fb.pending) openFirstBootWizard();
   } catch (e) {}
-  await loadLayout(); await pollTelemetry();
+  fetch("/api/weather").then(r => r.json()).then(w => {
+    if (w) { lastWeather = w; if (lastTelem) paintTelemetry(lastTelem); renderWidgets(); }
+  }).catch(() => {});
 }
 async function saveNotesNow() {
   const nb = document.getElementById("wNotesBox"); if (!nb) return;
@@ -954,28 +1113,44 @@ async function saveNotesNow() {
   const st = document.getElementById("wNotesSt"); if (st) st.textContent = d.ok ? "Saved" : "Error";
 }
 
-function closeWindow() { activeWin = null; document.getElementById("winOverlay").classList.remove("open"); document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active")); }
+function closeWindow() {
+  activeWin = null;
+  if (serialPollId) { clearInterval(serialPollId); serialPollId = null; }
+  document.getElementById("winOverlay").classList.remove("open");
+  const sc = document.getElementById("winScrim"); if (sc) sc.classList.remove("open");
+  document.querySelectorAll(".dock-btn").forEach(b => b.classList.remove("active"));
+}
 
 async function openWindow(kind) {
   toggleQuickDrawer(false);
   if (activeWin === kind) { closeWindow(); return; }
+  if (serialPollId) { clearInterval(serialPollId); serialPollId = null; }
   activeWin = kind;
   document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.win === kind));
   const title = document.getElementById("winTitle"), body = document.getElementById("winBody");
+  const sc = document.getElementById("winScrim"); if (sc) sc.classList.add("open");
   document.getElementById("winOverlay").classList.add("open");
+
+  if (kind === "syscard") {
+    title.textContent = "Configure System Card Charts";
+    await renderSysCardConfig();
+    return;
+  }
 
   if (kind === "apps") {
     title.textContent = "App Drawer";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
     const builtIns = [
       { label: "Terminal", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
-      { label: "Files", color: "#bfdbfe", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
-      { label: "Network", color: "#38bdf8", hl: false, act: "closeWindow();toggleQuickDrawer(true)", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
-      { label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'general\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+      { label: "Files", color: "#ffb020", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+      { label: "Network", color: "#38bdf8", hl: false, act: "activeCfgTab=\'network\';openWindow(\'settings\')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+      { label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'appearance\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+      { label: "COM / Serial", color: "#fbbf24", hl: false, act: "activeCfgTab=\'serial\';openWindow(\'settings\')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
+      { label: "SSH Access", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
       { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
-      { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'ota\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
+      { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
       { label: "Weather", color: "#f59e0b", hl: false, act: "activeCfgTab=\'weather\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
-      { label: "Widgets", color: "#a78bfa", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+      { label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps.map(a => ({
       label: a.name || a.id,
@@ -990,6 +1165,7 @@ async function openWindow(kind) {
         <svg viewBox="0 0 24 24" fill="none" stroke="${it.color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${it.svg}</svg>
         <span>${it.label}</span>
       </button>`).join("")}</div>`;
+    const firstTile = body.querySelector("button"); if (firstTile) firstTile.focus();
   } else if (kind === "store") {
     title.textContent = "PinhOS Open-Source App & Theme Store";
     await renderStoreView();
@@ -1046,73 +1222,372 @@ async function storeAction(op, id, kind) {
   if (el) el.textContent = d.ok ? `${op.toUpperCase()} OK: ${id}` : (d.error || "Failed");
 }
 
+async function renderSysCardConfig() {
+  const body = document.getElementById("winBody");
+  const m = sysCardCfg.metrics || ["cpu", "memory", "disk_io", "net_io"];
+  const pr = sysCardCfg.primary_ring || "free_ram";
+  const pm = sysCardCfg.poll_ms || 2000;
+  body.innerHTML = `
+    <div class="cfg-card">
+      <div class="cfg-card-title">Plotted Sparkline Metrics</div>
+      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:10px;">
+        ${[["cpu","CPU Load (%)","#f59e0b"],["memory","Memory Usage (%)","#2dd4bf"],["disk_io","Disk I/O (MB/s)","#38bdf8"],["net_io","Network I/O (KB/s)","#a78bfa"]].map(([k,lbl,col]) => `
+          <label class="list-row click" style="cursor:pointer;">
+            <span style="display:flex;align-items:center;gap:8px;"><span class="spark-dot" style="background:${col}"></span>${lbl}</span>
+            <input type="checkbox" class="sc-metric-cb" value="${k}" ${m.includes(k)?"checked":""} />
+          </label>`).join("")}
+      </div>
+    </div>
+    <div class="cfg-card">
+      <div class="cfg-card-title">Primary Ring Gauge &amp; Polling</div>
+      <div class="term-in-row">
+        <select class="cfg-in" id="scPrimaryRing">
+          <option value="free_ram" ${pr==="free_ram"?"selected":""}>Primary Ring: Free RAM</option>
+          <option value="cpu_load" ${pr==="cpu_load"?"selected":""}>Primary Ring: CPU Load (%)</option>
+          <option value="io_throughput" ${pr==="io_throughput"?"selected":""}>Primary Ring: I/O Throughput (MB/s)</option>
+        </select>
+        <select class="cfg-in" id="scPollMs" style="max-width:190px;">
+          <option value="1000" ${pm===1000?"selected":""}>Poll: 1.0s (Fast)</option>
+          <option value="2000" ${pm===2000?"selected":""}>Poll: 2.0s (Balanced)</option>
+          <option value="5000" ${pm===5000?"selected":""}>Poll: 5.0s (Low Power)</option>
+        </select>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:4px;">
+        <button class="btn-primary" onclick="saveSysCardCfg()">Save System Card</button>
+        <button class="pill-btn" onclick="closeWindow()">Close</button>
+      </div>
+      <div class="g-sub" id="scMsg"></div>
+    </div>`;
+}
+
+async function saveSysCardCfg() {
+  const cbs = Array.from(document.querySelectorAll(".sc-metric-cb"));
+  const metrics = cbs.filter(c => c.checked).map(c => c.value);
+  if (!metrics.length) { showToast("Select at least one metric"); return; }
+  const primary_ring = (document.getElementById("scPrimaryRing") || {}).value || "free_ram";
+  const poll_ms = Number((document.getElementById("scPollMs") || {}).value || 2000);
+  const r = await apiPost("/api/system-card", { metrics, primary_ring, poll_ms });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    await pollTelemetry();
+    showToast("System Card updated");
+    const el = document.getElementById("scMsg"); if (el) el.textContent = "Saved to modern_layout.json";
+  }
+}
+
 async function renderSettingsView() {
   const body = document.getElementById("winBody");
-  const tabs = [["general","UI Mode & Themes"],["weather","Weather (Open-Meteo)"],["ota","System & OTA"]];
-  let content = "";
-  if (activeCfgTab === "general") {
-    const tr = await fetch("/api/themes"); const td = await tr.json();
-    const cur = (lastTelem && lastTelem.ui_mode) || "MODERN";
-    content = `
-      <div class="g-sub">UI Mode (Capability-Gated on uConsole CM5)</div>
-      <div class="app-grid" style="grid-template-columns:repeat(3,1fr);">
-        <div class="app-tile" onclick="switchMode('modern')"><strong>MODERN</strong><div class="g-sub">Frameless WebKitGTK + labwc (${cur==='MODERN'?'Active':'Switch'})</div></div>
-        <div class="app-tile" onclick="switchMode('gui')"><strong>GUI (Classic)</strong><div class="g-sub">Retro /dev/fb0 framebuffer desktop</div></div>
-        <div class="app-tile" onclick="switchMode('tui')"><strong>TUI</strong><div class="g-sub">Fast keyboard-first console UI</div></div>
-      </div>
-      <div class="g-sub" id="modeStatus"></div>
-      <div class="g-sub" style="margin-top:6px;">Active Theme (Synced with GUI &amp; TUI)</div>
-      ${(td.themes||[]).map(th => `<div class="list-row click" onclick="applyTheme('${th.id}')"><span><strong style="color:${th.accent}">&#9632;</strong> ${th.name}</span><span class="badge">${th.active?'ACTIVE':'APPLY'}</span></div>`).join("")}`;
-  } else if (activeCfgTab === "weather") {
-    content = `
-      <div class="g-sub">Free Open-Meteo Weather &amp; Geocoding (no API key required)</div>
-      <div class="term-in-row">
-        <input class="cfg-in" id="wxCity" value="${lastWeather.city||''}" placeholder="City name (e.g. Lisbon, Tokyo, London)" />
-        <select class="cfg-in" id="wxUnits" style="max-width:110px;">
-          <option value="C" ${lastWeather.units!=='F'?'selected':''}>Celsius (&deg;C)</option>
-          <option value="F" ${lastWeather.units==='F'?'selected':''}>Fahrenheit (&deg;F)</option>
-        </select>
-        <button class="btn-primary" onclick="saveWeatherCfg()">Save &amp; Fetch</button>
-      </div>
-      <div class="g-sub" id="wxStatus">Current: ${lastWeather.city} &middot; ${lastWeather.condition}</div>`;
-  } else if (activeCfgTab === "ota") {
-    const or = await fetch("/api/ota/status"); const od = await or.json();
-    content = `
-      <div class="list-row"><span>Installed Version</span><strong>v${od.installed_version || "1.1.0"}</strong></div>
-      <div class="list-row"><span>Managed OS Root</span><span class="g-sub">${od.opt_dir || "/opt/pinhos"}</span></div>
-      <div class="list-row"><span>PinhOS Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;">
-        <button class="btn-primary" onclick="checkOtaNow()">Check for Updates</button>
-        <button class="btn-primary" id="otaInstallBtn" style="display:none;background:#22c55e;color:#052e16;" onclick="installOtaNow()">Install Update</button>
-        ${od.has_rollback_snapshot ? `<button class="pill-btn" onclick="rollbackOtaNow()">Rollback PinhOS</button>` : ""}
-        <button class="pill-btn" onclick="closeWindow();openFirstBootWizard()">Re-run Setup Wizard</button>
-      </div>
-      <div class="g-sub" id="otaMsg" style="white-space:pre-line;margin-top:6px;"></div>
+  if (serialPollId) { clearInterval(serialPollId); serialPollId = null; }
+  const legacyMap = { general: "appearance", ota: "system" };
+  if (legacyMap[activeCfgTab]) activeCfgTab = legacyMap[activeCfgTab];
+  const nav = [
+    ["network", "Network & Wi-Fi"],
+    ["ssh", "SSH & Remote Access"],
+    ["serial", "COM / Serial Console"],
+    ["weather", "Weather & Region"],
+    ["appearance", "Appearance & Deck"],
+    ["system", "System, Auth & OTA"],
+  ];
+  let pane = "";
 
-      <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--border);">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-          <strong style="font-size:13px;">System Security Updates (Debian OS)</strong>
-          <span class="badge">CM5 HW DRIVERS HELD</span>
+  if (activeCfgTab === "network") {
+    const nr = await fetch("/api/network/status"); const nd = await nr.json();
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">Interfaces &amp; Radios</div>
+        <div class="list-row"><span>Host IP Address</span><strong>${nd.ip || "Offline"}</strong></div>
+        <div class="list-row"><span>Hostname</span><span class="g-sub">${nd.hostname || "pinhos-uconsole"}</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="pill-btn" onclick="toggleQuickFlag('wifi');setTimeout(renderSettingsView,250)">Wi-Fi: ${nd.wifi?"ON":"OFF"}</button>
+          <button class="pill-btn" onclick="toggleQuickFlag('ble');setTimeout(renderSettingsView,250)">Bluetooth: ${nd.ble?"ON":"OFF"}</button>
+          <button class="btn-primary" onclick="scanWifiNow()">Scan Wi-Fi SSIDs</button>
+          <button class="pill-btn" onclick="disconnectWifiNow()">Disconnect</button>
         </div>
-        <div class="g-sub" style="margin-bottom:8px;">Debian packages live outside /opt/pinhos. Kernel &amp; CM5 display drivers are held automatically and a pre-upgrade package manifest is saved before applying.</div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Connect to Wi-Fi Network</div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="wifiSsidIn" placeholder="Network SSID" />
+          <input class="cfg-in" id="wifiPassIn" type="password" placeholder="WPA2/WPA3 Password (optional)" />
+          <button class="btn-primary" onclick="connectWifiNow()">Connect</button>
+        </div>
+        <div id="wifiScanList" class="g-sub">Click "Scan Wi-Fi SSIDs" to list nearby networks.</div>
+      </div>`;
+  } else if (activeCfgTab === "ssh") {
+    const sr = await fetch("/api/ssh/status"); const sd = await sr.json();
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">OpenSSH Daemon (ssh.service)</div>
+        <div class="list-row">
+          <span>SSH Service Status</span>
+          <span class="badge">${sd.active ? "ACTIVE" : "INACTIVE"}</span>
+        </div>
+        <div class="list-row">
+          <span>Connection Command</span>
+          <code style="font-size:12px;color:#fde68a;">${sd.connect_cmd || "ssh pinhos@127.0.0.1"}</code>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="toggleSshNow(${!sd.active})">${sd.active?"Stop & Disable SSH":"Start & Enable SSH"}</button>
+          <button class="pill-btn" onclick="navigator.clipboard&&navigator.clipboard.writeText('${sd.connect_cmd||""}');showToast('Copied SSH command')">Copy Command</button>
+        </div>
+        <div class="g-sub" id="sshMsg"></div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Authorized Keys (~/.ssh/authorized_keys)</div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="sshKeyIn" placeholder="Paste ssh-ed25519 or ssh-rsa public key..." />
+          <button class="btn-primary" onclick="addSshKeyNow()">Add Key</button>
+        </div>
+        ${(sd.keys || []).map(k => `
+          <div class="list-row">
+            <span><strong>${k.comment}</strong> <span class="g-sub">${k.type} ${k.preview}</span></span>
+            <button class="mini-btn danger" onclick="removeSshKeyNow(${k.index})">Remove</button>
+          </div>`).join("") || "<div class='g-sub'>No SSH keys installed yet.</div>"}
+      </div>`;
+  } else if (activeCfgTab === "serial") {
+    const cr = await fetch("/api/serial/ports"); const cd = await cr.json();
+    const ports = cd.ports || [];
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">COM / Serial Port (LNK Parity)</div>
+        <div class="term-in-row">
+          <select class="cfg-in" id="comPortSel">
+            ${ports.length ? ports.map(p => `<option value="${p.port}" ${cd.port===p.port?"selected":""}>${p.port}</option>`).join("") : `<option value="">No /dev/ttyUSB* or /dev/ttyACM* detected</option>`}
+          </select>
+          <select class="cfg-in" id="comBaudSel" style="max-width:130px;">
+            ${(cd.baud_rates || [9600,115200,230400,460800,921600]).map(b => `<option value="${b}" ${cd.baud===b?"selected":""}>${b} baud</option>`).join("")}
+          </select>
+          <select class="cfg-in" id="comFrameSel" style="max-width:95px;">
+            ${(cd.framings || ["8N1","8E1","8O1","7E1"]).map(fr => `<option value="${fr}" ${cd.framing===fr?"selected":""}>${fr}</option>`).join("")}
+          </select>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="openSerialNow()">Open Port</button>
+          <button class="pill-btn" onclick="closeSerialNow()">Close</button>
+          <button class="pill-btn" onclick="renderSettingsView()">Rescan Ports</button>
+          <span class="badge" style="margin-left:auto;align-self:center;">${cd.connected ? "CONNECTED: " + cd.port : "DISCONNECTED"}</span>
+        </div>
+      </div>
+      <div class="cfg-card" style="flex:1;min-height:190px;">
+        <div class="cfg-card-title">Interactive Serial Console</div>
+        <div class="term-out" id="comOut" style="min-height:110px;">Select a /dev/ttyUSB* or /dev/ttyACM* port and click Open Port.</div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="comSendIn" placeholder="Send command over UART..." onkeydown="if(event.key==='Enter')sendSerialNow()" />
+          <button class="btn-primary" onclick="sendSerialNow()">Send</button>
+        </div>
+      </div>`;
+    if (cd.connected) {
+      serialPollId = setInterval(pollSerialRead, 900);
+    }
+  } else if (activeCfgTab === "weather") {
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">Open-Meteo Weather (Free, No API Key)</div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="wxCity" value="${lastWeather.city||'Porto, Portugal'}" placeholder="City (e.g. Porto, Portugal)" />
+          <select class="cfg-in" id="wxUnits" style="max-width:130px;">
+            <option value="C" ${lastWeather.units!=='F'?'selected':''}>Celsius (&deg;C)</option>
+            <option value="F" ${lastWeather.units==='F'?'selected':''}>Fahrenheit (&deg;F)</option>
+          </select>
+        </div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="wxLat" placeholder="Optional Lat override (e.g. 41.1579)" />
+          <input class="cfg-in" id="wxLon" placeholder="Optional Lon override (e.g. -8.6291)" />
+          <button class="btn-primary" onclick="saveWeatherCfg()">Save &amp; Fetch</button>
+        </div>
+        <div class="g-sub" id="wxStatus">Current: ${lastWeather.city} &middot; ${lastWeather.temp!==null?lastWeather.temp+"°"+lastWeather.units:"--"} (${lastWeather.condition})</div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Clock &amp; Timezone</div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="tzIn" value="${sysCardCfg.timezone||'UTC'}" placeholder="Timezone (e.g. Europe/Lisbon, UTC)" />
+          <select class="cfg-in" id="clkFmtSel" style="max-width:140px;">
+            <option value="24" ${sysCardCfg.clock_24h!==false?"selected":""}>24-Hour Clock</option>
+            <option value="12" ${sysCardCfg.clock_24h===false?"selected":""}>12-Hour Clock</option>
+          </select>
+          <button class="btn-primary" onclick="saveRegionCfg()">Apply</button>
+        </div>
+      </div>`;
+  } else if (activeCfgTab === "appearance") {
+    const tr = await fetch("/api/themes"); const td = await tr.json();
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">Theme &amp; Surface Contrast</div>
+        ${(td.themes||[]).map(th => `<button class="list-row click" style="width:100%;text-align:left;color:var(--text);" onclick="applyTheme('${th.id}')"><span><strong style="color:${th.accent}">&#9632;</strong> ${th.name}</span><span class="badge">${th.active?'ACTIVE':'APPLY'}</span></button>`).join("")}
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Glass Opacity, Scale &amp; System Card</div>
+        <div class="slider-row">
+          <label><span>Card Surface Opacity</span><span id="opVal">${Math.round((sysCardCfg.glass_opacity||0.92)*100)}%</span></label>
+          <input type="range" min="60" max="100" value="${Math.round((sysCardCfg.glass_opacity||0.92)*100)}" oninput="document.getElementById('opVal').textContent=this.value+'%';saveAppearanceSlider('glass_opacity',this.value/100)" />
+        </div>
+        <div class="slider-row">
+          <label><span>UI Scale</span><span id="scVal">${Math.round((sysCardCfg.ui_scale||1.0)*100)}%</span></label>
+          <input type="range" min="90" max="115" value="${Math.round((sysCardCfg.ui_scale||1.0)*100)}" oninput="document.getElementById('scVal').textContent=this.value+'%';saveAppearanceSlider('ui_scale',this.value/100)" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="openWindow('syscard')">Configure System Card Charts</button>
+          <button class="pill-btn" onclick="resetLayoutNow();showToast('Deck & widgets reset')">Reset Deck Layout</button>
+        </div>
+      </div>`;
+  } else if (activeCfgTab === "system") {
+    const or = await fetch("/api/ota/status"); const od = await or.json();
+    const curBl = (lastTelem && lastTelem.backlight_pct) || 80;
+    pane = `
+      <div class="cfg-card">
+        <div class="cfg-card-title">PinhOS OTA Update &amp; Rollback</div>
+        <div class="list-row"><span>Installed Version</span><strong>v${od.installed_version || "1.1.0"}</strong></div>
+        <div class="list-row"><span>PinhOS Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn-primary" onclick="checkOtaNow()">Check for Updates</button>
+          <button class="btn-primary" id="otaInstallBtn" style="display:none;background:#22c55e;color:#052e16;" onclick="installOtaNow()">Install Update</button>
+          ${od.has_rollback_snapshot ? `<button class="pill-btn" onclick="rollbackOtaNow()">Rollback PinhOS</button>` : ""}
+          <button class="pill-btn" onclick="closeWindow();openFirstBootWizard()">Setup Wizard</button>
+        </div>
+        <div class="g-sub" id="otaMsg" style="white-space:pre-line;"></div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">System Security Updates (Debian OS — CM5 HW Held)</div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="pill-btn" onclick="checkAptNow()">Check Security Updates</button>
           <button class="btn-primary" id="aptInstallBtn" style="display:none;" onclick="installAptNow()">Install Security Updates</button>
           ${od.has_apt_snapshot ? `<button class="pill-btn" onclick="rollbackAptNow()">Restore Previous Packages</button>` : ""}
         </div>
-        <div class="g-sub" id="aptMsg" style="white-space:pre-line;margin-top:6px;"></div>
+        <div class="g-sub" id="aptMsg" style="white-space:pre-line;"></div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Display, Power &amp; UI Mode</div>
+        <div class="slider-row">
+          <label><span>Screen Brightness</span><span id="sysBlVal">${curBl}%</span></label>
+          <input type="range" min="10" max="100" value="${curBl}" oninput="document.getElementById('sysBlVal').textContent=this.value+'%';setBrightness(this.value)" />
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="pill-btn" onclick="switchMode('gui')">Switch to GUI</button>
+          <button class="pill-btn" onclick="switchMode('tui')">Switch to TUI</button>
+          <button class="pill-btn" onclick="powerActionNow('reboot')">Reboot</button>
+          <button class="mini-btn danger" style="padding:6px 12px;border-radius:999px;" onclick="powerActionNow('shutdown')">Shutdown</button>
+        </div>
+        <div class="g-sub" id="modeStatus"></div>
       </div>`;
   }
-  body.innerHTML = `<div class="cfg-tabs">${tabs.map(([k,l]) => `<button class="cfg-tab ${activeCfgTab===k?'active':''}" onclick="activeCfgTab='${k}';renderSettingsView()">${l}</button>`).join("")}</div>${content}`;
+
+  body.innerHTML = `
+    <div class="settings-split">
+      <nav class="settings-nav" aria-label="Settings Categories">
+        ${nav.map(([k,l]) => `<button class="settings-nav-btn ${activeCfgTab===k?'active':''}" data-cfgtab="${k}" onclick="activeCfgTab='${k}';renderSettingsView()">${l}</button>`).join("")}
+      </nav>
+      <div class="settings-pane">${pane}</div>
+    </div>`;
+  const actBtn = body.querySelector(`.settings-nav-btn[data-cfgtab="${activeCfgTab}"]`);
+  if (actBtn) actBtn.focus();
+}
+
+async function scanWifiNow() {
+  const el = document.getElementById("wifiScanList"); if (el) el.textContent = "Scanning Wi-Fi...";
+  const r = await apiPost("/api/network/scan", {}); const d = await r.json();
+  if (!el) return;
+  if (!d.ok) { el.textContent = d.error || "Scan unavailable"; return; }
+  el.innerHTML = (d.networks || []).map(n => `
+    <button class="list-row click" style="width:100%;margin-top:6px;text-align:left;color:var(--text);" onclick="document.getElementById('wifiSsidIn').value='${n.ssid.replace(/'/g,"")}'">
+      <span><strong>${n.ssid}</strong> <span class="g-sub">${n.security}</span></span>
+      <span class="badge">${n.active ? "CONNECTED" : n.signal + "%"}</span>
+    </button>`).join("") || "No networks found.";
+}
+async function connectWifiNow() {
+  const ssid = (document.getElementById("wifiSsidIn") || {}).value || "";
+  const password = (document.getElementById("wifiPassIn") || {}).value || "";
+  const r = await apiPost("/api/network/connect", { ssid, password }); const d = await r.json();
+  showToast(d.ok ? `Connected to ${ssid}` : (d.error || "Wi-Fi connect failed"));
+}
+async function disconnectWifiNow() {
+  const r = await apiPost("/api/network/disconnect", {}); const d = await r.json();
+  showToast(d.ok ? "Wi-Fi disconnected" : (d.error || "Disconnect failed"));
+}
+async function toggleSshNow(enable) {
+  const r = await apiPost("/api/ssh/toggle", { enable }); const d = await r.json();
+  const el = document.getElementById("sshMsg");
+  if (el) el.textContent = d.ok ? `SSH ${enable?"enabled":"disabled"}` : (d.error || "SSH toggle failed");
+  if (d.ok) setTimeout(renderSettingsView, 400);
+}
+async function addSshKeyNow() {
+  const key = (document.getElementById("sshKeyIn") || {}).value || "";
+  const r = await apiPost("/api/ssh/keys", { action: "add", key }); const d = await r.json();
+  showToast(d.ok ? "SSH key added" : (d.error || "Invalid key"));
+  if (d.ok) renderSettingsView();
+}
+async function removeSshKeyNow(index) {
+  const r = await apiPost("/api/ssh/keys", { action: "remove", index }); const d = await r.json();
+  showToast(d.ok ? "SSH key removed" : (d.error || "Failed"));
+  if (d.ok) renderSettingsView();
+}
+async function openSerialNow() {
+  const port = (document.getElementById("comPortSel") || {}).value || "";
+  const baud = Number((document.getElementById("comBaudSel") || {}).value || 115200);
+  const framing = (document.getElementById("comFrameSel") || {}).value || "8N1";
+  const r = await apiPost("/api/serial/open", { port, baud, framing }); const d = await r.json();
+  const out = document.getElementById("comOut");
+  if (!d.ok) { if (out) out.textContent = d.error || "Failed to open serial port"; return; }
+  showToast(`Opened ${port} @ ${baud}`);
+  await pollSerialRead();
+  if (serialPollId) clearInterval(serialPollId);
+  serialPollId = setInterval(pollSerialRead, 900);
+}
+async function pollSerialRead() {
+  const out = document.getElementById("comOut"); if (!out) return;
+  const r = await fetch("/api/serial/read"); const d = await r.json();
+  if (d.output) { out.textContent = d.output; out.scrollTop = out.scrollHeight; }
+}
+async function sendSerialNow() {
+  const inp = document.getElementById("comSendIn"); if (!inp || !inp.value) return;
+  const data = inp.value; inp.value = "";
+  const r = await apiPost("/api/serial/send", { data, crlf: true }); const d = await r.json();
+  if (!d.ok) showToast(d.error || "Send failed");
+  await pollSerialRead();
+}
+async function closeSerialNow() {
+  if (serialPollId) { clearInterval(serialPollId); serialPollId = null; }
+  await apiPost("/api/serial/close", {});
+  showToast("Serial port closed");
+  renderSettingsView();
+}
+async function saveRegionCfg() {
+  const timezone = (document.getElementById("tzIn") || {}).value || "UTC";
+  const clock_24h = ((document.getElementById("clkFmtSel") || {}).value || "24") === "24";
+  const r = await apiPost("/api/system-card", { timezone, clock_24h }); const d = await r.json();
+  if (d.ok && d.system_card) { applyAppearanceTokens(d.system_card); updateClock(); showToast("Region & clock updated"); }
+}
+async function saveAppearanceSlider(key, val) {
+  const patch = {}; patch[key] = Number(val);
+  applyAppearanceTokens(patch);
+  await apiPost("/api/system-card", patch);
+}
+async function powerActionNow(action) {
+  if (!confirm(`Confirm system ${action.toUpperCase()}?`)) return;
+  const r = await apiPost("/api/system/power", { action, confirmed: true }); const d = await r.json();
+  showToast(d.ok ? `System ${action} triggered` : (d.error || "Power action failed"));
 }
 
 let lastAptPendingCount = 0;
 
 async function saveWeatherCfg() {
-  const city = document.getElementById("wxCity").value.trim(), units = document.getElementById("wxUnits").value;
+  const city = (document.getElementById("wxCity") || {}).value.trim();
+  const units = (document.getElementById("wxUnits") || {}).value || "C";
+  const latRaw = (document.getElementById("wxLat") || {}).value;
+  const lonRaw = (document.getElementById("wxLon") || {}).value;
+  const payload = { city, units };
+  if (latRaw && lonRaw && !isNaN(Number(latRaw)) && !isNaN(Number(lonRaw))) {
+    payload.lat = Number(latRaw); payload.lon = Number(lonRaw);
+  }
   const st = document.getElementById("wxStatus"); if (st) st.textContent = "Fetching Open-Meteo...";
-  const r = await apiPost("/api/weather", { city, units }); const d = await r.json();
-  if (d.weather) { lastWeather = d.weather; renderWidgets(); if (st) st.textContent = `${lastWeather.city}: ${lastWeather.temp!==null?lastWeather.temp+"°"+lastWeather.units:"--"} (${lastWeather.condition})`; }
+  const r = await apiPost("/api/weather", payload); const d = await r.json();
+  if (d.weather) {
+    lastWeather = d.weather;
+    if (lastTelem) paintTelemetry(lastTelem);
+    renderWidgets();
+    if (st) st.textContent = `${lastWeather.city}: ${lastWeather.temp!==null?lastWeather.temp+"°"+lastWeather.units:"--"} (${lastWeather.condition})`;
+    showToast(`Weather: ${lastWeather.city}`);
+  }
 }
 async function checkOtaNow() {
   const el = document.getElementById("otaMsg");
@@ -1234,10 +1709,57 @@ async function switchMode(mode) {
   pollTelemetry();
 }
 
+function _getNavContainer() {
+  const fb = document.getElementById("fbOverlay");
+  if (fb && fb.classList.contains("open")) return fb;
+  const win = document.getElementById("winOverlay");
+  if (win && win.classList.contains("open")) return win;
+  const qd = document.getElementById("quickDrawer");
+  if (qd && qd.classList.contains("open")) return qd;
+  return document.body;
+}
+
+function spatialNav(dir) {
+  const root = _getNavContainer();
+  const candidates = Array.from(root.querySelectorAll("button, [tabindex='0'], a[href]")).filter(el => {
+    if (el.disabled) return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== "hidden";
+  });
+  if (!candidates.length) return;
+  const cur = document.activeElement;
+  if (!cur || !candidates.includes(cur)) {
+    candidates[0].focus();
+    return;
+  }
+  const cr = cur.getBoundingClientRect();
+  const cx = cr.left + cr.width / 2, cy = cr.top + cr.height / 2;
+  let best = null, bestScore = Infinity;
+  for (const el of candidates) {
+    if (el === cur) continue;
+    const r = el.getBoundingClientRect();
+    const ex = r.left + r.width / 2, ey = r.top + r.height / 2;
+    const dx = ex - cx, dy = ey - cy;
+    let ok = false, primary = 0, perp = 0;
+    if (dir === "ArrowRight") { ok = dx > 6; primary = dx; perp = Math.abs(dy); }
+    else if (dir === "ArrowLeft") { ok = dx < -6; primary = -dx; perp = Math.abs(dy); }
+    else if (dir === "ArrowDown") { ok = dy > 6; primary = dy; perp = Math.abs(dx); }
+    else if (dir === "ArrowUp") { ok = dy < -6; primary = -dy; perp = Math.abs(dx); }
+    if (!ok) continue;
+    const score = primary + perp * 2.4;
+    if (score < bestScore) { bestScore = score; best = el; }
+  }
+  if (best) {
+    best.focus();
+    best.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }
+}
+
 document.addEventListener("keydown", e => {
   const cmdOpen = document.getElementById("cmdBackdrop").classList.contains("open");
   if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.metaKey && e.code === "Space")) { e.preventDefault(); cmdOpen ? closeCommandBar() : openCommandBar(); return; }
   if (e.ctrlKey && e.key.toLowerCase() === "q") { e.preventDefault(); toggleQuickDrawer(); return; }
+  if (e.key === "PrintScreen" || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s")) { e.preventDefault(); takeScreenshotNow(); return; }
   if (cmdOpen) {
     if (e.key === "Escape") { closeCommandBar(); return; }
     if (e.key === "ArrowDown") { e.preventDefault(); cmdSel = (cmdSel + 1) % Math.max(1, cmdItems.length); renderCmdList(); return; }
@@ -1247,6 +1769,11 @@ document.addEventListener("keydown", e => {
   }
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) {
     if (e.key === "Escape") { e.target.blur(); closeWindow(); }
+    return;
+  }
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+    e.preventDefault();
+    spatialNav(e.key);
     return;
   }
   if (e.key === "/") { e.preventDefault(); openCommandBar(); return; }

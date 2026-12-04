@@ -39,8 +39,22 @@ from linux.modern_shell.layout import (
     filter_commands,
     load_widget_layout,
     save_widget_layout,
+    validate_system_card,
 )
 from linux.modern_shell.weather import OpenMeteoClient
+from linux.modern_shell.sys_tools import (
+    IoRateTracker,
+    SerialConsoleManager,
+    add_ssh_key,
+    capture_screenshot,
+    remove_ssh_key,
+    ssh_status,
+    ssh_toggle,
+    wifi_connect,
+    wifi_disconnect,
+    wifi_forget,
+    wifi_scan,
+)
 
 
 def _read_uptime_s():
@@ -166,14 +180,19 @@ class ModernShellState:
         self.layout_path = os.path.join(self.storage_root, "modern_layout.json")
         self.layout = load_widget_layout(self.layout_path)
         self.weather_client = OpenMeteoClient()
+        self.io_tracker = IoRateTracker()
+        self.serial_mgr = SerialConsoleManager()
         self.quick_state = {
             "wifi": True,
             "ble": False,
             "muted": not bool(self.cfg.get("sound", True)),
             "brightness": int(self.cfg.get("lcd_brightness", 80)),
+            "volume": int(self.cfg.get("audio_volume", 75)),
         }
         self.cpu_hist = []
         self.ram_hist = []
+        self.disk_io_hist = []
+        self.net_io_hist = []
 
     def get_telemetry(self):
         mem = self.board.get_system_memory() or {
@@ -181,12 +200,14 @@ class ModernShellState:
             "swap_total_kb": 0, "swap_used_kb": 0, "swap_pct": 0, "is_linux_ram": True,
         }
         cpu_pct = self.board.get_cpu_usage_pct()
+        io_now = self.io_tracker.sample()
         self.cpu_hist.append(cpu_pct)
         self.ram_hist.append(int(mem.get("used_pct", 0)))
-        if len(self.cpu_hist) > 30:
-            self.cpu_hist.pop(0)
-        if len(self.ram_hist) > 30:
-            self.ram_hist.pop(0)
+        self.disk_io_hist.append(io_now["disk_total_mbs"])
+        self.net_io_hist.append(io_now["net_total_kbs"])
+        for h in (self.cpu_hist, self.ram_hist, self.disk_io_hist, self.net_io_hist):
+            if len(h) > 30:
+                h.pop(0)
         sd = self.board.get_sd_stats()
         bat = self.board.get_battery()
         th = self.theme_mgr.active
@@ -194,6 +215,7 @@ class ModernShellState:
             "board": self.board.id,
             "board_name": self.board.name,
             "host_os": "{} {}".format(platform.system(), platform.machine()),
+            "hostname": socket.gethostname() or "pinhos-uconsole",
             "version": self.manifest.get("version", "1.1.0"),
             "ui_mode": "MODERN",
             "configured_ui_mode": str(self.cfg.get("ui_mode", "modern")).upper(),
@@ -212,6 +234,9 @@ class ModernShellState:
             "cpu_hist": list(self.cpu_hist),
             "memory": mem,
             "ram_hist": list(self.ram_hist),
+            "io": io_now,
+            "disk_io_hist": list(self.disk_io_hist),
+            "net_io_hist": list(self.net_io_hist),
             "storage": sd,
             "battery": bat,
             "backlight_pct": self.board.get_backlight(),
@@ -224,7 +249,8 @@ class ModernShellState:
             },
             "storage_root": self.storage_root,
             "quick_controls": dict(self.quick_state),
-            "wallpaper": self.layout.get("wallpaper", "aurora_amber"),
+            "wallpaper": self.layout.get("wallpaper", "obsidian_deck"),
+            "system_card": self.layout.get("system_card", validate_system_card(None)),
         }
 
     def get_layout(self):
@@ -245,19 +271,62 @@ class ModernShellState:
 
     def get_weather(self, force=False):
         """Return live cached Open-Meteo weather or graceful offline fallback."""
-        city = "Local"
+        city = "Porto, Portugal"
         units = "C"
         lat = None
         lon = None
         for w in self.layout.get("widgets", []):
             if w.get("type") == "weather":
                 cfg = w.get("config") or {}
-                city = str(cfg.get("city") or "Local")
+                raw_city = str(cfg.get("city") or "").strip()
+                if raw_city and raw_city.lower() != "local":
+                    city = raw_city
                 units = str(cfg.get("units") or "C").upper()
                 lat = cfg.get("lat")
                 lon = cfg.get("lon")
                 break
         return self.weather_client.get_weather(city=city, units=units, lat=lat, lon=lon, force=force)
+
+    def update_system_card(self, patch):
+        cur = dict(self.layout.get("system_card") or validate_system_card(None))
+        if isinstance(patch, dict):
+            cur.update(patch)
+        self.layout["system_card"] = validate_system_card(cur)
+        self.layout = save_widget_layout(self.layout_path, self.layout)
+        return self.layout["system_card"]
+
+    def get_network_status(self):
+        return {
+            "ok": True,
+            "ip": _read_host_ip(),
+            "wifi": bool(self.quick_state.get("wifi", True)),
+            "ble": bool(self.quick_state.get("ble", False)),
+            "hostname": socket.gethostname() or "pinhos-uconsole",
+        }
+
+    def get_ssh_status(self):
+        user = os.environ.get("USER") or os.environ.get("USERNAME") or "pinhos"
+        return ssh_status(user=user, ip=_read_host_ip())
+
+    def take_screenshot(self):
+        return capture_screenshot(repo_root=REPO_ROOT)
+
+    def handle_power_action(self, action, confirmed=False):
+        act = str(action or "").strip().lower()
+        if act in ("gui", "tui"):
+            return self.switch_mode(act, trigger_transition=bool(confirmed))
+        if act not in ("reboot", "shutdown"):
+            return {"ok": False, "error": f"Unknown power action: {act!r}"}
+        if not confirmed:
+            return {"ok": False, "error": "Explicit confirmation required"}
+        cmd = ["systemctl", "reboot"] if act == "reboot" else ["systemctl", "poweroff"]
+        if not shutil.which("systemctl"):
+            return {"ok": True, "action": act, "simulated": True}
+        try:
+            subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            return {"ok": True, "action": act}
+        except Exception as exc:
+            return {"ok": False, "error": str(exc)}
 
     def update_weather_config(self, city=None, units=None, lat=None, lon=None):
         updated = False
@@ -376,7 +445,10 @@ class ModernShellState:
     def get_ota_status(self):
         try:
             from scripts.pinhos_ota import LinuxOtaManager
-            return LinuxOtaManager(dry_run=True).status()
+            st = LinuxOtaManager(dry_run=True).status()
+            if not st.get("installed_version") or st.get("installed_version") == "0.0.0":
+                st["installed_version"] = self.manifest.get("version", "1.1.0")
+            return st
         except Exception as exc:
             return {"installed_version": self.manifest.get("version", "1.1.0"), "error": str(exc)}
 
@@ -677,9 +749,23 @@ def make_handler(state):
                 for tid in state.theme_mgr.list_themes():
                     t = state.theme_mgr.themes.get(tid) if hasattr(state.theme_mgr, "themes") else None
                     accent = "#F59E0B"
+                    tname = tid.replace("_", " ").title()
                     if t and isinstance(getattr(t, "raw", None), dict):
                         accent = t.raw.get("colors", {}).get("accent", accent)
-                    themes.append({"id": tid, "name": t.name if t else tid, "accent": accent, "active": tid == state.theme_mgr.active.id})
+                        tname = t.raw.get("name") or tname
+                    else:
+                        for base in (os.path.join(state.storage_root, "themes"), os.path.join(REPO_ROOT, "themes")):
+                            tp = os.path.join(base, f"{tid}.json")
+                            if os.path.isfile(tp):
+                                try:
+                                    with open(tp, "r", encoding="utf-8") as tf:
+                                        tdata = json.load(tf)
+                                    accent = tdata.get("colors", {}).get("accent", accent)
+                                    tname = tdata.get("name") or tname
+                                except Exception:
+                                    pass
+                                break
+                    themes.append({"id": tid, "name": tname, "accent": accent, "active": tid == state.theme_mgr.active.id})
                 self._send_json(200, {"themes": themes, "active": state.theme_mgr.active.id})
                 return
 
@@ -707,6 +793,22 @@ def make_handler(state):
 
             if route == "/api/store":
                 self._send_json(200, state.get_store_catalog())
+                return
+
+            if route == "/api/network/status":
+                self._send_json(200, state.get_network_status())
+                return
+
+            if route == "/api/ssh/status":
+                self._send_json(200, state.get_ssh_status())
+                return
+
+            if route == "/api/serial/ports":
+                self._send_json(200, state.serial_mgr.status())
+                return
+
+            if route == "/api/serial/read":
+                self._send_json(200, state.serial_mgr.read())
                 return
 
             if route == "/api/ota/status":
@@ -839,6 +941,69 @@ def make_handler(state):
 
             if route == "/api/ota/apt/rollback":
                 res = state.rollback_apt_security()
+                self._send_json(200 if res.get("ok") else 500, res)
+                return
+
+            if route == "/api/system-card":
+                sc = state.update_system_card(body)
+                self._send_json(200, {"ok": True, "system_card": sc})
+                return
+
+            if route == "/api/network/scan":
+                res = wifi_scan()
+                self._send_json(200, res)
+                return
+
+            if route == "/api/network/connect":
+                res = wifi_connect(body.get("ssid"), body.get("password", ""))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/network/disconnect":
+                res = wifi_disconnect()
+                self._send_json(200, res)
+                return
+
+            if route == "/api/network/forget":
+                res = wifi_forget(body.get("ssid"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/ssh/toggle":
+                res = ssh_toggle(bool(body.get("enable")))
+                self._send_json(200, res)
+                return
+
+            if route == "/api/ssh/keys":
+                op = str(body.get("action") or "add").strip().lower()
+                if op == "remove":
+                    res = remove_ssh_key(body.get("index"))
+                else:
+                    res = add_ssh_key(body.get("key"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/serial/open":
+                res = state.serial_mgr.open(body.get("port"), body.get("baud", 115200), body.get("framing", "8N1"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/serial/send":
+                res = state.serial_mgr.send(body.get("data", ""), append_crlf=bool(body.get("crlf", True)))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/serial/close":
+                self._send_json(200, state.serial_mgr.close())
+                return
+
+            if route == "/api/system/power":
+                res = state.handle_power_action(body.get("action"), confirmed=bool(body.get("confirmed", False)))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/screenshot":
+                res = state.take_screenshot()
                 self._send_json(200 if res.get("ok") else 500, res)
                 return
 
