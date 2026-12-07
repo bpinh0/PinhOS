@@ -648,6 +648,10 @@ class PowerButtonEvdevMonitor:
         self._thread = None
         self._fds = []
 
+    @property
+    def is_running(self):
+        return bool(self._thread is not None and self._thread.is_alive() and self._fds)
+
     def start(self):
         import threading
         if self._thread is not None and self._thread.is_alive():
@@ -710,11 +714,11 @@ class PowerButtonEvdevMonitor:
                     act = parse_evdev_power_event(buf[off:off + sz])
                     off += sz
                     if act == "down":
-                        if (now - last_down_ts) > 0.12:
+                        if (now - last_down_ts) > 0.35:
                             last_down_ts = now
                             self.controller.handle_key_down()
                     elif act == "up":
-                        if (now - last_up_ts) > 0.12:
+                        if (now - last_up_ts) > 0.35:
                             last_up_ts = now
                             self.controller.handle_key_up()
             # Poll held button so long-press fires smoothly at 0.8s even without PMIC key repeat
