@@ -695,13 +695,20 @@ def validate_open_url(url, which_fn=None, mobile=True, app_mode=False):
         b_exe = finder(browser)
         if b_exe:
             if app_mode:
+                safe_host = re.sub(r"[^a-z0-9._-]+", "_", host or "webapp")
+                pinhos_root = (os.environ.get("PINHOS_ROOT") or os.path.expanduser("~/.local/share/pinhos")).rstrip("/")
+                profile_dir = os.path.join(pinhos_root, "webapps", safe_host)
                 argv = [
                     b_exe,
-                    "--start-fullscreen",
+                    "--kiosk",
+                    "--no-first-run",
+                    "--no-default-browser-check",
+                    "--disable-features=TranslateUI",
                     "--window-size=1280,720",
                     "--window-position=0,0",
                     "--force-device-scale-factor=1.5",
                     "--hide-scrollbars",
+                    f"--user-data-dir={profile_dir}",
                     f"--app={raw}",
                     "--ozone-platform-hint=auto",
                     "--force-dark-mode",
