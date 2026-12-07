@@ -629,6 +629,23 @@ class UConsoleBoard(BoardBase):
         except Exception:
             return False
 
+    def get_backlight(self):
+        bl_dir = self._sysfs_root + "/class/backlight"
+        try:
+            names = sorted(os.listdir(bl_dir))
+            if names:
+                dev = bl_dir + "/" + names[0]
+                with open(dev + "/max_brightness", "r") as f:
+                    max_b = max(1, int(f.read().strip()))
+                with open(dev + "/brightness", "r") as f:
+                    cur_b = max(0, int(f.read().strip()))
+                pct = max(0, min(100, int(round((cur_b * 100.0) / max_b))))
+                self._backlight_pct = pct
+                return pct
+        except Exception:
+            pass
+        return self._backlight_pct
+
     def set_backlight(self, percent):
         self._backlight_pct = max(0, min(100, int(percent)))
         bl_dir = self._sysfs_root + "/class/backlight"
@@ -643,6 +660,8 @@ class UConsoleBoard(BoardBase):
                 except Exception:
                     max_b = 100
                 val = (self._backlight_pct * max_b) // 100
+                if self._backlight_pct > 0 and val == 0:
+                    val = 1
                 with open(dev + "/brightness", "w") as f:
                     f.write(str(val))
         except Exception:

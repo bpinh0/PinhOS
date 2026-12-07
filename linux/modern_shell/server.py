@@ -52,10 +52,13 @@ from linux.modern_shell.sys_tools import (
     capture_screenshot,
     configure_displays,
     detect_physical_keyboard,
+    get_audio_volume,
     lint_sideloaded_app,
     list_displays,
     open_url_safe,
     remove_ssh_key,
+    set_audio_mute,
+    set_audio_volume,
     set_wifi_country,
     ssh_set_boot,
     ssh_set_password_auth,
@@ -252,6 +255,16 @@ class ModernShellState:
         sd = self.board.get_sd_stats()
         bat = self.board.get_battery()
         th = self.theme_mgr.active
+        live_bl = self.board.get_backlight()
+        if not self.screen_asleep:
+            self.quick_state["brightness"] = int(live_bl)
+        aud = get_audio_volume(
+            fallback_vol=self.quick_state.get("volume", 75),
+            fallback_muted=self.quick_state.get("muted", False),
+        )
+        if aud.get("ok"):
+            self.quick_state["volume"] = int(aud["volume"])
+            self.quick_state["muted"] = bool(aud["muted"])
         return {
             "board": self.board.id,
             "board_name": self.board.name,
@@ -882,9 +895,18 @@ class ModernShellState:
         if "muted" in payload:
             muted = bool(payload["muted"])
             self.quick_state["muted"] = muted
+            set_audio_mute(muted)
             self.cfg.set("sound", not muted, save_now=True, board=self.board)
             if isinstance(self.board.config, dict):
                 self.board.config["sound"] = not muted
+        if "volume" in payload:
+            vol = max(0, min(100, int(payload["volume"])))
+            self.quick_state["volume"] = vol
+            set_audio_volume(vol)
+            if vol > 0 and self.quick_state.get("muted"):
+                self.quick_state["muted"] = False
+                set_audio_mute(False)
+            self.cfg.set("audio_volume", vol, save_now=True, board=self.board)
         if "brightness" in payload:
             bl = max(5, min(100, int(payload["brightness"])))
             self.quick_state["brightness"] = bl

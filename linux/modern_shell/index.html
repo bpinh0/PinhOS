@@ -752,6 +752,10 @@
       <label><span>Display Brightness</span><span id="blVal">80%</span></label>
       <input type="range" id="blSlider" min="5" max="100" value="80" oninput="setBrightness(this.value)">
     </div>
+    <div class="slider-row">
+      <label><span>Audio Volume</span><span id="volVal">75%</span></label>
+      <input type="range" id="volSlider" min="0" max="100" value="75" oninput="setVolume(this.value)">
+    </div>
     <div>
       <div style="font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px;">WALLPAPER</div>
       <div class="wp-strip" id="wpStrip"></div>
@@ -1423,6 +1427,7 @@ async function toggleQuickFlag(key) {
   const p = {}; p[key] = !cur[key]; await apiPost("/api/quick-controls", p); pollTelemetry();
 }
 async function setBrightness(val) { document.getElementById("blVal").textContent = val + "%"; await apiPost("/api/quick-controls", { brightness: Number(val) }); }
+async function setVolume(val) { document.getElementById("volVal").textContent = val + "%"; await apiPost("/api/quick-controls", { volume: Number(val) }); }
 async function setWallpaper(wp) { layout.wallpaper = wp; applyWallpaper(wp); await apiPost("/api/quick-controls", { wallpaper: wp }); }
 
 async function openCommandBar() { toggleQuickDrawer(false); document.getElementById("cmdBackdrop").classList.add("open"); const inp = document.getElementById("cmdInput"); inp.value = ""; inp.focus(); await queryCommands(""); }
@@ -1469,7 +1474,17 @@ function paintTelemetry(t) {
   document.getElementById("qcBleSub").textContent = qc.ble ? "On" : "Off";
   document.getElementById("qcSound").classList.toggle("on", !qc.muted);
   document.getElementById("qcSoundSub").textContent = qc.muted ? "Muted" : "Active";
-  if (qc.brightness) { document.getElementById("blSlider").value = qc.brightness; document.getElementById("blVal").textContent = qc.brightness + "%"; }
+  const blNow = (typeof t.backlight_pct === "number") ? t.backlight_pct : qc.brightness;
+  if (typeof blNow === "number") {
+    const blS = document.getElementById("blSlider"), blV = document.getElementById("blVal");
+    if (blS && document.activeElement !== blS) blS.value = blNow;
+    if (blV) blV.textContent = blNow + "%";
+  }
+  if (typeof qc.volume === "number") {
+    const vS = document.getElementById("volSlider"), vV = document.getElementById("volVal");
+    if (vS && document.activeElement !== vS) vS.value = qc.volume;
+    if (vV) vV.textContent = (qc.muted ? "Muted" : (qc.volume + "%"));
+  }
 
   const cpu = t.cpu_pct || 0, cr = document.getElementById("wCpuRing");
   if (cr) { cr.style.strokeDashoffset = CIRC - (CIRC * cpu / 100); document.getElementById("wCpuVal").textContent = cpu + "%"; document.getElementById("wCpuSub").textContent = `${t.cpu_mhz}MHz · ${t.cpu_temp_c}°C`; }
