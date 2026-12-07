@@ -162,6 +162,7 @@ class ModernWebKitHost:
         self.state = None
         self.bound_port = None
         self._srv_thread = None
+        self._osd = None
 
     def start_backend(self):
         from linux.modern_shell.server import ModernShellState, create_server
@@ -182,6 +183,12 @@ class ModernWebKitHost:
         return self.bound_port
 
     def stop_backend(self):
+        if self._osd is not None:
+            try:
+                self._osd.stop()
+            except Exception:
+                pass
+            self._osd = None
         if self.server is not None:
             try:
                 self.server.shutdown()
@@ -304,6 +311,14 @@ class ModernWebKitHost:
         win.present()
         webview.grab_focus()
         webview.load_uri(url)
+
+        # Start Android-style right-edge Volume & Brightness OSD overlay (Layer.OVERLAY)
+        try:
+            from linux.modern_shell.osd import ModernOsdOverlay
+            self._osd = ModernOsdOverlay(state=self.state)
+            self._osd.start(Gtk, Gdk, GtkLayerShell if not self.windowed else None)
+        except Exception:
+            self._osd = None
 
         print(
             f"[PinhOS MODERN WebKitGTK {webkit_ver}] {url} "

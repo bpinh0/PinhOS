@@ -393,12 +393,14 @@ class ModernShellState:
         if want and not self.screen_asleep:
             self._saved_brightness = max(10, int(self.quick_state.get("brightness", 80)))
             self.screen_asleep = True
+            self.last_ui_bl_ts = time.monotonic()
             try:
                 self.board.set_backlight(0)
             except Exception:
                 pass
         elif (not want) and self.screen_asleep:
             self.screen_asleep = False
+            self.last_ui_bl_ts = time.monotonic()
             try:
                 self.board.set_backlight(self._saved_brightness)
             except Exception:
@@ -910,6 +912,7 @@ class ModernShellState:
         if "brightness" in payload:
             bl = max(5, min(100, int(payload["brightness"])))
             self.quick_state["brightness"] = bl
+            self.last_ui_bl_ts = time.monotonic()
             self.board.set_backlight(bl)
             self.cfg.set("lcd_brightness", bl, save_now=True, board=self.board)
         if "wallpaper" in payload:

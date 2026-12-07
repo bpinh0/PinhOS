@@ -6,6 +6,12 @@
 set -euo pipefail
 ACT="${1:-}"
 
+notify_osd() {
+  local kind="$1"
+  [ -S /tmp/pinhos_osd.sock ] || return 0
+  python3 -c 'import socket,sys; s=socket.socket(socket.AF_UNIX,socket.SOCK_DGRAM); s.sendto(sys.argv[1].encode(),"/tmp/pinhos_osd.sock"); s.close()' "{\"kind\":\"${kind}\"}" >/dev/null 2>&1 || true
+}
+
 case "${ACT}" in
   vol_up)
     if command -v wpctl >/dev/null 2>&1; then
@@ -17,6 +23,7 @@ case "${ACT}" in
     elif command -v amixer >/dev/null 2>&1; then
       amixer sset Master 5%+ unmute 2>/dev/null || true
     fi
+    notify_osd volume &
     ;;
   vol_down)
     if command -v wpctl >/dev/null 2>&1; then
@@ -26,6 +33,7 @@ case "${ACT}" in
     elif command -v amixer >/dev/null 2>&1; then
       amixer sset Master 5%- 2>/dev/null || true
     fi
+    notify_osd volume &
     ;;
   vol_mute)
     if command -v wpctl >/dev/null 2>&1; then
@@ -35,6 +43,7 @@ case "${ACT}" in
     elif command -v amixer >/dev/null 2>&1; then
       amixer sset Master toggle 2>/dev/null || true
     fi
+    notify_osd volume &
     ;;
   bl_up|bl_down)
     BL_DEV="$(ls -d /sys/class/backlight/* 2>/dev/null | head -n1 || true)"
@@ -52,5 +61,6 @@ case "${ACT}" in
       fi
       echo "${NXT}" > "${BL_DEV}/brightness"
     fi
+    notify_osd brightness &
     ;;
 esac
