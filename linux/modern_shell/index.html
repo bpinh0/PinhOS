@@ -731,6 +731,59 @@
     font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
     background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35);
   }
+  /* Ubuntu GNOME Activities / Spotlight-Style Search Launcher */
+  .cmd-backdrop { background: rgba(6, 8, 13, 0.72) !important; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); align-items: flex-start !important; padding-top: 52px; }
+  .cmd-modal {
+    width: min(760px, 92vw) !important; max-height: 80vh; display: flex; flex-direction: column;
+    background: rgba(16, 20, 29, 0.94) !important; border: 1px solid rgba(255,255,255,0.14) !important;
+    border-radius: 22px !important; padding: 18px 20px 16px !important;
+    box-shadow: 0 28px 70px rgba(0,0,0,0.72) !important; overflow: hidden;
+  }
+  .cmd-search-wrap {
+    display: flex; align-items: center; gap: 10px;
+    background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,255,255,0.14);
+    border-radius: 999px; padding: 8px 16px; margin-bottom: 12px;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .cmd-search-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.18); }
+  .cmd-search-wrap .cmd-input {
+    flex: 1; background: transparent !important; border: none !important; outline: none !important;
+    padding: 4px 2px !important; font-size: 16px !important; color: var(--text) !important; margin: 0 !important;
+  }
+  .cmd-cats { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+  .cmd-cat-pill {
+    padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.12);
+    background: rgba(255,255,255,0.04); color: var(--muted); font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .cmd-cat-pill.active { background: rgba(245,158,11,0.2); border-color: var(--accent); color: #ffb020; }
+  .cmd-list { overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-right: 2px; max-height: 58vh; }
+  .cmd-sec-hdr { font-size: 11px; font-weight: 800; letter-spacing: 0.9px; color: var(--muted); text-transform: uppercase; margin: 2px 2px 6px; }
+  .cmd-app-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+  .cmd-app-card {
+    position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 8px; padding: 14px 10px; border-radius: 16px; cursor: pointer; text-align: center;
+    background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.08);
+    transition: transform 0.12s, background 0.12s, border-color 0.12s;
+  }
+  .cmd-app-card:hover { background: rgba(255,255,255,0.08); transform: translateY(-1px); }
+  .cmd-app-card.active { background: rgba(245,158,11,0.16); border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245,158,11,0.22); }
+  .cmd-app-ico {
+    width: 42px; height: 42px; border-radius: 13px; display: flex; align-items: center; justify-content: center;
+    background: rgba(255,255,255,0.06);
+  }
+  .cmd-app-ico svg { width: 22px; height: 22px; }
+  .cmd-app-name { font-size: 13px; font-weight: 700; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .cmd-app-sub { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .cmd-act-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .cmd-act-card {
+    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; cursor: pointer;
+    background: rgba(255,255,255,0.035); border: 1px solid rgba(255,255,255,0.08);
+  }
+  .cmd-act-card:hover { background: rgba(255,255,255,0.08); }
+  .cmd-act-card.active { background: rgba(245,158,11,0.16); border-color: var(--accent); }
+  .cmd-act-ico { width: 30px; height: 30px; border-radius: 9px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.06); flex-shrink: 0; }
+  .cmd-act-ico svg { width: 16px; height: 16px; }
+  .cmd-footer-hint { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); padding-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); margin-top: 10px; }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -990,11 +1043,20 @@
     <div class="home-page-bar" id="homePageBar" aria-label="Desktop Pages"></div>
   </main>
 
-  <!-- Instant Keyboard Command Bar (Ctrl+K / /) -->
+  <!-- Ubuntu GNOME Activities / Spotlight-Style Search Launcher (Ctrl+K / /) -->
   <div class="cmd-backdrop" id="cmdBackdrop" onclick="if(event.target===this) closeCommandBar()">
     <div class="cmd-modal">
-      <input class="cmd-input" id="cmdInput" placeholder="Type a command, app name, or setting..." oninput="queryCommands(this.value)" />
+      <div class="cmd-search-wrap">
+        <svg class="ico" style="width:18px;height:18px;color:var(--accent);flex-shrink:0;" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input class="cmd-input" id="cmdInput" placeholder="Type to search apps, Debian APT, settings, or web..." oninput="queryCommands(this.value)" />
+        <span class="kbd">ESC</span>
+      </div>
+      <div class="cmd-cats" id="cmdCats"></div>
       <div class="cmd-list" id="cmdList"></div>
+      <div class="cmd-footer-hint">
+        <span>&uarr;&darr;&larr;&rarr; Navigate &middot; Enter Launch &middot; Tab Filter</span>
+        <span>PinhOS Activities Launcher</span>
+      </div>
     </div>
   </div>
 
@@ -1469,25 +1531,170 @@ async function setBrightness(val) { document.getElementById("blVal").textContent
 async function setVolume(val) { document.getElementById("volVal").textContent = val + "%"; await apiPost("/api/quick-controls", { volume: Number(val) }); }
 async function setWallpaper(wp) { layout.wallpaper = wp; applyWallpaper(wp); await apiPost("/api/quick-controls", { wallpaper: wp }); }
 
-async function openCommandBar() { toggleQuickDrawer(false); document.getElementById("cmdBackdrop").classList.add("open"); const inp = document.getElementById("cmdInput"); inp.value = ""; inp.focus(); await queryCommands(""); }
-function closeCommandBar() { document.getElementById("cmdBackdrop").classList.remove("open"); }
-async function queryCommands(q) { const r = await fetch("/api/commands?q=" + encodeURIComponent(q || "")); const d = await r.json(); cmdItems = d.items || []; cmdSel = 0; renderCmdList(); }
-function renderCmdList() {
-  document.getElementById("cmdList").innerHTML = cmdItems.map((it, i) => `
-    <div class="cmd-item ${i===cmdSel?'active':''}" onclick="execCommand(${i})">
-      <div><div class="ct">${it.title}</div><div class="cs">${it.subtitle || it.category}</div></div>
-      <span class="kbd">${it.category}</span>
-    </div>`).join("") || "<div class='cs' style='padding:12px;'>No matching commands</div>";
+let cmdCatFilter = "all";
+let cmdRawItems = [];
+const CMD_CATS = [["all","All"],["apps","Apps"],["debian","Debian"],["settings","Settings"],["system","System"]];
+
+const CMD_FEATURED_APPS = [
+  { id: "ui:terminal", title: "Terminal", subtitle: "Linux & MicroPython CLI", group: "apps", color: "#d1d5db", action: "window:terminal", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
+  { id: "ui:files", title: "Files", subtitle: "PINHOS_ROOT Explorer", group: "apps", color: "#ffb020", action: "window:files", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+  { id: "ui:browser", title: "Web Browser", subtitle: "Chromium Wayland", group: "apps", color: "#38bdf8", action: "window:browser", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+  { id: "ui:store", title: "App Store", subtitle: "Apps, APT & Themes", group: "apps", color: "#60a5fa", action: "window:store", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+  { id: "ui:weather", title: "Weather", subtitle: "5-Day Forecast", group: "apps", color: "#f59e0b", action: "window:weather", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>' },
+  { id: "ui:apps", title: "App Drawer", subtitle: "All Installed Apps", group: "apps", color: "#c084fc", action: "window:apps", svg: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>' },
+];
+const CMD_QUICK_ACTIONS = [
+  { id: "qa:net", title: "Wi-Fi & Bluetooth Pairing", subtitle: "Network, BLE devices & region", group: "settings", color: "#38bdf8", action: "cfg:network", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+  { id: "qa:disp", title: "Display, Dimmer & Status Bar", subtitle: "Brightness, 10% dimmer & icons", group: "settings", color: "#fbbf24", action: "cfg:appearance", svg: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41"/>' },
+  { id: "qa:shot", title: "Take Screenshot", subtitle: "Capture Wayland screen (PNG)", group: "system", color: "#34d399", action: "sys:screenshot", svg: '<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>' },
+  { id: "qa:pwr", title: "Power & Sleep Menu", subtitle: "Sleep, Lock, Reboot, Shutdown", group: "system", color: "#f87171", action: "sys:power", svg: '<path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/>' },
+];
+
+async function openCommandBar() {
+  toggleQuickDrawer(false);
+  cmdCatFilter = "all";
+  document.getElementById("cmdBackdrop").classList.add("open");
+  const inp = document.getElementById("cmdInput");
+  inp.value = "";
+  inp.focus();
+  await queryCommands("");
 }
+function closeCommandBar() { document.getElementById("cmdBackdrop").classList.remove("open"); }
+function setCmdCat(cat) { cmdCatFilter = cat; cmdSel = 0; renderCmdList(); }
+function cycleCmdCat() {
+  const idx = CMD_CATS.findIndex(([k]) => k === cmdCatFilter);
+  cmdCatFilter = CMD_CATS[(idx + 1) % CMD_CATS.length][0];
+  cmdSel = 0;
+  renderCmdList();
+}
+
+async function queryCommands(q) {
+  const r = await fetch("/api/commands?q=" + encodeURIComponent(q || ""));
+  const d = await r.json();
+  cmdRawItems = d.items || [];
+  cmdSel = 0;
+  renderCmdList();
+}
+
+function _classifyCmdItem(it) {
+  const act = String(it.action || "");
+  const cat = String(it.category || "").toLowerCase();
+  if (act.startsWith("desktop:") || cat === "debian") return { group: "debian", color: "#38bdf8", isApp: true, badge: "DEB", svg: '<rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>' };
+  if (act === "app:youtube_app") return { group: "apps", color: "#ef4444", isApp: true, badge: "", svg: '<polygon points="5 3 19 12 5 21 5 3"/>' };
+  if (act.startsWith("app:")) return { group: "apps", color: "#34d399", isApp: true, badge: "", svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>' };
+  if (cat === "settings" || act.startsWith("cfg:")) return { group: "settings", color: "#fbbf24", isApp: false, badge: "", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51"/>' };
+  return { group: "system", color: "#a78bfa", isApp: false, badge: "", svg: '<polyline points="9 18 15 12 9 6"/>' };
+}
+
+function renderCmdList() {
+  const catsEl = document.getElementById("cmdCats");
+  if (catsEl) {
+    catsEl.innerHTML = CMD_CATS.map(([k, lbl]) => `<button type="button" class="cmd-cat-pill ${cmdCatFilter===k?'active':''}" onclick="setCmdCat('${k}')">${lbl}</button>`).join("");
+  }
+  const q = String((document.getElementById("cmdInput") || {}).value || "").trim();
+  const ql = q.toLowerCase();
+
+  let appCards = [];
+  let actCards = [];
+  const seenActs = new Set();
+
+  // Add built-in featured apps first when matching query or overview
+  CMD_FEATURED_APPS.forEach(a => {
+    if (!ql || a.title.toLowerCase().includes(ql) || a.subtitle.toLowerCase().includes(ql)) {
+      if (cmdCatFilter === "all" || cmdCatFilter === "apps") {
+        appCards.push(a);
+        seenActs.add(a.action);
+      }
+    }
+  });
+  // Add Store + Native Debian apps + System commands from /api/commands
+  cmdRawItems.forEach(it => {
+    if (seenActs.has(it.action)) return;
+    const meta = _classifyCmdItem(it);
+    const enriched = Object.assign({}, it, meta);
+    if (cmdCatFilter !== "all" && meta.group !== cmdCatFilter && !(cmdCatFilter === "apps" && meta.isApp)) return;
+    if (meta.isApp) {
+      appCards.push(enriched);
+      seenActs.add(it.action);
+    } else if (ql || cmdCatFilter !== "all") {
+      actCards.push(enriched);
+      seenActs.add(it.action);
+    }
+  });
+  // Add curated Settings & Quick Actions
+  CMD_QUICK_ACTIONS.forEach(a => {
+    if (seenActs.has(a.action)) return;
+    if (!ql || a.title.toLowerCase().includes(ql) || a.subtitle.toLowerCase().includes(ql)) {
+      if (cmdCatFilter === "all" || cmdCatFilter === a.group) {
+        actCards.push(a);
+        seenActs.add(a.action);
+      }
+    }
+  });
+  // When user types a query, offer instant Web Search + Debian APT Search
+  if (q) {
+    actCards.push({
+      id: "dyn:apt", title: `Search Debian APT for "${q}"`, subtitle: "Browse & install native Debian packages",
+      group: "debian", color: "#38bdf8", action: "apt_search:" + q,
+      svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/>'
+    });
+    actCards.push({
+      id: "dyn:web", title: `Search Web for "${q}"`, subtitle: "Open DuckDuckGo in Chromium",
+      group: "system", color: "#ffb020", action: "web_search:" + q,
+      svg: '<circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>'
+    });
+  }
+
+  cmdItems = appCards.concat(actCards);
+  if (cmdSel >= cmdItems.length) cmdSel = 0;
+
+  const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  let html = "";
+  let idx = 0;
+  if (appCards.length) {
+    html += `<div><div class="cmd-sec-hdr">Applications (${appCards.length})</div><div class="cmd-app-grid">` +
+      appCards.map(it => {
+        const myIdx = idx++;
+        return `<div class="cmd-app-card ${myIdx===cmdSel?'active':''}" data-cmd-idx="${myIdx}" onclick="execCommand(${myIdx})">
+          ${it.badge ? `<span class="deb-badge">${escHtml(it.badge)}</span>` : ""}
+          <div class="cmd-app-ico"><svg viewBox="0 0 24 24" fill="none" stroke="${it.color||'#38bdf8'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.svg||''}</svg></div>
+          <div class="cmd-app-name">${escHtml(it.title)}</div>
+          <div class="cmd-app-sub">${escHtml(it.subtitle || it.category || "")}</div>
+        </div>`;
+      }).join("") + `</div></div>`;
+  }
+  if (actCards.length) {
+    html += `<div><div class="cmd-sec-hdr">${q ? "Settings, Actions & Search" : "Quick Settings & Actions"}</div><div class="cmd-act-grid">` +
+      actCards.map(it => {
+        const myIdx = idx++;
+        return `<div class="cmd-act-card ${myIdx===cmdSel?'active':''}" data-cmd-idx="${myIdx}" onclick="execCommand(${myIdx})">
+          <div class="cmd-act-ico"><svg viewBox="0 0 24 24" fill="none" stroke="${it.color||'#ffb020'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.svg||''}</svg></div>
+          <div style="min-width:0;flex:1;"><div class="cmd-app-name">${escHtml(it.title)}</div><div class="cmd-app-sub">${escHtml(it.subtitle || it.category || "")}</div></div>
+        </div>`;
+      }).join("") + `</div></div>`;
+  }
+  const listEl = document.getElementById("cmdList");
+  listEl.innerHTML = html || "<div class='cs' style='padding:20px;text-align:center;'>No matching apps or commands</div>";
+  const activeEl = listEl.querySelector(`[data-cmd-idx="${cmdSel}"]`);
+  if (activeEl) activeEl.scrollIntoView({ block: "nearest" });
+}
+
 function execCommand(idx) {
   const it = cmdItems[idx]; closeCommandBar(); if (!it) return;
   const act = it.action || "";
   if (act.startsWith("window:")) openWindow(act.slice(7));
+  else if (act.startsWith("cfg:")) { activeCfgTab = act.slice(4); openWindow("settings"); }
+  else if (act.startsWith("desktop:")) launchDesktopApp(act.slice(8));
+  else if (act === "app:youtube_app") launchBrowserUrl("https://www.youtube.com/", true, true);
+  else if (act.startsWith("app:")) launchUserApp(act.slice(4));
   else if (act.startsWith("launch:")) launchNativeOrWindow(act.slice(7));
   else if (act === "quick:toggle") toggleQuickDrawer();
   else if (act.startsWith("mode:")) switchMode(act.slice(5));
-  else if (act === "cloud:dex") window.open("https://pinhos.cloud", "_blank");
-  else if (act.startsWith("app:")) openWindow("apps");
+  else if (act === "sys:screenshot") takeScreenshotNow();
+  else if (act === "sys:power") openPowerDialog();
+  else if (act === "cloud:dex") launchBrowserUrl("https://pinhos.cloud/", false, false);
+  else if (act.startsWith("apt_search:")) { aptSearchQuery = act.slice(11); storeFilter = "apt"; openWindow("store"); }
+  else if (act.startsWith("web_search:")) launchBrowserUrl("https://duckduckgo.com/?q=" + encodeURIComponent(act.slice(11)), true, false);
 }
 
 function updateClock() {
@@ -3224,8 +3431,9 @@ document.addEventListener("keydown", e => {
   if (e.key === "PrintScreen" || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s")) { e.preventDefault(); takeScreenshotNow(); return; }
   if (cmdOpen) {
     if (e.key === "Escape") { closeCommandBar(); return; }
-    if (e.key === "ArrowDown") { e.preventDefault(); cmdSel = (cmdSel + 1) % Math.max(1, cmdItems.length); renderCmdList(); return; }
-    if (e.key === "ArrowUp") { e.preventDefault(); cmdSel = (cmdSel - 1 + Math.max(1, cmdItems.length)) % Math.max(1, cmdItems.length); renderCmdList(); return; }
+    if (e.key === "Tab") { e.preventDefault(); cycleCmdCat(); return; }
+    if (e.key === "ArrowDown" || e.key === "ArrowRight") { e.preventDefault(); cmdSel = (cmdSel + 1) % Math.max(1, cmdItems.length); renderCmdList(); return; }
+    if (e.key === "ArrowUp" || e.key === "ArrowLeft") { e.preventDefault(); cmdSel = (cmdSel - 1 + Math.max(1, cmdItems.length)) % Math.max(1, cmdItems.length); renderCmdList(); return; }
     if (e.key === "Enter") { e.preventDefault(); execCommand(cmdSel); return; }
     return;
   }

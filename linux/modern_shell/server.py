@@ -384,9 +384,18 @@ class ModernShellState:
         return self.layout
 
     def search_commands(self, query=""):
-        apps = _discover_apps(REPO_ROOT, self.storage_root)
+        apps = [a for a in _discover_apps(REPO_ROOT, self.storage_root) if a.get("compatible", True) and a.get("id") != "web_browser"]
         idx = build_command_index(apps)
-        return filter_commands(query, idx, limit=14)
+        for da in discover_native_desktop_apps():
+            idx.append({
+                "id": "desktop:" + da["id"],
+                "title": da["name"],
+                "category": "Debian",
+                "action": "desktop:" + da["id"],
+                "subtitle": da.get("desc") or "Debian Native App",
+                "keywords": f"{da['name']} {da['desktop_id']} {da.get('desc', '')} debian apt native".lower(),
+            })
+        return filter_commands(query, idx, limit=24)
 
     def get_weather(self, force=False):
         """Return live cached Open-Meteo weather or graceful offline fallback."""
