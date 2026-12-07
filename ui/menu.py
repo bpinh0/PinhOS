@@ -87,6 +87,7 @@ MENU_TREE = {
         {"id": "set:mode", "label": "UI Mode", "dyn": "ui_mode"},
         {"id": "set:layout", "label": "App Drawer Style", "dyn": "layout"},
         {"id": "set:boot_scr", "label": "Boot Screen", "dyn": "boot_scr"},
+        {"id": "set:fn_lock", "label": "Fn Lock (Nav Keys)", "dyn": "fn_lock", "cap": "fn_lock"},
         {"id": "set:wifi_ind", "label": "Wi-Fi Indicator", "dyn": "wifi_ind"},
         {"id": "set:bat_ind", "label": "Battery Indicator", "dyn": "bat_ind"},
     )),
@@ -131,6 +132,7 @@ MENU_TREE = {
     )),
     "net_updates": ("Updates & Store", (
         {"id": "ota:check_update", "label": "Check for Updates"},
+        {"id": "ota:channel", "label": "Beta / Nightly Updates", "dyn": "ota_ch"},
         {"id": "store:open", "label": "App & Theme Store"},
         {"id": "sync:themes", "label": "GitHub: Sync Themes"},
         {"id": "sync:apps", "label": "GitHub: Sync Apps"},
@@ -324,6 +326,12 @@ def _dyn_badge(tag, board, ui, manifest, cfg=None):
     if tag == "ota_repo":
         rp = str(cfg.get("ota_repo", "bpinh0/PinhOS") if cfg else "bpinh0/PinhOS")
         return rp[-14:]
+    if tag == "ota_ch":
+        ch = str(cfg.get("ota_channel", "stable") if cfg else "stable").lower()
+        return "BETA" if ch == "beta" else "STABLE"
+    if tag == "fn_lock":
+        on = bool(getattr(board, "fn_lock", False)) if hasattr(board, "fn_lock") else bool(cfg.get("fn_lock", False) if cfg else False)
+        return "ON" if on else "OFF"
     if tag == "idle_dim":
         sec = int(cfg.get("idle_dim_s", 120) if cfg else 120)
         if sec <= 0:
@@ -586,6 +594,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
                 continue
             for r in ent[1]:
                 rid = r["id"]
+                if r.get("cap") and not (hasattr(board, "has_capability") and board.has_capability(r["cap"])):
+                    continue
                 if rid.startswith("goto:") or (rid.startswith("cat:") and rid != "cat:set_theme"):
                     continue
                 if _row_hidden(nid, rid, ntp_on=ntp_on, ap_on=ap_on):
@@ -633,6 +643,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         rows = []
         for r in ent[1]:
             rid = r["id"]
+            if r.get("cap") and not (hasattr(board, "has_capability") and board.has_capability(r["cap"])):
+                continue
             if _row_hidden(nid, rid, ntp_on=ntp_on, ap_on=ap_on):
                 continue
             rows.append({
@@ -655,7 +667,8 @@ def open_menu_tree(board, ui, theme_mgr, cfg, logger, sandbox, manifest, root_ca
         bm = str(cfg.get("battery_indicator", "both") if cfg else "both").lower()
         bat_icon = (bat["percent"], bat["charging"], chg_phase if bat["charging"] else 0) if bm in ("both", "icon") else None
         bat_txt = "{}%".format(bat["percent"]) if bm in ("both", "pct") else ""
-        right_s = " ".join([x for x in (wf_txt, bat_txt) if x])
+        fn_txt = "FN" if (hasattr(board, "has_capability") and board.has_capability("fn_lock") and getattr(board, "fn_lock", False)) else ""
+        right_s = " ".join([x for x in (fn_txt, wf_txt, bat_txt) if x])
         lnk = False
         web_on = False
         ble_st = "OFF"

@@ -50,11 +50,13 @@ DEFAULT_WIDGETS = [
 VALID_SYSTEM_METRICS = ("cpu", "memory", "disk_io", "net_io")
 VALID_PRIMARY_RINGS = ("free_ram", "cpu_load", "io_throughput")
 VALID_WEATHER_MODES = ("compact", "tomorrow", "5day", "hidden")
+VALID_OSK_MODES = ("auto", "on", "off")
 
 DEFAULT_SYSTEM_CARD = {
     "metrics": ["cpu", "memory", "disk_io", "net_io"],
     "primary_ring": "free_ram",
     "weather_mode": "5day",
+    "osk_mode": "auto",
     "poll_ms": 2000,
     "glass_opacity": 0.92,
     "ui_scale": 1.0,
@@ -98,6 +100,9 @@ def validate_system_card(raw):
     wm = str(raw.get("weather_mode", out["weather_mode"])).strip().lower()
     if wm in VALID_WEATHER_MODES:
         out["weather_mode"] = wm
+    om = str(raw.get("osk_mode", out["osk_mode"])).strip().lower()
+    if om in VALID_OSK_MODES:
+        out["osk_mode"] = om
     try:
         out["poll_ms"] = max(500, min(10000, int(raw.get("poll_ms", out["poll_ms"]))))
     except Exception:

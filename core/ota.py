@@ -104,6 +104,68 @@ def is_newer_version(remote_ver, local_ver):
     return parse_semver(remote_ver) > parse_semver(local_ver)
 
 
+VALID_OTA_CHANNELS = ("stable", "beta")
+
+
+def normalize_ota_channel(channel):
+    ch = str(channel or "stable").strip().lower()
+    if ch in ("beta", "nightly", "dev", "alpha", "pre", "prerelease"):
+        return "beta"
+    return "stable"
+
+
+def is_prerelease_version(ver_str):
+    """Return True if semantic version string carries a pre-release suffix (-alpha, -beta, -rc, -dev, -nightly)."""
+    s = str(ver_str or "").strip().lower()
+    if "-" not in s:
+        return False
+    _, _, pre = s.partition("-")
+    return bool(pre.strip())
+
+
+def get_ota_channel(config=None):
+    """Resolve active OTA release channel ('stable' default or 'beta')."""
+    if config is not None:
+        try:
+            raw = config.get("ota_channel", "")
+            if raw:
+                return normalize_ota_channel(raw)
+        except Exception:
+            pass
+    return "stable"
+
+
+def should_update_for_channel(remote_ver, local_ver, channel="stable", remote_build_id="", local_build_id=""):
+    """
+    Channel-aware update decision (#145):
+      - 'stable' (default): ignores pre-release versions (-alpha/-beta/-rc/-dev/-nightly)
+        and only returns True when remote_ver is a strictly newer final release.
+      - 'beta' (opt-in): accepts pre-releases AND same-version newer build_id changes.
+    """
+    ch = normalize_ota_channel(channel)
+    if ch == "stable":
+        if is_prerelease_version(remote_ver):
+            return False
+        return is_newer_version(remote_ver, local_ver)
+    if is_newer_version(remote_ver, local_ver):
+        return True
+    rb = str(remote_build_id or "").strip()
+    lb = str(local_build_id or "").strip()
+    if rb and lb and parse_semver(remote_ver) == parse_semver(local_ver) and rb != lb:
+        return True
+    return False
+
+
+def format_ota_version_label(manifest, channel="stable"):
+    """Format human-readable version label (adds build_id tag for beta/pre-release builds)."""
+    ver = str((manifest or {}).get("version", "0.0.0")).lstrip("vV")
+    bid = str((manifest or {}).get("build_id", "") or "").strip()
+    ch = normalize_ota_channel(channel)
+    if (ch == "beta" or is_prerelease_version(ver)) and bid:
+        return "v{} (build {})".format(ver, bid)
+    return "v{}".format(ver)
+
+
 def _parse_https_url(url):
     u = str(url or "").strip()
     if not u.startswith("https://"):
@@ -412,13 +474,19 @@ def fetch_release_manifest(repo=None, branch=None, root=PINHOS_ROOT, rs=None):
         gc.collect()
 
 
-def verify_manifest_integrity(manifest, current_version=None, allow_downgrade=False):
-    """Validate manifest schema, anti-downgrade check, and file entry safety."""
+def verify_manifest_integrity(manifest, current_version=None, allow_downgrade=False,
+                              channel="stable", current_build_id=""):
+    """Validate manifest schema, channel-aware anti-downgrade check, and file entry safety."""
     if not isinstance(manifest, dict) or not manifest.get("version"):
         return False, "Invalid manifest"
+    ch = normalize_ota_channel(channel)
     target_ver = str(manifest["version"])
+    remote_bid = str(manifest.get("build_id", "") or "")
+    if ch == "stable" and is_prerelease_version(target_ver) and (not allow_downgrade):
+        return False, "Skipping pre-release (Stable channel)"
     if current_version and (not allow_downgrade):
-        if not is_newer_version(target_ver, current_version):
+        if not should_update_for_channel(target_ver, current_version, channel=ch,
+                                         remote_build_id=remote_bid, local_build_id=current_build_id):
             return False, "Up to date (v{})".format(current_version)
     files = manifest.get("files", [])
     if not isinstance(files, list):
@@ -429,7 +497,7 @@ def verify_manifest_integrity(manifest, current_version=None, allow_downgrade=Fa
         _safe_rel_path(ent["path"])
         if ent.get("sha256") and len(str(ent["sha256"]).strip()) != 64:
             return False, "Invalid SHA-256 in manifest"
-    return True, "Ready: v" + target_ver
+    return True, "Ready: " + format_ota_version_label(manifest, channel=ch)
 
 
 def apply_atomic_swap(staged_entries, root=PINHOS_ROOT, logger=None, fail_at_idx=-1):
@@ -575,15 +643,32 @@ def run_ota_update(rs=None, root=PINHOS_ROOT, progress_cb=None, logger=None, all
     if not st.get("connected"):
         return {"ok": False, "updated": False, "message": "Wi-Fi offline (connect STA first)"}
 
-    local_ver = str(load_version_manifest(root=root).get("version", "0.0.0"))
+    local_manifest = load_version_manifest(root=root)
+    local_ver = str(local_manifest.get("version", "0.0.0"))
+    local_bid = str(local_manifest.get("build_id", "") or "")
     cfg = rs.get("config") if isinstance(rs, dict) else None
     repo, branch = get_ota_repo(config=cfg)
+    channel = get_ota_channel(config=cfg)
     if progress_cb:
-        progress_cb("Fetching manifest...")
+        progress_cb("Fetching manifest ({})...".format(channel))
     manifest = fetch_release_manifest(repo=repo, branch=branch, root=root, rs=rs)
-    ok_m, m_msg = verify_manifest_integrity(manifest, current_version=local_ver, allow_downgrade=allow_downgrade)
+    ok_m, m_msg = verify_manifest_integrity(
+        manifest,
+        current_version=local_ver,
+        allow_downgrade=allow_downgrade,
+        channel=channel,
+        current_build_id=local_bid,
+    )
     if not ok_m:
-        return {"ok": True, "updated": False, "version": local_ver, "remote": str(manifest.get("version", local_ver)), "message": m_msg}
+        return {
+            "ok": True,
+            "updated": False,
+            "channel": channel,
+            "version": local_ver,
+            "remote": str(manifest.get("version", local_ver)),
+            "label": format_ota_version_label(manifest, channel=channel),
+            "message": m_msg,
+        }
 
     files = manifest.get("files", [])
     if not files:

@@ -18,6 +18,7 @@ CAP_BLE          = 1 << 10
 CAP_HIGH_RES     = 1 << 11
 CAP_LINUX_HOST   = 1 << 12
 CAP_MODERN_UI    = 1 << 13
+CAP_FN_LOCK      = 1 << 14
 
 # String alias lookup for board.has_capability("has_wifi" | "is_linux_host" | ...)
 _CAP_NAME_MAP = {
@@ -49,6 +50,8 @@ _CAP_NAME_MAP = {
     "linux_host": CAP_LINUX_HOST,
     "modern_ui": CAP_MODERN_UI,
     "has_modern_ui": CAP_MODERN_UI,
+    "fn_lock": CAP_FN_LOCK,
+    "has_fn_lock": CAP_FN_LOCK,
 }
 
 # Keyboard modifier bitflags
@@ -75,6 +78,7 @@ __all__ = [
     "CAP_HIGH_RES",
     "CAP_LINUX_HOST",
     "CAP_MODERN_UI",
+    "CAP_FN_LOCK",
     "MOD_NONE",
     "MOD_SHIFT",
     "MOD_CTRL",

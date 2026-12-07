@@ -232,4 +232,18 @@ def step_menu_option(aid, step, board, ui, cfg=None, wrap=False):
         if cfg:
             cfg.set("serial_link_autostart", nxt, save_now=True)
         return "Auto-Start Serial Link: " + ("ON" if nxt else "OFF"), "ok"
+    if aid == "ota:channel":
+        cur = str(cfg.get("ota_channel", "stable") if cfg else "stable").lower()
+        nxt = "beta" if cur != "beta" else "stable"
+        if cfg:
+            cfg.set("ota_channel", nxt, save_now=True)
+        return "OTA Channel: " + ("BETA / NIGHTLY" if nxt == "beta" else "STABLE"), "ok"
+    if aid == "set:fn_lock":
+        cur = bool(getattr(board, "fn_lock", False)) if hasattr(board, "fn_lock") else bool(cfg.get("fn_lock", False) if cfg else False)
+        nxt = not cur
+        if cfg:
+            cfg.set("fn_lock", nxt, save_now=True)
+        if hasattr(board, "set_fn_lock"):
+            board.set_fn_lock(nxt)
+        return "Fn Lock: " + ("ON (Nav)" if nxt else "OFF"), "ok"
     return None
