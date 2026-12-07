@@ -224,7 +224,7 @@ fi
 
 apt-get update
 apt-get install --no-install-recommends -y \
-    labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils git curl python3 logrotate
+    labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils pipewire pipewire-audio wireplumber git curl python3 logrotate
 apt-get install --no-install-recommends -y gir1.2-gtklayershell-0.1 2>/dev/null || true
 apt-get install --no-install-recommends -y chromium mpv yt-dlp 2>/dev/null || apt-get install --no-install-recommends -y chromium-browser mpv 2>/dev/null || true
 apt-get clean

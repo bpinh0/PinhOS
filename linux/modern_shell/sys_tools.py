@@ -872,3 +872,66 @@ def configure_displays(mode="extend_right", primary="DSI-2", secondary="", scale
     if rc != 0:
         return {"ok": False, "error": (err.strip() or out.strip() or "wlr-randr unavailable")[-200:], "argv": argv}
     return {"ok": True, "mode": m, "argv": argv, "outputs": list_displays(runner=run).get("outputs", [])}
+
+
+# ---------------------------------------------------------------------------
+# 11. System Audio Volume & Mute Control (wpctl -> pactl -> amixer)
+# ---------------------------------------------------------------------------
+def get_audio_volume(runner=None, fallback_vol=75, fallback_muted=False):
+    """Read live Linux sink volume (0..100) and mute state via wpctl, pactl, or amixer."""
+    run = runner or _default_run
+    rc, out, _ = run(["wpctl", "get-volume", "@DEFAULT_AUDIO_SINK@"], timeout=3)
+    if rc == 0 and out.strip():
+        m = re.search(r"([0-9]+(?:\.[0-9]+)?)", out)
+        if m:
+            vol = max(0, min(100, int(round(float(m.group(1)) * 100))))
+            muted = "[MUTED]" in out.upper()
+            return {"ok": True, "volume": vol, "muted": muted, "backend": "wpctl"}
+    rc, out, _ = run(["pactl", "get-sink-volume", "@DEFAULT_SINK@"], timeout=3)
+    if rc == 0 and "%" in out:
+        m = re.search(r"(\d+)%", out)
+        if m:
+            vol = max(0, min(100, int(m.group(1))))
+            rc_m, out_m, _ = run(["pactl", "get-sink-mute", "@DEFAULT_SINK@"], timeout=3)
+            muted = rc_m == 0 and "yes" in out_m.lower()
+            return {"ok": True, "volume": vol, "muted": muted, "backend": "pactl"}
+    rc, out, _ = run(["amixer", "sget", "Master"], timeout=3)
+    if rc == 0 and "%" in out:
+        m = re.search(r"\[(\d+)%\]", out)
+        if m:
+            vol = max(0, min(100, int(m.group(1))))
+            muted = "[off]" in out.lower()
+            return {"ok": True, "volume": vol, "muted": muted, "backend": "amixer"}
+    return {"ok": False, "volume": int(fallback_vol), "muted": bool(fallback_muted), "backend": "software"}
+
+
+def set_audio_volume(percent, runner=None):
+    """Set system audio volume (0..100%) via wpctl, pactl, or amixer."""
+    vol = max(0, min(100, int(percent)))
+    run = runner or _default_run
+    rc, _, _ = run(["wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", f"{vol}%"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "volume": vol, "backend": "wpctl"}
+    rc, _, _ = run(["pactl", "set-sink-volume", "@DEFAULT_SINK@", f"{vol}%"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "volume": vol, "backend": "pactl"}
+    rc, _, _ = run(["amixer", "sset", "Master", f"{vol}%"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "volume": vol, "backend": "amixer"}
+    return {"ok": False, "volume": vol, "backend": "software"}
+
+
+def set_audio_mute(muted, runner=None):
+    """Set system audio mute state via wpctl, pactl, or amixer."""
+    m = bool(muted)
+    run = runner or _default_run
+    rc, _, _ = run(["wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "1" if m else "0"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "muted": m, "backend": "wpctl"}
+    rc, _, _ = run(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1" if m else "0"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "muted": m, "backend": "pactl"}
+    rc, _, _ = run(["amixer", "sset", "Master", "mute" if m else "unmute"], timeout=3)
+    if rc == 0:
+        return {"ok": True, "muted": m, "backend": "amixer"}
+    return {"ok": False, "muted": m, "backend": "software"}

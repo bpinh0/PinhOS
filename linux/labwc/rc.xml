@@ -41,6 +41,22 @@
     <keybind key="W-Return">
       <action name="Execute" command="foot" />
     </keybind>
+    <!-- uConsole hardware audio & brightness media keys (work globally even in fullscreen apps) -->
+    <keybind key="XF86AudioRaiseVolume">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_up" />
+    </keybind>
+    <keybind key="XF86AudioLowerVolume">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_down" />
+    </keybind>
+    <keybind key="XF86AudioMute">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_mute" />
+    </keybind>
+    <keybind key="XF86MonBrightnessUp">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh bl_up" />
+    </keybind>
+    <keybind key="XF86MonBrightnessDown">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh bl_down" />
+    </keybind>
   </keyboard>
 
   <libinput>
