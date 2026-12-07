@@ -2800,9 +2800,16 @@ function stopScreensaver(fromWake) {
   }
 }
 
+function isPowerKeyEvent(e) {
+  if (!e) return false;
+  const k = String(e.key || "");
+  const c = String(e.code || "");
+  return k === "Power" || k === "PowerOff" || k === "XF86PowerOff" || c === "Power" || (k === "Unidentified" && (!e.keyCode || e.keyCode === 124));
+}
+
 ["mousemove", "pointerdown", "keydown"].forEach(ev => {
   window.addEventListener(ev, e => {
-    if (ev === "keydown" && e && (e.key === "Power" || e.key === "XF86PowerOff")) return;
+    if (ev === "keydown" && isPowerKeyEvent(e)) return;
     lastActivityTs = Date.now();
     if (screenDimmed) setScreenDim(false);
     if (ssActive && ev !== "mousemove") stopScreensaver(true);
@@ -3056,7 +3063,7 @@ function spatialNav(dir) {
 }
 
 document.addEventListener("keydown", e => {
-  if (e.key === "Power" || e.key === "XF86PowerOff") {
+  if (isPowerKeyEvent(e)) {
     e.preventDefault();
     if (lastTelem && lastTelem.hw_power_monitor) return;
     if (!e.repeat) {
@@ -3115,7 +3122,7 @@ document.addEventListener("keydown", e => {
   if (e.key === "6") openWindow("settings");
 });
 document.addEventListener("keyup", e => {
-  if (e.key === "Power" || e.key === "XF86PowerOff") {
+  if (isPowerKeyEvent(e)) {
     if (lastTelem && lastTelem.hw_power_monitor) return;
     clearTimeout(pwrDownTimer);
     if (!pwrLongTriggered) {
