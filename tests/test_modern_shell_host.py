@@ -514,7 +514,7 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             which_fn=lambda b: "/usr/bin/chromium" if b == "chromium" else None,
         )
         self.assertTrue(ok_web)
-        self.assertEqual(argv_web, ["/usr/bin/chromium", "--app=https://pinhos.cloud/docs"])
+        self.assertEqual(argv_web, ["/usr/bin/chromium", "--ozone-platform-hint=auto", "--app=https://pinhos.cloud/docs"])
 
         for bad_u in ("javascript:alert(1)", "file:///etc/passwd", "http://example.com", "https://a.b/c d"):
             ok_b, _ = validate_open_url(bad_u, which_fn=lambda b: "/usr/bin/chromium")
