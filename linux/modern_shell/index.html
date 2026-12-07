@@ -1446,7 +1446,7 @@ async function openWindow(kind) {
       { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
       { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
       { label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
-      { label: "Web Browser", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+      { label: "Web Browser", color: "#38bdf8", hl: false, act: "launchFullBrowser()", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
       { label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps
@@ -1564,6 +1564,18 @@ function renderBrowserWindow() {
       </div>
     </div>`;
   const inp = document.getElementById("brUrlIn"); if (inp) inp.focus();
+}
+
+async function launchFullBrowser() {
+  closeWindow();
+  const r = await apiPost("/api/launch", { target: "browser" });
+  const d = await r.json();
+  if (d.ok) {
+    showToast("Launched Web Browser");
+  } else {
+    showToast(d.error || "Install Chromium: sudo apt install -y chromium");
+    openWindow("browser");
+  }
 }
 
 async function launchUserApp(appId) {
