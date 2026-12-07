@@ -161,7 +161,7 @@ def validate_launch_request(target, app_id=None, storage_root=None, which_fn=Non
             if t == "files" and storage_root:
                 return True, [exe, str(storage_root)]
             if t == "browser" and bin_name in ("chromium", "chromium-browser", "google-chrome"):
-                return True, [exe, "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
+                return True, [exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
             return True, [exe]
     return False, f"No allowed binary installed for '{t}' ({', '.join(LAUNCH_ALLOWLIST[t])})"
 

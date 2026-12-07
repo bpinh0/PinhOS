@@ -86,7 +86,7 @@ class TestLaunchAllowlistAndLayoutDeduplication(unittest.TestCase):
         self.assertTrue(ok_br)
         self.assertEqual(
             argv_br,
-            ["/usr/bin/chromium", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"],
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"],
         )
 
         ok_files, argv_files = validate_launch_request("files", storage_root="/tmp/pinhos", which_fn=fake_which)
@@ -523,7 +523,7 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertTrue(ok_web)
         self.assertEqual(
             argv_web,
-            ["/usr/bin/chromium", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", "https://pinhos.cloud/docs"],
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", "https://pinhos.cloud/docs"],
         )
 
         for bad_u in ("javascript:alert(1)", "file:///etc/passwd", "http://example.com", "https://a.b/c d"):
