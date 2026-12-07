@@ -198,6 +198,10 @@ class ModernWebKitHost:
             self.server = None
         if self.state is not None:
             try:
+                self.state.stop_power_monitor()
+            except Exception:
+                pass
+            try:
                 self.state.board.deinit()
             except Exception:
                 pass
@@ -319,6 +323,14 @@ class ModernWebKitHost:
             self._osd.start(Gtk, Gdk, GtkLayerShell if not self.windowed else None)
         except Exception:
             self._osd = None
+
+        # Start physical power button evdev monitor (axp20x-pek / pwr_button on uConsole CM5)
+        try:
+            from gi.repository import GLib
+            self.state.on_power_dialog_open = lambda: GLib.idle_add(win.present)
+            self.state.start_power_monitor()
+        except Exception:
+            pass
 
         print(
             f"[PinhOS MODERN WebKitGTK {webkit_ver}] {url} "
