@@ -607,6 +607,36 @@
   .osk-key.space { flex: 4.5 1 0; font-size: 12px; color: #9aa4b6; }
   .osk-key.enter { flex: 1.7 1 0; background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #ffb020; font-size: 13px; }
   body.osk-open { padding-bottom: 248px; }
+
+  /* Cyberdeck Screensaver Overlay */
+  .ss-overlay {
+    position: fixed; inset: 0; z-index: 270; background: #000000;
+    display: none; overflow: hidden; cursor: none;
+  }
+  .ss-overlay.open { display: block; }
+  .ss-slide {
+    position: absolute; inset: -3%; width: 106%; height: 106%;
+    object-fit: cover; opacity: 0; transform: scale(1.0);
+    transition: opacity 1.4s ease-in-out, transform 18s linear;
+  }
+  .ss-slide.active { opacity: 0.88; transform: scale(1.06); }
+  .ss-vignette {
+    position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(circle at 50% 45%, rgba(9,10,13,0.18), rgba(0,0,0,0.82));
+  }
+  .ss-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+  .ss-hud {
+    position: absolute; left: 48px; bottom: 44px; z-index: 3;
+    display: flex; flex-direction: column; gap: 6px;
+    padding: 18px 24px; border-radius: 18px;
+    background: rgba(10, 12, 16, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(245, 158, 11, 0.32);
+    transition: left 1.8s ease, bottom 1.8s ease;
+    pointer-events: none;
+  }
+  .ss-clock { font-size: 56px; font-weight: 800; letter-spacing: 2px; color: #f4f5f7; line-height: 1; }
+  .ss-meta { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #ffb020; font-weight: 600; }
+  .ss-hint { font-size: 11px; color: #939db0; margin-top: 2px; }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -892,6 +922,19 @@
 
   <!-- OLED Black Screen Sleep Curtain -->
   <div class="sleep-curtain" id="sleepCurtain" onclick="setScreenSleep(false)">Press any key or tap to wake</div>
+
+  <!-- Cyberdeck Slideshow / Ambient Screensaver Overlay -->
+  <div class="ss-overlay" id="screensaverOverlay" onclick="stopScreensaver(true)">
+    <img class="ss-slide" id="ssImgA" alt="" />
+    <img class="ss-slide" id="ssImgB" alt="" />
+    <canvas class="ss-canvas" id="ssMatrixCanvas"></canvas>
+    <div class="ss-vignette"></div>
+    <div class="ss-hud" id="ssHud">
+      <div class="ss-clock" id="ssClock">--:--</div>
+      <div class="ss-meta"><span id="ssDate">---</span> &middot; <span id="ssWx">PinhOS Cyberdeck</span></div>
+      <div class="ss-hint" id="ssHint">Press any key or tap to wake</div>
+    </div>
+  </div>
 
   <!-- Debian/GDM-Style Obsidian Amber Login / Lock Screen -->
   <div class="login-overlay" id="loginOverlay" role="dialog" aria-label="PinhOS Sign In">
@@ -1923,6 +1966,52 @@ async function renderSettingsView() {
         <div class="g-sub">Power button: short press toggles screen sleep/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
       </div>
       <div class="cfg-card">
+        <div class="cfg-card-title">Cyberdeck Screensaver &amp; Lock</div>
+        <div class="term-in-row" style="align-items:center;">
+          <span style="font-size:13px;min-width:140px;">Screensaver Mode</span>
+          <select class="cfg-in" id="ssModeSel" onchange="saveScreensaverCfg()">
+            <option value="cyberdeck" ${(sysCardCfg.screensaver_mode||"cyberdeck")==="cyberdeck"?"selected":""}>Cyberdeck Web Slideshow (Offline Fallback)</option>
+            <option value="clock" ${sysCardCfg.screensaver_mode==="clock"?"selected":""}>OLED Ambient Clock &amp; Weather</option>
+            <option value="matrix" ${sysCardCfg.screensaver_mode==="matrix"?"selected":""}>Obsidian Amber Matrix Rain</option>
+            <option value="black" ${sysCardCfg.screensaver_mode==="black"?"selected":""}>Pure Black Screen</option>
+          </select>
+        </div>
+        <div class="term-in-row" style="align-items:center;">
+          <span style="font-size:13px;min-width:140px;">Start After Idle</span>
+          <select class="cfg-in" id="ssTimeoutSel" onchange="saveScreensaverCfg()">
+            <option value="0" ${Number(sysCardCfg.screensaver_timeout_s??180)===0?"selected":""}>Off (Disabled)</option>
+            <option value="60" ${Number(sysCardCfg.screensaver_timeout_s??180)===60?"selected":""}>1 minute</option>
+            <option value="180" ${Number(sysCardCfg.screensaver_timeout_s??180)===180?"selected":""}>3 minutes</option>
+            <option value="300" ${Number(sysCardCfg.screensaver_timeout_s??180)===300?"selected":""}>5 minutes</option>
+            <option value="600" ${Number(sysCardCfg.screensaver_timeout_s??180)===600?"selected":""}>10 minutes</option>
+            <option value="900" ${Number(sysCardCfg.screensaver_timeout_s??180)===900?"selected":""}>15 minutes</option>
+          </select>
+          <span style="font-size:13px;">Slide Every</span>
+          <select class="cfg-in" id="ssIntervalSel" style="max-width:120px;" onchange="saveScreensaverCfg()">
+            <option value="10" ${Number(sysCardCfg.screensaver_interval_s??20)===10?"selected":""}>10 sec</option>
+            <option value="20" ${Number(sysCardCfg.screensaver_interval_s??20)===20?"selected":""}>20 sec</option>
+            <option value="30" ${Number(sysCardCfg.screensaver_interval_s??20)===30?"selected":""}>30 sec</option>
+            <option value="60" ${Number(sysCardCfg.screensaver_interval_s??20)===60?"selected":""}>60 sec</option>
+          </select>
+        </div>
+        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
+          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" id="ssShowClockCb" ${sysCardCfg.screensaver_show_clock!==false?"checked":""} onchange="saveScreensaverCfg()" />
+            Show Clock &amp; Weather Overlay
+          </label>
+          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;">
+            <input type="checkbox" id="ssLockAfterCb" ${sysCardCfg.screensaver_lock_after?"checked":""} onchange="saveScreensaverCfg()" />
+            Lock Screen After Screensaver
+          </label>
+          <button class="btn-primary" style="margin-left:auto;" onclick="closeWindow();startScreensaver(true)">Preview Now</button>
+        </div>
+        <div class="g-sub">Optional custom image URLs (one https:// URL per line, overrides built-in cyberdeck gallery):</div>
+        <div class="term-in-row">
+          <textarea class="cfg-in" id="ssCustomUrlsIn" rows="2" placeholder="https://images.unsplash.com/...">${(sysCardCfg.screensaver_custom_urls||[]).join("\n")}</textarea>
+          <button class="pill-btn" onclick="saveScreensaverCfg()">Save URLs</button>
+        </div>
+      </div>
+      <div class="cfg-card">
         <div class="cfg-card-title">Theme &amp; Surface Contrast</div>
         ${(td.themes||[]).map(th => `<button class="list-row click" style="width:100%;text-align:left;color:var(--text);" onclick="applyTheme('${th.id}')"><span><strong style="color:${th.accent}">&#9632;</strong> ${th.name}</span><span class="badge">${th.active?'ACTIVE':'APPLY'}</span></button>`).join("")}
       </div>
@@ -2157,20 +2246,200 @@ async function powerActionNow(action, skipConfirm) {
 let lastActivityTs = Date.now();
 let pwrDownTimer = null;
 let pwrLongTriggered = false;
+
+/* Cyberdeck Slideshow & Ambient Screensaver Engine */
+const CYBERDECK_WEB_SLIDES = [
+  "https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=1280&q=80",
+  "https://images.unsplash.com/photo-1550751827-4bd374c3f58b?auto=format&fit=crop&w=1280&q=80",
+  "https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?auto=format&fit=crop&w=1280&q=80",
+  "https://images.unsplash.com/photo-1531297484001-80022131f5a1?auto=format&fit=crop&w=1280&q=80",
+  "https://images.unsplash.com/photo-1555680202-c86f0e12f086?auto=format&fit=crop&w=1280&q=80",
+  "https://images.unsplash.com/photo-1614064641938-3bbee52942c7?auto=format&fit=crop&w=1280&q=80"
+];
+function _makeOfflineCyberdeckSvg(idx) {
+  const palettes = [
+    ["#090a0d", "#f59e0b", "#2dd4bf", "PINHOS CYBERDECK // NODE-01"],
+    ["#060910", "#38bdf8", "#f59e0b", "OBSIDIAN AMBER // TELEMETRY"],
+    ["#0b090e", "#a855f7", "#ffb020", "UCONSOLE CM5 // WAYLAND"],
+    ["#070c0a", "#10b981", "#f59e0b", "OFFLINE DECK // STANDBY"]
+  ];
+  const [bg, c1, c2, lbl] = palettes[idx % palettes.length];
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+    <defs><radialGradient id="g" cx="70%" cy="35%" r="65%"><stop offset="0%" stop-color="${c1}" stop-opacity="0.32"/><stop offset="100%" stop-color="${bg}"/></radialGradient></defs>
+    <rect width="1280" height="720" fill="${bg}"/><rect width="1280" height="720" fill="url(#g)"/>
+    <g stroke="${c2}" stroke-opacity="0.14" stroke-width="1">${Array.from({length:18},(_,i)=>`<line x1="0" y1="${i*42}" x2="1280" y2="${i*42}"/>`).join("")}${Array.from({length:26},(_,i)=>`<line x1="${i*52}" y1="0" x2="${i*52}" y2="720"/>`).join("")}</g>
+    <circle cx="920" cy="270" r="170" fill="none" stroke="${c1}" stroke-opacity="0.35" stroke-width="2" stroke-dasharray="10 8"/>
+    <circle cx="920" cy="270" r="115" fill="none" stroke="${c2}" stroke-opacity="0.28" stroke-width="1.5"/>
+    <text x="64" y="92" fill="${c1}" fill-opacity="0.55" font-family="monospace" font-size="18" letter-spacing="4">${lbl}</text>
+  </svg>`;
+  return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+}
+let ssActive = false;
+let ssIsPreview = false;
+let ssSlideTimer = null;
+let ssHudTimer = null;
+let ssMatrixRaf = null;
+let ssSlideIdx = 0;
+let ssLayerFlip = false;
+
+async function saveScreensaverCfg() {
+  const rawUrls = ((document.getElementById("ssCustomUrlsIn") || {}).value || "")
+    .split(/\r?\n/).map(s => s.trim()).filter(s => s.startsWith("https://"));
+  const patch = {
+    screensaver_mode: (document.getElementById("ssModeSel") || {}).value || "cyberdeck",
+    screensaver_timeout_s: Number((document.getElementById("ssTimeoutSel") || {}).value || 0),
+    screensaver_interval_s: Number((document.getElementById("ssIntervalSel") || {}).value || 20),
+    screensaver_show_clock: !!(document.getElementById("ssShowClockCb") || {}).checked,
+    screensaver_lock_after: !!(document.getElementById("ssLockAfterCb") || {}).checked,
+    screensaver_custom_urls: rawUrls,
+  };
+  const r = await apiPost("/api/system-card", patch); const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    showToast("Screensaver settings saved");
+  }
+}
+function _ssUpdateHud() {
+  const now = new Date();
+  const use24 = !(sysCardCfg && sysCardCfg.clock_24h === false);
+  const clk = document.getElementById("ssClock");
+  const dt = document.getElementById("ssDate");
+  const wx = document.getElementById("ssWx");
+  const hint = document.getElementById("ssHint");
+  if (clk) clk.textContent = now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: !use24 });
+  if (dt) dt.textContent = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+  if (wx) {
+    if (lastWeather && lastWeather.temp !== null && lastWeather.temp !== undefined) {
+      wx.textContent = `${lastWeather.city || "Local"} · ${Math.round(lastWeather.temp)}°${lastWeather.units || "C"} ${lastWeather.condition || ""}`;
+    } else {
+      wx.textContent = "PinhOS Cyberdeck";
+    }
+  }
+  if (hint) hint.textContent = (sysCardCfg && sysCardCfg.screensaver_lock_after) ? "Press any key or tap to unlock" : "Press any key or tap to wake";
+}
+function _ssAdvanceSlide() {
+  const custom = (sysCardCfg && Array.isArray(sysCardCfg.screensaver_custom_urls) && sysCardCfg.screensaver_custom_urls.length)
+    ? sysCardCfg.screensaver_custom_urls : CYBERDECK_WEB_SLIDES;
+  const url = custom[ssSlideIdx % custom.length];
+  const fallbackIdx = ssSlideIdx;
+  ssSlideIdx += 1;
+  const imgA = document.getElementById("ssImgA");
+  const imgB = document.getElementById("ssImgB");
+  if (!imgA || !imgB) return;
+  const nextImg = ssLayerFlip ? imgA : imgB;
+  const prevImg = ssLayerFlip ? imgB : imgA;
+  ssLayerFlip = !ssLayerFlip;
+  const show = () => {
+    nextImg.classList.add("active");
+    prevImg.classList.remove("active");
+  };
+  nextImg.onload = show;
+  nextImg.onerror = () => { nextImg.onerror = null; nextImg.src = _makeOfflineCyberdeckSvg(fallbackIdx); };
+  nextImg.src = url;
+}
+function _ssStartMatrix() {
+  const cv = document.getElementById("ssMatrixCanvas"); if (!cv) return;
+  cv.style.display = "block";
+  cv.width = window.innerWidth || 1280; cv.height = window.innerHeight || 720;
+  const ctx = cv.getContext("2d");
+  const cols = Math.floor(cv.width / 18);
+  const drops = Array.from({ length: cols }, () => Math.floor(Math.random() * 40));
+  const glyphs = "01PINHOSAMBERDECK<>[]/\\*+-";
+  let lastDraw = 0;
+  const step = (ts) => {
+    if (!ssActive) return;
+    if (ts - lastDraw > 55) {
+      lastDraw = ts;
+      ctx.fillStyle = "rgba(0, 0, 0, 0.14)";
+      ctx.fillRect(0, 0, cv.width, cv.height);
+      ctx.fillStyle = "#f59e0b";
+      ctx.font = "15px monospace";
+      for (let i = 0; i < drops.length; i++) {
+        const ch = glyphs[Math.floor(Math.random() * glyphs.length)];
+        ctx.fillText(ch, i * 18, drops[i] * 18);
+        if (drops[i] * 18 > cv.height && Math.random() > 0.97) drops[i] = 0;
+        drops[i] += 1;
+      }
+    }
+    ssMatrixRaf = requestAnimationFrame(step);
+  };
+  ssMatrixRaf = requestAnimationFrame(step);
+}
+function startScreensaver(isPreview) {
+  const el = document.getElementById("screensaverOverlay"); if (!el) return;
+  const mode = (sysCardCfg && sysCardCfg.screensaver_mode) || "cyberdeck";
+  const showClk = !(sysCardCfg && sysCardCfg.screensaver_show_clock === false);
+  const ivMs = Math.max(5, Number((sysCardCfg && sysCardCfg.screensaver_interval_s) || 20)) * 1000;
+  ssActive = true;
+  ssIsPreview = !!isPreview;
+  const imgA = document.getElementById("ssImgA");
+  const imgB = document.getElementById("ssImgB");
+  const cv = document.getElementById("ssMatrixCanvas");
+  const hud = document.getElementById("ssHud");
+  if (imgA) { imgA.classList.remove("active"); imgA.style.display = mode === "cyberdeck" ? "block" : "none"; }
+  if (imgB) { imgB.classList.remove("active"); imgB.style.display = mode === "cyberdeck" ? "block" : "none"; }
+  if (cv) cv.style.display = "none";
+  if (hud) hud.style.display = (mode === "black" || !showClk) ? "none" : "flex";
+  el.classList.add("open");
+  _ssUpdateHud();
+  let driftTick = 0;
+  ssHudTimer = setInterval(() => {
+    _ssUpdateHud();
+    driftTick += 1;
+    if (hud && driftTick % 30 === 0) {
+      const positions = [[48, 44], [620, 44], [48, 480], [580, 460]];
+      const [lx, by] = positions[(driftTick / 30) % positions.length];
+      hud.style.left = lx + "px"; hud.style.bottom = by + "px";
+    }
+  }, 1000);
+  if (mode === "cyberdeck") {
+    _ssAdvanceSlide();
+    ssSlideTimer = setInterval(_ssAdvanceSlide, ivMs);
+  } else if (mode === "matrix") {
+    _ssStartMatrix();
+  }
+}
+function stopScreensaver(fromWake) {
+  if (!ssActive) return;
+  ssActive = false;
+  const wasPreview = ssIsPreview;
+  ssIsPreview = false;
+  if (ssSlideTimer) { clearInterval(ssSlideTimer); ssSlideTimer = null; }
+  if (ssHudTimer) { clearInterval(ssHudTimer); ssHudTimer = null; }
+  if (ssMatrixRaf) { cancelAnimationFrame(ssMatrixRaf); ssMatrixRaf = null; }
+  const el = document.getElementById("screensaverOverlay");
+  if (el) el.classList.remove("open");
+  lastActivityTs = Date.now();
+  if (fromWake && !wasPreview && sysCardCfg && sysCardCfg.screensaver_lock_after) {
+    lockScreenNow();
+  }
+}
+
 ["mousemove", "pointerdown", "keydown"].forEach(ev => {
   window.addEventListener(ev, () => {
     lastActivityTs = Date.now();
+    if (ssActive && ev !== "mousemove") stopScreensaver(true);
     const scEl = document.getElementById("sleepCurtain");
     if (scEl && scEl.classList.contains("open") && ev !== "mousemove") setScreenSleep(false);
   }, { passive: true });
 });
 setInterval(() => {
-  const lim = Number((sysCardCfg && sysCardCfg.sleep_timeout_s) || 0);
+  const loginOpen = !!(document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open"));
   const scEl = document.getElementById("sleepCurtain");
-  if (lim > 0 && scEl && !scEl.classList.contains("open")) {
-    if ((Date.now() - lastActivityTs) >= lim * 1000) setScreenSleep(true);
+  const sleepOpen = !!(scEl && scEl.classList.contains("open"));
+  const idleMs = Date.now() - lastActivityTs;
+  const ssLim = Number((sysCardCfg && sysCardCfg.screensaver_timeout_s) || 0);
+  if (ssLim > 0 && !ssActive && !sleepOpen && !loginOpen && idleMs >= ssLim * 1000) {
+    startScreensaver(false);
   }
-}, 10000);
+  const lim = Number((sysCardCfg && sysCardCfg.sleep_timeout_s) || 0);
+  if (lim > 0 && scEl && !sleepOpen) {
+    if (idleMs >= lim * 1000) {
+      if (ssActive) stopScreensaver(false);
+      setScreenSleep(true);
+    }
+  }
+}, 5000);
 
 let lastAptPendingCount = 0;
 

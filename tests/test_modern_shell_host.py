@@ -584,6 +584,32 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertEqual(opened_wb, ["https://pinhos.cloud/"])
         ucon.deinit()
 
+    def test_screensaver_config_validation_and_https_url_filter(self):
+        from linux.modern_shell.layout import validate_system_card
+
+        sc = validate_system_card({
+            "screensaver_mode": "matrix",
+            "screensaver_timeout_s": 120,
+            "screensaver_interval_s": 15,
+            "screensaver_lock_after": True,
+            "screensaver_show_clock": False,
+            "screensaver_custom_urls": [
+                "https://images.unsplash.com/photo-1.jpg",
+                "http://insecure.example/x.jpg",
+                "javascript:alert(1)",
+            ],
+        })
+        self.assertEqual(sc["screensaver_mode"], "matrix")
+        self.assertEqual(sc["screensaver_timeout_s"], 120)
+        self.assertEqual(sc["screensaver_interval_s"], 15)
+        self.assertTrue(sc["screensaver_lock_after"])
+        self.assertFalse(sc["screensaver_show_clock"])
+        self.assertEqual(sc["screensaver_custom_urls"], ["https://images.unsplash.com/photo-1.jpg"])
+
+        sc_bad = validate_system_card({"screensaver_mode": "unknown", "screensaver_interval_s": 1})
+        self.assertEqual(sc_bad["screensaver_mode"], "cyberdeck")
+        self.assertEqual(sc_bad["screensaver_interval_s"], 5)
+
 
 if __name__ == "__main__":
     unittest.main()
