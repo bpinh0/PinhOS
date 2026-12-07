@@ -146,9 +146,32 @@
     flex: 1; display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr);
     gap: 22px; height: 100%; align-items: stretch; padding: 6px 8px 0;
   }
-  body.edit-mode .deck-home { display: none; }
+  .deck-home.page-hidden { display: none; }
   .widget-grid { display: none; flex: 1; grid-template-columns: repeat(12, minmax(0, 1fr)); grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 14px; height: 100%; }
-  body.edit-mode .widget-grid { display: grid; }
+  .widget-grid.page-active { display: grid; }
+
+  /* Floating Android-Style Home Page Dots & Edit Mode Bar */
+  .edit-mode-bar {
+    display: none; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 8px 14px; margin-bottom: 10px; border-radius: 14px;
+    background: rgba(245, 158, 11, 0.14); border: 1px solid rgba(245, 158, 11, 0.55);
+    color: #f4f5f7; font-size: 12px; font-weight: 700;
+  }
+  body.edit-mode .edit-mode-bar { display: flex; }
+  .home-page-bar {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 6px 0 2px; flex-shrink: 0;
+  }
+  .page-dot-btn {
+    width: 26px; height: 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.18);
+    background: rgba(255,255,255,0.14); cursor: pointer; transition: all 0.18s; padding: 0;
+  }
+  .page-dot-btn.active { width: 34px; background: #f59e0b; border-color: #ffb020; }
+  .page-nav-btn {
+    padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(20,22,27,0.82); color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .page-nav-btn:hover { border-color: #f59e0b; color: #ffb020; }
 
   .deck-col { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
   .deck-sec-hdr {
@@ -741,8 +764,16 @@
     <div class="shade-handle" title="Swipe up to close"></div>
   </aside>
 
-  <!-- Obsidian Deck Side-by-Side Home View + Optional Draggable Widget Canvas -->
-  <main class="canvas-wrap">
+  <!-- Obsidian Deck Multi-Page Home View (Page 1: Deck, Page 2+: Resizable Widget Canvas) -->
+  <main class="canvas-wrap" id="homeCanvasWrap">
+    <div class="edit-mode-bar" id="editModeBar">
+      <span id="editModeLabel">Edit Home Mode &middot; Drag tiles/widgets to reorder &middot; Drag &#8690; to resize</span>
+      <div style="display:flex;gap:8px;align-items:center;">
+        <button class="pill-btn" style="padding:4px 10px;font-size:11px;" onclick="openWindow('widgets')">+ Add Widget</button>
+        <button class="pill-btn" style="padding:4px 10px;font-size:11px;" onclick="addHomePage()">+ New Page</button>
+        <button class="btn-primary" style="padding:5px 14px;font-size:12px;" onclick="saveAndExitEditMode()">Done &amp; Save</button>
+      </div>
+    </div>
     <section class="deck-home" id="deckHome" aria-label="PinhOS Obsidian Deck Home">
       <!-- Left Column: System Card -->
       <div class="deck-col">
@@ -850,7 +881,7 @@
         <div class="deck-sec-hdr">
           <span class="deck-sec-title">App Deck</span>
           <div style="display:flex;gap:6px;align-items:center;">
-            <button class="pill-btn" id="deckEditBtn" onclick="toggleEditMode()" style="padding:4px 10px;font-size:11px;">Edit Home</button>
+            <button class="pill-btn" id="deckEditBtn" onclick="document.body.classList.contains('edit-mode')?saveAndExitEditMode():toggleEditMode(true)" style="padding:4px 10px;font-size:11px;">Edit Home</button>
             <button class="pill-btn" onclick="openWindow('apps')" style="padding:4px 11px;font-size:11px;">All Apps &rarr;</button>
           </div>
         </div>
@@ -915,6 +946,7 @@
     </section>
 
     <div class="widget-grid" id="widgetGrid"></div>
+    <div class="home-page-bar" id="homePageBar" aria-label="Desktop Pages"></div>
   </main>
 
   <!-- Instant Keyboard Command Bar (Ctrl+K / /) -->
@@ -1187,20 +1219,74 @@ function updateDeckSparkline(cpuPct, memPct, diskMbs, netKbs) {
   }
 }
 
+let currentHomePage = 0;
+
 async function loadLayout() {
   const r = await fetch("/api/layout"); const d = await r.json();
   layout = d.layout || layout; allWallpapers = d.wallpapers || allWallpapers;
+  if (!layout.pages || layout.pages < 2) layout.pages = 2;
   if (layout.system_card) applyAppearanceTokens(layout.system_card);
-  applyWallpaper(layout.wallpaper); renderAppDeck(); renderWidgets();
+  applyWallpaper(layout.wallpaper); renderAppDeck(); renderWidgets(); setHomePage(currentHomePage);
 }
 async function persistLayout() {
+  layout.system_card = Object.assign({}, sysCardCfg);
   const r = await apiPost("/api/layout", { layout }); const d = await r.json();
   if (d.layout) layout = d.layout;
+  return d;
+}
+
+function renderHomePageDots() {
+  const bar = document.getElementById("homePageBar"); if (!bar) return;
+  const total = Math.max(2, Math.min(5, Number(layout.pages || 2)));
+  let html = `<button class="page-nav-btn" title="Previous Page" onclick="setHomePage((currentHomePage - 1 + ${total}) % ${total})">&lsaquo;</button>`;
+  for (let i = 0; i < total; i++) {
+    const lbl = i === 0 ? "Page 1: Obsidian Deck" : `Page ${i + 1}: Widgets`;
+    html += `<button class="page-dot-btn ${currentHomePage===i?"active":""}" title="${lbl}" onclick="setHomePage(${i})"></button>`;
+  }
+  if (total < 5) {
+    html += `<button class="page-nav-btn" title="Add New Desktop Page" onclick="addHomePage()">+ Page</button>`;
+  }
+  html += `<button class="page-nav-btn" title="Next Page" onclick="setHomePage((currentHomePage + 1) % ${total})">&rsaquo;</button>`;
+  bar.innerHTML = html;
+}
+
+function setHomePage(idx) {
+  const total = Math.max(2, Math.min(5, Number(layout.pages || 2)));
+  currentHomePage = Math.max(0, Math.min(total - 1, Number(idx || 0)));
+  const deckEl = document.getElementById("deckHome");
+  const gridEl = document.getElementById("widgetGrid");
+  if (deckEl) deckEl.classList.toggle("page-hidden", currentHomePage !== 0);
+  if (gridEl) gridEl.classList.toggle("page-active", currentHomePage >= 1);
+  const lbl = document.getElementById("editModeLabel");
+  if (lbl) lbl.textContent = currentHomePage === 0
+    ? "Edit Home (Page 1: Deck) · Drag tiles to reorder · Click × to unpin"
+    : `Edit Home (Page ${currentHomePage + 1}: Widgets) · Drag to reorder · Drag ⤡ to resize`;
+  renderHomePageDots();
+  if (currentHomePage >= 1) renderWidgets();
+}
+
+async function addHomePage() {
+  const cur = Math.max(2, Number(layout.pages || 2));
+  if (cur >= 5) { showToast("Maximum 5 desktop pages"); return; }
+  layout.pages = cur + 1;
+  await persistLayout();
+  setHomePage(layout.pages - 1);
+  showToast(`Added Desktop Page ${layout.pages}`);
 }
 
 function renderWidgets() {
   const grid = document.getElementById("widgetGrid");
-  grid.innerHTML = (layout.widgets || []).filter(w => w.enabled !== false).map(w => {
+  const pageIdx = Math.max(1, currentHomePage || 1);
+  const pageWidgets = (layout.widgets || []).filter(w => w.enabled !== false && Number(w.page || 1) === pageIdx);
+  if (!pageWidgets.length) {
+    grid.innerHTML = `<div style="grid-column:span 12;grid-row:span 6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;border:1.5px dashed rgba(245,158,11,0.35);border-radius:18px;background:rgba(14,16,21,0.55);">
+      <div style="font-size:16px;font-weight:700;color:#f4f5f7;">Desktop Page ${pageIdx + 1} is empty</div>
+      <div class="g-sub">Add live Clock, Weather, Telemetry, Notes, or Pinned App widgets to this page.</div>
+      <button class="btn-primary" onclick="openWindow('widgets')">+ Add Widget</button>
+    </div>`;
+    return;
+  }
+  grid.innerHTML = pageWidgets.map(w => {
     const style = `grid-column: span ${w.w}; grid-row: span ${w.h};`;
     let inner = "";
     if (w.type === "clock") {
@@ -1300,12 +1386,16 @@ async function cycleWidgetSize(wid) {
 }
 async function removeWidget(wid) { layout.widgets = layout.widgets.filter(x => x.id !== wid); renderWidgets(); await persistLayout(); }
 async function addWidget(type) {
-  layout.widgets.push({ id: "w_"+type+"_"+Date.now().toString(36), type, x: 0, y: 0, w: type==="telemetry"?6:4, h: type==="telemetry"||type==="notes"?4:2, enabled: true, config: {} });
-  renderWidgets(); await persistLayout(); closeWindow();
+  const targetPage = currentHomePage >= 1 ? currentHomePage : 1;
+  layout.widgets.push({ id: "w_"+type+"_"+Date.now().toString(36), type, x: 0, y: 0, w: type==="telemetry"?6:4, h: type==="telemetry"||type==="notes"?4:2, page: targetPage, enabled: true, config: {} });
+  await persistLayout();
+  closeWindow();
+  setHomePage(targetPage);
+  showToast(`Added ${type.replace("_"," ")} to Page ${targetPage + 1}`);
 }
 async function resetLayoutNow() {
   const r = await apiPost("/api/layout", { reset: true }); const d = await r.json();
-  if (d.layout) { layout = d.layout; applyWallpaper(layout.wallpaper); renderWidgets(); }
+  if (d.layout) { layout = d.layout; applyWallpaper(layout.wallpaper); renderAppDeck(); renderWidgets(); setHomePage(0); }
 }
 async function launchNativeOrWindow(target) {
   try { const r = await apiPost("/api/launch", { target }); const d = await r.json(); if (d.ok) return; } catch (e) {}
@@ -1313,7 +1403,18 @@ async function launchNativeOrWindow(target) {
 }
 
 function toggleQuickDrawer(force) { const el = document.getElementById("quickDrawer"); el.classList.toggle("open", typeof force === "boolean" ? force : undefined); }
-function toggleEditMode() { document.body.classList.toggle("edit-mode"); document.getElementById("qcEdit").classList.toggle("on", document.body.classList.contains("edit-mode")); }
+function toggleEditMode(force) {
+  const on = typeof force === "boolean" ? force : !document.body.classList.contains("edit-mode");
+  document.body.classList.toggle("edit-mode", on);
+  const qc = document.getElementById("qcEdit"); if (qc) qc.classList.toggle("on", on);
+  const eb = document.getElementById("deckEditBtn"); if (eb) eb.textContent = on ? "Done & Save" : "Edit Home";
+  setHomePage(currentHomePage);
+}
+async function saveAndExitEditMode() {
+  await persistLayout();
+  toggleEditMode(false);
+  showToast("Home layout saved");
+}
 async function toggleQuickFlag(key) {
   const cur = (lastTelem && lastTelem.quick_controls) || { wifi: true, ble: false, muted: false };
   const p = {}; p[key] = !cur[key]; await apiPost("/api/quick-controls", p); pollTelemetry();

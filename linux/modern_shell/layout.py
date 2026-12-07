@@ -196,8 +196,9 @@ def default_layout_copy():
         "wallpaper": DEFAULT_LAYOUT["wallpaper"],
         "cols": GRID_COLS,
         "rows": GRID_ROWS,
+        "pages": 2,
         "system_card": validate_system_card(DEFAULT_SYSTEM_CARD),
-        "widgets": [dict(w, config=dict(w.get("config", {}))) for w in DEFAULT_WIDGETS],
+        "widgets": [dict(w, page=1, config=dict(w.get("config", {}))) for w in DEFAULT_WIDGETS],
     }
 
 
@@ -219,8 +220,12 @@ def validate_widget(raw, idx=0):
     except Exception:
         x, y, w, h = 0, 0, 4, 2
     enabled = bool(raw.get("enabled", True))
+    try:
+        page = max(1, min(4, int(raw.get("page", 1))))
+    except Exception:
+        page = 1
     cfg = raw.get("config") if isinstance(raw.get("config"), dict) else {}
-    return {"id": wid, "type": wtype, "x": x, "y": y, "w": w, "h": h, "enabled": enabled, "config": dict(cfg)}
+    return {"id": wid, "type": wtype, "x": x, "y": y, "w": w, "h": h, "page": page, "enabled": enabled, "config": dict(cfg)}
 
 
 def validate_widget_layout(raw, deduplicate_singletons=True):
@@ -234,9 +239,13 @@ def validate_widget_layout(raw, deduplicate_singletons=True):
     if wp not in VALID_WALLPAPERS:
         wp = DEFAULT_LAYOUT["wallpaper"]
     sc = validate_system_card(raw.get("system_card"))
+    try:
+        pages = max(2, min(5, int(raw.get("pages", 2))))
+    except Exception:
+        pages = 2
     raw_widgets = raw.get("widgets")
     if not isinstance(raw_widgets, list):
-        return dict(default_layout_copy(), wallpaper=wp, system_card=sc)
+        return dict(default_layout_copy(), wallpaper=wp, pages=pages, system_card=sc)
     seen_ids = set()
     seen_singletons = set()
     clean = []
@@ -244,6 +253,8 @@ def validate_widget_layout(raw, deduplicate_singletons=True):
         v = validate_widget(item, idx=idx)
         if v is None:
             continue
+        if v["page"] >= pages:
+            v["page"] = pages - 1
         if deduplicate_singletons and v["type"] in SINGLETON_WIDGET_TYPES:
             if v["type"] in seen_singletons:
                 continue
@@ -257,6 +268,7 @@ def validate_widget_layout(raw, deduplicate_singletons=True):
         "wallpaper": wp,
         "cols": GRID_COLS,
         "rows": GRID_ROWS,
+        "pages": pages,
         "system_card": sc,
         "widgets": clean,
     }
