@@ -56,10 +56,13 @@ def run_applet_file(app_path):
     mod = importlib.util.module_from_spec(spec)
     try:
         spec.loader.exec_module(mod)
-        run_fn = getattr(mod, "run", None)
+        meta = getattr(mod, "APP_META", None)
+        entry_name = meta.get("entry", "main") if isinstance(meta, dict) else "main"
+        run_fn = getattr(mod, entry_name, None) or getattr(mod, "main", None) or getattr(mod, "run", None)
         if not callable(run_fn):
-            print(f"[PinhOS] Applet missing run(ctx): {abs_path}", file=sys.stderr)
+            print(f"[PinhOS] Applet missing {entry_name}(ctx): {abs_path}", file=sys.stderr)
             return 1
+        ctx.app_meta = meta if isinstance(meta, dict) else {}
         run_fn(ctx)
         return 0
     except KeyboardInterrupt:

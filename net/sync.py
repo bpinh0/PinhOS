@@ -346,6 +346,11 @@ def _normalize_catalog_item(raw, kind, repo, branch):
         min_sram = int(raw.get("min_sram", 16384 if k == "apps" else 0))
     except Exception:
         min_sram = 16384 if k == "apps" else 0
+    raw_targets = raw.get("targets")
+    if isinstance(raw_targets, (list, tuple)) and raw_targets:
+        targets = [str(t).strip().lower() for t in raw_targets if str(t).strip()]
+    else:
+        targets = ["all"]
     return {
         "type": "app" if k == "apps" else "theme",
         "id": item_id,
@@ -357,9 +362,23 @@ def _normalize_catalog_item(raw, kind, repo, branch):
         "description": str(raw.get("description") or "").strip(),
         "min_sram": min_sram,
         "ui_modes": ui_modes,
+        "targets": targets,
         "url": url,
         "sha256": str(raw.get("sha256") or "").strip().lower(),
     }
+
+
+def filter_catalog_for_board(items, board_id="picocalc", is_linux=False):
+    """Filter catalog items by APP_META/store_index targets so Linux-only apps never appear on MCUs."""
+    from core.sandbox import is_app_target_compatible
+    out = []
+    for it in (items or []):
+        if not isinstance(it, dict):
+            continue
+        if it.get("type") == "app" and not is_app_target_compatible(it, board_id=board_id, is_linux=is_linux):
+            continue
+        out.append(it)
+    return out
 
 
 def _cache_path(kind, root=PINHOS_ROOT):

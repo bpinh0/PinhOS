@@ -420,7 +420,9 @@ class ModernShellState:
         return self.get_weather(force=True)
 
     def get_store_catalog(self):
-        """Load open-source PinhOS community store_index.json and classify install state."""
+        """Load open-source PinhOS community store_index.json (v1/v2 items or legacy apps/themes) and filter by target platform."""
+        from core.sandbox import is_app_target_compatible
+
         raw = None
         for p in (os.path.join(self.storage_root, "store_index.json"), os.path.join(REPO_ROOT, "store_index.json")):
             if os.path.isfile(p):
@@ -431,16 +433,47 @@ class ModernShellState:
                 except Exception:
                     pass
         if not isinstance(raw, dict):
-            raw = {"apps": [], "themes": []}
+            raw = {"items": [], "apps": [], "themes": []}
 
-        installed_apps = {a["id"]: a for a in _discover_apps(REPO_ROOT, self.storage_root)}
+        installed_apps = {a["id"]: a for a in _discover_apps(REPO_ROOT, self.storage_root, board_id=self.board.id, is_linux=True)}
         installed_themes = set(self.theme_mgr.list_themes())
 
+        raw_apps = list(raw.get("apps") or [])
+        raw_themes = list(raw.get("themes") or [])
+        for it in (raw.get("items") or []):
+            if not isinstance(it, dict):
+                continue
+            itype = str(it.get("type") or "").strip().lower()
+            fn = str(it.get("filename") or "").strip()
+            if itype == "app":
+                aid = str(it.get("id") or (fn[:-3] if fn.endswith(".py") else fn)).strip()
+                if aid:
+                    ent = dict(it)
+                    ent["id"] = aid
+                    ent.setdefault("file", f"apps/{fn or (aid + '.py')}")
+                    raw_apps.append(ent)
+            elif itype == "theme":
+                tid = str(it.get("id") or (fn[:-5] if fn.endswith(".json") else fn)).strip()
+                if tid:
+                    ent = dict(it)
+                    ent["id"] = tid
+                    ent.setdefault("file", f"themes/{fn or (tid + '.json')}")
+                    raw_themes.append(ent)
+
         items = []
-        for entry in (raw.get("apps") or []):
+        seen_ids = set()
+        for entry in raw_apps:
             if not isinstance(entry, dict) or not entry.get("id"):
                 continue
             aid = str(entry["id"])
+            if ("app", aid) in seen_ids:
+                continue
+            if not is_app_target_compatible(entry, board_id=self.board.id, is_linux=True):
+                continue
+            seen_ids.add(("app", aid))
+            targets = list(entry.get("targets") or ["all"])
+            t_low = [str(x).lower() for x in targets]
+            plat_badge = "LINUX / MODERN" if ("all" not in t_low and any(x in t_low for x in ("linux", "uconsole", "modern"))) else "ALL PLATFORMS"
             inst = installed_apps.get(aid)
             st = "installed" if inst else "available"
             if inst and str(entry.get("version", "")) and str(inst.get("version", "")) != str(entry.get("version", "")):
@@ -453,12 +486,17 @@ class ModernShellState:
                 "category": str(entry.get("category") or "Tools"),
                 "description": str(entry.get("description") or ""),
                 "file": str(entry.get("file") or f"apps/{aid}.py"),
+                "targets": targets,
+                "platform_badge": plat_badge,
                 "status": st,
             })
-        for entry in (raw.get("themes") or []):
+        for entry in raw_themes:
             if not isinstance(entry, dict) or not entry.get("id"):
                 continue
             tid = str(entry["id"])
+            if ("theme", tid) in seen_ids:
+                continue
+            seen_ids.add(("theme", tid))
             items.append({
                 "id": tid,
                 "kind": "theme",
@@ -467,9 +505,11 @@ class ModernShellState:
                 "category": "Themes",
                 "description": str(entry.get("description") or "PinhOS theme"),
                 "file": str(entry.get("file") or f"themes/{tid}.json"),
+                "targets": list(entry.get("targets") or ["all"]),
+                "platform_badge": "ALL PLATFORMS",
                 "status": "installed" if tid in installed_themes else "available",
             })
-        return {"items": items, "source": "bpinh0/PinhOS (Open Source)"}
+        return {"items": items, "source": "bpinh0/PinhOS (Open Source)", "board": self.board.id}
 
     def store_install(self, item_id, kind="app"):
         """Install an app/theme from local repo or free GitHub raw URL into PINHOS_ROOT."""
