@@ -1097,7 +1097,10 @@
           <span>Shut Down</span>
         </button>
       </div>
-      <button class="pill-btn" style="justify-content:center;" onclick="closePowerDialog()">Cancel (ESC)</button>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button class="pill-btn" style="justify-content:center;" onclick="closePowerDialog();resetKbdUsbNow()">Reset Keyboard (STM32)</button>
+        <button class="pill-btn" style="justify-content:center;" onclick="closePowerDialog()">Cancel (ESC)</button>
+      </div>
     </div>
   </div>
 

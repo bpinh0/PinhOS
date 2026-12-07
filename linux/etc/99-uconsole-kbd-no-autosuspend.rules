@@ -1,4 +1,6 @@
 # ClockworkPi uConsole STM32F103 Keyboard & Trackball (USB ID 1eaf:0024)
-# Disable kernel USB autosuspend to prevent STM32 HID endpoint lockups on CM5.
+# Disable kernel USB autosuspend to prevent STM32 HID endpoint lockups on CM5,
+# and allow unprivileged PinhOS shell to trigger Maple 1EAF hardware reset on ttyACM0.
 ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="1eaf", ATTR{idProduct}=="0024", TEST=="power/control", ATTR{power/control}="on"
 ACTION=="add|change", SUBSYSTEM=="usb", ATTR{idVendor}=="1eaf", ATTR{idProduct}=="0024", TEST=="power/autosuspend", ATTR{power/autosuspend}="-1"
+ACTION=="add|change", SUBSYSTEM=="tty", ATTRS{idVendor}=="1eaf", ATTRS{idProduct}=="0024", MODE="0666"

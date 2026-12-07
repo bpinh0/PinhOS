@@ -235,19 +235,92 @@ def ensure_uconsole_kbd_awake(sys_usb_root="/sys/bus/usb/devices", storage_root=
     return False
 
 
-def reset_uconsole_kbd_usb(sys_usb_root="/sys/bus/usb/devices", storage_root=None):
-    """Attempt a clean USB re-enumeration of the uConsole STM32 (1eaf:0024) keyboard/trackball."""
+def maple_reset_stm32_tty(tty_path="/dev/ttyACM0", storage_root=None):
+    """
+    Trigger a true hardware NVIC reboot of the ClockworkPi uConsole STM32F103 (1eaf:0024)
+    using the exact Leaflabs Maple DTR/RTS + '1EAF' magic sequence (matching upload-reset.c).
+    Recovers a frozen built-in keyboard in ~3 seconds without shutting down the CM5.
+    """
+    if not tty_path or not os.path.exists(tty_path):
+        return {"ok": False, "error": f"{tty_path} not present"}
+    try:
+        import array
+        import fcntl
+        import termios
+    except Exception as exc:
+        return {"ok": False, "error": f"POSIX termios unavailable: {exc}"}
+
+    TIOCMGET = getattr(termios, "TIOCMGET", 0x5415)
+    TIOCMSET = getattr(termios, "TIOCMSET", 0x5418)
+    TIOCM_DTR = getattr(termios, "TIOCM_DTR", 0x002)
+    TIOCM_RTS = getattr(termios, "TIOCM_RTS", 0x004)
+
+    fd = None
+    old_attr = None
+    try:
+        fd = os.open(tty_path, os.O_RDWR | getattr(os, "O_NOCTTY", 0))
+        old_attr = termios.tcgetattr(fd)
+        attr = list(old_attr)
+        attr[2] |= termios.CLOCAL | getattr(termios, "CRTSCTS", 0)
+        attr[1] = 0
+        termios.tcflush(fd, termios.TCIOFLUSH)
+        termios.tcsetattr(fd, termios.TCSANOW, attr)
+
+        def _set_line(bit, level):
+            buf = array.array("i", [0])
+            fcntl.ioctl(fd, TIOCMGET, buf, True)
+            if level:
+                buf[0] |= bit
+            else:
+                buf[0] &= ~bit
+            fcntl.ioctl(fd, TIOCMSET, buf, True)
+
+        _set_line(TIOCM_RTS, False)
+        _set_line(TIOCM_DTR, False)
+        _set_line(TIOCM_DTR, True)
+        time.sleep(0.05)
+        _set_line(TIOCM_DTR, False)
+        _set_line(TIOCM_RTS, True)
+        _set_line(TIOCM_DTR, True)
+        time.sleep(0.05)
+        _set_line(TIOCM_DTR, False)
+        time.sleep(0.05)
+        os.write(fd, b"1EAF")
+        log_event("usb-wd", f"Triggered Maple 1EAF hardware reset on {tty_path}", level="WARNING", storage_root=storage_root)
+        return {"ok": True, "method": "maple_1eaf_reset", "device": tty_path}
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)}
+    finally:
+        if fd is not None:
+            if old_attr is not None:
+                try:
+                    termios.tcsetattr(fd, termios.TCSANOW, old_attr)
+                except Exception:
+                    pass
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+
+
+def reset_uconsole_kbd_usb(sys_usb_root="/sys/bus/usb/devices", tty_path="/dev/ttyACM0", storage_root=None):
+    """Attempt a clean hardware reset of the uConsole STM32 (1eaf:0024) keyboard/trackball."""
     import shutil
     import subprocess
 
+    # 1. Preferred: True STM32F103 hardware NVIC reboot via Maple 1EAF sequence on /dev/ttyACM0
+    maple_res = maple_reset_stm32_tty(tty_path=tty_path, storage_root=storage_root)
+    if maple_res.get("ok"):
+        return maple_res
+
     dev_dir = find_uconsole_kbd_usb_device(sys_usb_root=sys_usb_root)
     if not dev_dir:
-        return {"ok": False, "error": "uConsole STM32 (1eaf:0024) not found on USB bus"}
+        return {"ok": False, "error": maple_res.get("error") or "uConsole STM32 (1eaf:0024) not found on USB bus"}
 
     ensure_uconsole_kbd_awake(sys_usb_root=sys_usb_root, storage_root=storage_root)
     log_event("usb-wd", f"Resetting uConsole STM32 keyboard/trackball ({dev_dir})", level="WARNING", storage_root=storage_root)
 
-    # 1. Try sysfs authorized 0 -> 1 toggle
+    # 2. Fallback: sysfs authorized 0 -> 1 toggle
     auth_p = os.path.join(dev_dir, "authorized")
     try:
         if os.path.isfile(auth_p) and os.access(auth_p, os.W_OK):
@@ -260,7 +333,7 @@ def reset_uconsole_kbd_usb(sys_usb_root="/sys/bus/usb/devices", storage_root=Non
     except Exception:
         pass
 
-    # 2. Try sudo -n usbreset 1eaf:0024
+    # 3. Fallback: sudo -n usbreset 1eaf:0024
     if shutil.which("usbreset"):
         try:
             is_root = hasattr(os, "geteuid") and os.geteuid() == 0
@@ -271,4 +344,4 @@ def reset_uconsole_kbd_usb(sys_usb_root="/sys/bus/usb/devices", storage_root=Non
         except Exception:
             pass
 
-    return {"ok": False, "device": dev_dir, "error": "Reset requires root or udev power/control rule"}
+    return {"ok": False, "device": dev_dir, "error": maple_res.get("error") or "Reset requires ttyACM0 permission or udev rule"}
