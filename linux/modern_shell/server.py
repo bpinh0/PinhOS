@@ -172,7 +172,12 @@ def validate_launch_request(target, app_id=None, storage_root=None, which_fn=Non
         exe = parts[0] if os.path.isabs(parts[0]) and os.path.isfile(parts[0]) else finder(parts[0])
         if not exe:
             return False, f"Executable not found: {parts[0]}"
-        return True, [exe] + parts[1:]
+        argv = [exe] + parts[1:]
+        if match.get("terminal"):
+            foot_exe = finder("foot")
+            if foot_exe:
+                return True, [foot_exe, "-T", match.get("name") or aid] + argv
+        return True, argv
 
     if t == "applet":
         aid = str(app_id or "").strip()
