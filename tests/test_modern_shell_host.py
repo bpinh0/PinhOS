@@ -82,12 +82,16 @@ class TestLaunchAllowlistAndLayoutDeduplication(unittest.TestCase):
         self.assertTrue(ok_term)
         self.assertEqual(argv_term, ["/usr/bin/foot"])
 
+        from linux.modern_shell.sys_tools import MOBILE_USER_AGENT
         ok_br, argv_br = validate_launch_request("browser", which_fn=fake_which)
         self.assertTrue(ok_br)
         self.assertEqual(
             argv_br,
-            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"],
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", f"--user-agent={MOBILE_USER_AGENT}"],
         )
+        ok_br_desk, argv_br_desk = validate_launch_request("browser", which_fn=fake_which, mobile=False)
+        self.assertTrue(ok_br_desk)
+        self.assertNotIn(f"--user-agent={MOBILE_USER_AGENT}", argv_br_desk)
 
         ok_files, argv_files = validate_launch_request("files", storage_root="/tmp/pinhos", which_fn=fake_which)
         self.assertTrue(ok_files)
@@ -521,9 +525,10 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             which_fn=lambda b: "/usr/bin/chromium" if b == "chromium" else None,
         )
         self.assertTrue(ok_web)
+        from linux.modern_shell.sys_tools import MOBILE_USER_AGENT
         self.assertEqual(
             argv_web,
-            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", "https://pinhos.cloud/docs"],
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", f"--user-agent={MOBILE_USER_AGENT}", "https://pinhos.cloud/docs"],
         )
 
         for bad_u in ("javascript:alert(1)", "file:///etc/passwd", "http://example.com", "https://a.b/c d"):
@@ -633,6 +638,40 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         mcu_items = filter_catalog_for_board(raw_idx["items"], board_id="picocalc", is_linux=False)
         mcu_app_ids = {it["id"] for it in mcu_items if it.get("type") == "app"}
         self.assertEqual(mcu_app_ids, {"audio_player", "wifi_spectrum", "quick_calc", "matrix_deck", "hello_world"})
+
+    def test_multi_display_wlr_randr_and_pinned_apps_layout(self):
+        from linux.modern_shell.layout import validate_system_card
+        from linux.modern_shell.sys_tools import configure_displays, list_displays
+
+        sc = validate_system_card({
+            "pinned_apps": ["terminal", "youtube_app", "browser", "bad/id!"],
+            "browser_mobile_default": False,
+        })
+        self.assertEqual(sc["pinned_apps"], ["terminal", "youtube_app", "browser"])
+        self.assertFalse(sc["browser_mobile_default"])
+
+        fake_json = json.dumps([
+            {"name": "DSI-2", "description": "uConsole Panel", "enabled": True, "scale": 1.0, "position": {"x": 0, "y": 0}, "modes": [{"width": 1280, "height": 720, "current": True}]},
+            {"name": "HDMI-A-1", "description": "External 1080p", "enabled": True, "scale": 1.0, "position": {"x": 1280, "y": 0}, "modes": [{"width": 1920, "height": 1080, "current": True}]},
+        ])
+        calls = []
+        def fake_runner(argv, timeout=8):
+            calls.append(argv)
+            if "--json" in argv:
+                return 0, fake_json, ""
+            return 0, "", ""
+
+        info = list_displays(runner=fake_runner)
+        self.assertTrue(info["ok"])
+        self.assertTrue(info["multi"])
+        self.assertEqual(len(info["outputs"]), 2)
+
+        res = configure_displays(mode="extend_right", primary="DSI-2", secondary="HDMI-A-1", runner=fake_runner)
+        self.assertTrue(res["ok"])
+        self.assertIn("1280,0", res["argv"])
+
+        bad = configure_displays(mode="extend_right", primary="DSI-2;rm -rf /", runner=fake_runner)
+        self.assertFalse(bad["ok"])
 
 
 if __name__ == "__main__":
