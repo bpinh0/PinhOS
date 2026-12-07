@@ -181,3 +181,94 @@ class ShellWatchdog:
     def _run(self):
         while self._stop_ev is not None and not self._stop_ev.wait(self.poll_interval_s):
             self.check_once()
+            try:
+                ensure_uconsole_kbd_awake(storage_root=self.storage_root)
+            except Exception:
+                pass
+
+
+# ---------------------------------------------------------------------------
+# ClockworkPi uConsole STM32F103 Keyboard & Trackball (1eaf:0024) USB Guard
+# ---------------------------------------------------------------------------
+def find_uconsole_kbd_usb_device(sys_usb_root="/sys/bus/usb/devices"):
+    """Return sysfs directory path for ClockworkPi uConsole STM32 (1eaf:0024), or None."""
+    if not os.path.isdir(sys_usb_root):
+        return None
+    try:
+        for entry in sorted(os.listdir(sys_usb_root)):
+            dev_dir = os.path.join(sys_usb_root, entry)
+            vid_p = os.path.join(dev_dir, "idVendor")
+            pid_p = os.path.join(dev_dir, "idProduct")
+            if not (os.path.isfile(vid_p) and os.path.isfile(pid_p)):
+                continue
+            try:
+                with open(vid_p, "r", encoding="utf-8") as f:
+                    vid = f.read().strip().lower()
+                with open(pid_p, "r", encoding="utf-8") as f:
+                    pid = f.read().strip().lower()
+                if vid == "1eaf" and pid == "0024":
+                    return dev_dir
+            except Exception:
+                continue
+    except Exception:
+        pass
+    return None
+
+
+def ensure_uconsole_kbd_awake(sys_usb_root="/sys/bus/usb/devices", storage_root=None):
+    """Ensure power/control stays 'on' for uConsole STM32 (1eaf:0024) so USB autosuspend never wedges it."""
+    dev_dir = find_uconsole_kbd_usb_device(sys_usb_root=sys_usb_root)
+    if not dev_dir:
+        return False
+    ctrl_p = os.path.join(dev_dir, "power", "control")
+    try:
+        if os.path.isfile(ctrl_p):
+            with open(ctrl_p, "r", encoding="utf-8") as f:
+                cur = f.read().strip().lower()
+            if cur != "on":
+                with open(ctrl_p, "w", encoding="utf-8") as f:
+                    f.write("on\n")
+                log_event("usb-wd", f"Forced power/control=on for uConsole STM32 ({dev_dir})", storage_root=storage_root)
+                return True
+    except Exception:
+        pass
+    return False
+
+
+def reset_uconsole_kbd_usb(sys_usb_root="/sys/bus/usb/devices", storage_root=None):
+    """Attempt a clean USB re-enumeration of the uConsole STM32 (1eaf:0024) keyboard/trackball."""
+    import shutil
+    import subprocess
+
+    dev_dir = find_uconsole_kbd_usb_device(sys_usb_root=sys_usb_root)
+    if not dev_dir:
+        return {"ok": False, "error": "uConsole STM32 (1eaf:0024) not found on USB bus"}
+
+    ensure_uconsole_kbd_awake(sys_usb_root=sys_usb_root, storage_root=storage_root)
+    log_event("usb-wd", f"Resetting uConsole STM32 keyboard/trackball ({dev_dir})", level="WARNING", storage_root=storage_root)
+
+    # 1. Try sysfs authorized 0 -> 1 toggle
+    auth_p = os.path.join(dev_dir, "authorized")
+    try:
+        if os.path.isfile(auth_p) and os.access(auth_p, os.W_OK):
+            with open(auth_p, "w", encoding="utf-8") as f:
+                f.write("0\n")
+            time.sleep(0.25)
+            with open(auth_p, "w", encoding="utf-8") as f:
+                f.write("1\n")
+            return {"ok": True, "method": "sysfs_authorized", "device": dev_dir}
+    except Exception:
+        pass
+
+    # 2. Try sudo -n usbreset 1eaf:0024
+    if shutil.which("usbreset"):
+        try:
+            is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+            argv = ["usbreset", "1eaf:0024"] if is_root else ["sudo", "-n", "usbreset", "1eaf:0024"]
+            cp = subprocess.run(argv, capture_output=True, text=True, timeout=6)
+            if cp.returncode == 0:
+                return {"ok": True, "method": "usbreset", "device": dev_dir}
+        except Exception:
+            pass
+
+    return {"ok": False, "device": dev_dir, "error": "Reset requires root or udev power/control rule"}

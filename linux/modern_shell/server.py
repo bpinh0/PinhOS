@@ -42,7 +42,7 @@ from linux.modern_shell.layout import (
     save_widget_layout,
     validate_system_card,
 )
-from linux.modern_shell.diagnostics import log_event, read_recent_logs
+from linux.modern_shell.diagnostics import log_event, read_recent_logs, reset_uconsole_kbd_usb
 from linux.modern_shell.weather import OpenMeteoClient
 from linux.modern_shell.sys_tools import (
     IoRateTracker,
@@ -1627,6 +1627,11 @@ def make_handler(state):
                     storage_root=state.storage_root,
                 )
                 self._send_json(200, {"ok": True})
+                return
+
+            if route == "/api/system/reset-kbd":
+                res = reset_uconsole_kbd_usb(storage_root=state.storage_root)
+                self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if route == "/api/ssh/toggle":

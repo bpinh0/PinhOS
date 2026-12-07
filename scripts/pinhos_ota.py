@@ -296,6 +296,20 @@ class LinuxOtaManager:
                 os.chmod(p, 0o755)
             except Exception:
                 pass
+        # Install uConsole STM32 keyboard/trackball no-autosuspend udev rule when running as root
+        if (not self.dry_run) and hasattr(os, "geteuid") and os.geteuid() == 0:
+            src_rule = os.path.join(opt_root, "linux", "etc", "99-uconsole-kbd-no-autosuspend.rules")
+            dst_dir = "/etc/udev/rules.d"
+            if os.path.isfile(src_rule) and os.path.isdir(dst_dir):
+                try:
+                    dst_rule = os.path.join(dst_dir, "99-uconsole-kbd-no-autosuspend.rules")
+                    shutil.copy2(src_rule, dst_rule)
+                    os.chmod(dst_rule, 0o644)
+                    if shutil.which("udevadm"):
+                        subprocess.run(["udevadm", "control", "--reload-rules"], timeout=5)
+                        subprocess.run(["udevadm", "trigger", "--subsystem-match=usb"], timeout=5)
+                except Exception:
+                    pass
         return targets
 
     def _verify_health(self):

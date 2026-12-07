@@ -2860,6 +2860,7 @@ async function renderSettingsView() {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
           <button class="btn-primary" onclick="loadSystemLogsNow()">Load / Refresh Logs</button>
+          <button class="pill-btn" onclick="resetKbdUsbNow()">Reset Keyboard / Trackball USB</button>
           <span class="g-sub" id="sysLogPath">PINHOS_ROOT/logs/pinhos_modern.log</span>
         </div>
         <pre class="term-out" id="sysLogOut" style="max-height:220px;font-size:11px;">Click "Load / Refresh Logs" to inspect recent shell, WebKit &amp; watchdog events.</pre>
@@ -4167,6 +4168,11 @@ async function loadSystemLogsNow() {
   if (pEl && d.path) pEl.textContent = d.path;
   if (out) out.textContent = (d.lines && d.lines.length) ? d.lines.join("\n") : "(Log file is empty)";
   if (out) out.scrollTop = out.scrollHeight;
+}
+async function resetKbdUsbNow() {
+  const r = await apiPost("/api/system/reset-kbd", {});
+  const d = await r.json().catch(() => ({}));
+  showToast(d.ok ? `uConsole STM32 USB reset (${d.method})` : (d.error || "USB reset unavailable"));
 }
 
 /* Forward uncaught UI JS errors & promise rejections to persistent backend log */
