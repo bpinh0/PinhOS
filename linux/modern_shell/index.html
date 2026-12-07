@@ -1549,7 +1549,7 @@ function renderBrowserWindow() {
       <div class="term-in-row">
         <input class="cfg-in" id="brUrlIn" placeholder="Enter https:// URL or search query..." onkeydown="if(event.key==='Enter')launchBrowserUrl()" />
         <button class="btn-primary" onclick="launchBrowserUrl()">Open</button>
-        <button class="pill-btn" onclick="launchBrowserUrl('https://duckduckgo.com/')">Chromium</button>
+        <button class="pill-btn" onclick="launchFullBrowser()">Open Chromium</button>
       </div>
       <div class="g-sub" id="brMsg">Launches in native Wayland Chromium (or mpv for YouTube watch/shorts URLs).</div>
     </div>
@@ -1564,6 +1564,18 @@ function renderBrowserWindow() {
       </div>
     </div>`;
   const inp = document.getElementById("brUrlIn"); if (inp) inp.focus();
+}
+
+async function launchFullBrowser() {
+  closeWindow();
+  const r = await apiPost("/api/launch", { target: "browser" });
+  const d = await r.json();
+  if (d.ok) {
+    showToast("Launched Web Browser");
+  } else {
+    showToast(d.error || "Install Chromium: sudo apt install -y chromium");
+    openWindow("browser");
+  }
 }
 
 async function launchUserApp(appId) {

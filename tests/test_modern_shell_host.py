@@ -76,11 +76,18 @@ class TestWebKitSecurityPolicies(unittest.TestCase):
 
 class TestLaunchAllowlistAndLayoutDeduplication(unittest.TestCase):
     def test_launch_allowlist_and_shell_injection_blocking(self):
-        fake_which = lambda name: f"/usr/bin/{name}" if name in ("foot", "pcmanfm", "python3") else None
+        fake_which = lambda name: f"/usr/bin/{name}" if name in ("foot", "pcmanfm", "python3", "chromium") else None
 
         ok_term, argv_term = validate_launch_request("terminal", which_fn=fake_which)
         self.assertTrue(ok_term)
         self.assertEqual(argv_term, ["/usr/bin/foot"])
+
+        ok_br, argv_br = validate_launch_request("browser", which_fn=fake_which)
+        self.assertTrue(ok_br)
+        self.assertEqual(
+            argv_br,
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"],
+        )
 
         ok_files, argv_files = validate_launch_request("files", storage_root="/tmp/pinhos", which_fn=fake_which)
         self.assertTrue(ok_files)
@@ -514,7 +521,10 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             which_fn=lambda b: "/usr/bin/chromium" if b == "chromium" else None,
         )
         self.assertTrue(ok_web)
-        self.assertEqual(argv_web, ["/usr/bin/chromium", "--ozone-platform-hint=auto", "--app=https://pinhos.cloud/docs"])
+        self.assertEqual(
+            argv_web,
+            ["/usr/bin/chromium", "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", "https://pinhos.cloud/docs"],
+        )
 
         for bad_u in ("javascript:alert(1)", "file:///etc/passwd", "http://example.com", "https://a.b/c d"):
             ok_b, _ = validate_open_url(bad_u, which_fn=lambda b: "/usr/bin/chromium")
