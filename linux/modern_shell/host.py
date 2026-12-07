@@ -163,6 +163,7 @@ class ModernWebKitHost:
         self.bound_port = None
         self._srv_thread = None
         self._osd = None
+        self._watchdog = None
 
     def start_backend(self):
         from linux.modern_shell.server import ModernShellState, create_server
@@ -183,6 +184,12 @@ class ModernWebKitHost:
         return self.bound_port
 
     def stop_backend(self):
+        if self._watchdog is not None:
+            try:
+                self._watchdog.stop()
+            except Exception:
+                pass
+            self._watchdog = None
         if self._osd is not None:
             try:
                 self._osd.stop()
@@ -304,9 +311,22 @@ class ModernWebKitHost:
                 except Exception:
                     pass
 
+        def _on_web_process_terminated(_wv, reason):
+            try:
+                from gi.repository import GLib
+                from linux.modern_shell.diagnostics import log_event
+                log_event("webkit", f"Web process terminated (reason={reason}) — auto-reloading shell", level="ERROR", storage_root=self.state.storage_root)
+                GLib.timeout_add(400, lambda: (webview.load_uri(url), False)[1])
+            except Exception:
+                pass
+
         webview.connect("context-menu", _on_context_menu)
         webview.connect("decide-policy", _on_decide_policy)
         webview.connect("load-changed", _on_load_changed)
+        try:
+            webview.connect("web-process-terminated", _on_web_process_terminated)
+        except Exception:
+            pass
         win.connect("key-press-event", _on_key_press)
         win.connect("destroy", _on_destroy)
 
@@ -328,9 +348,42 @@ class ModernWebKitHost:
         try:
             from gi.repository import GLib
             self.state.on_power_dialog_open = lambda: GLib.idle_add(win.present)
+            self.state.on_lock_requested = lambda: GLib.idle_add(win.present)
             self.state.start_power_monitor()
         except Exception:
             pass
+
+        # Start self-healing UI/WebKit heartbeat watchdog (auto-recovers freezes & crashes)
+        if not self.dev_mode:
+            try:
+                from gi.repository import GLib
+                from linux.modern_shell.diagnostics import ShellWatchdog
+
+                def _soft_recover():
+                    try:
+                        webview.load_uri(url)
+                        win.present()
+                        webview.grab_focus()
+                    except Exception:
+                        pass
+                    return False
+
+                def _hard_recover():
+                    os._exit(2)
+
+                self._watchdog = ShellWatchdog(
+                    soft_timeout_s=25.0,
+                    hard_timeout_s=55.0,
+                    poll_interval_s=5.0,
+                    on_soft_recover=lambda: GLib.idle_add(_soft_recover),
+                    on_hard_recover=_hard_recover,
+                    is_paused_fn=lambda: bool(self.state and self.state.screen_asleep),
+                    storage_root=self.state.storage_root,
+                )
+                self.state.watchdog = self._watchdog
+                self._watchdog.start()
+            except Exception:
+                self._watchdog = None
 
         print(
             f"[PinhOS MODERN WebKitGTK {webkit_ver}] {url} "

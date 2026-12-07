@@ -126,7 +126,7 @@ def parse_osd_message(raw):
     if not isinstance(data, dict):
         return None
     kind = str(data.get("kind", "")).strip().lower()
-    if kind not in ("volume", "brightness"):
+    if kind not in ("volume", "brightness", "lock"):
         return None
     val = data.get("value", None)
     if val is not None:
@@ -408,6 +408,13 @@ class ModernOsdOverlay:
         return True
 
     def _handle_trigger(self, kind, value=None, muted=None):
+        if kind == "lock":
+            if self.state is not None and hasattr(self.state, "trigger_lock_screen"):
+                try:
+                    self.state.trigger_lock_screen()
+                except Exception:
+                    pass
+            return
         if kind == "volume":
             if value is None or muted is None:
                 try:

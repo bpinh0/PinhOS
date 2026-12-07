@@ -42,6 +42,7 @@ from linux.modern_shell.layout import (
     save_widget_layout,
     validate_system_card,
 )
+from linux.modern_shell.diagnostics import log_event, read_recent_logs
 from linux.modern_shell.weather import OpenMeteoClient
 from linux.modern_shell.sys_tools import (
     IoRateTracker,
@@ -252,9 +253,12 @@ class ModernShellState:
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
         self._pre_dim_brightness = self._saved_brightness
         self.on_power_dialog_open = None
+        self.on_lock_requested = None
+        self.watchdog = None
         self._pwr_monitor = None
         self._last_pwr_toggle_ts = 0.0
         self._last_sleep_change_ts = 0.0
+        log_event("server", f"ModernShellState initialized (root={self.storage_root})", storage_root=self.storage_root)
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
             on_short_press=self._on_power_short_press,
@@ -310,6 +314,11 @@ class ModernShellState:
         if aud.get("ok"):
             self.quick_state["volume"] = int(aud["volume"])
             self.quick_state["muted"] = bool(aud["muted"])
+        if self.watchdog is not None:
+            try:
+                self.watchdog.beat()
+            except Exception:
+                pass
         now_mono = time.monotonic()
         if (now_mono - self._radio_cache_ts) >= 5.0:
             self._radio_cache_ts = now_mono
@@ -368,7 +377,9 @@ class ModernShellState:
             "sleep_inhibited": bool(self.is_sleep_inhibited()),
             "keep_awake": bool(self.manual_keep_awake),
             "power_dialog_open": bool(self.power_dialog_open),
+            "session_locked": bool(self._auth_data.get("password_hash") and self.session_locked),
             "hw_power_monitor": bool(self._pwr_monitor is not None and self._pwr_monitor.is_running),
+            "watchdog": self.watchdog.status() if self.watchdog is not None else {"healthy": True, "last_beat_age_s": 0.0, "soft_recoveries": 0, "hard_recoveries": 0},
             "wifi_signal": dict(self._wifi_sig_cache),
             "bluetooth": dict(self._bt_cache),
             "has_physical_keyboard": bool(detect_physical_keyboard().get("has_keyboard", True)),
@@ -525,6 +536,23 @@ class ModernShellState:
             except Exception:
                 pass
             self._pwr_monitor = None
+
+    def trigger_lock_screen(self):
+        """Lock session (if password configured) or turn screen off immediately (Fn+Esc shortcut)."""
+        has_pw = bool(self._auth_data.get("password_hash"))
+        log_event("power", f"Lock screen triggered (has_password={has_pw})", storage_root=self.storage_root)
+        if has_pw:
+            self.session_locked = True
+            if self.screen_asleep:
+                self.set_screen_sleep(False)
+            if callable(self.on_lock_requested):
+                try:
+                    self.on_lock_requested()
+                except Exception:
+                    pass
+            return {"ok": True, "locked": True}
+        self.set_screen_sleep(True, force=True)
+        return {"ok": True, "locked": False, "screen_asleep": True}
 
     def set_power_dialog(self, is_open):
         self.power_dialog_open = bool(is_open)
@@ -1290,6 +1318,13 @@ def make_handler(state):
                 self._send_json(200, state.get_app_details(aid, source=src, pkg=pkg))
                 return
 
+            if route == "/api/logs":
+                n = int((qs.get("lines") or ["120"])[0] or 120)
+                res = read_recent_logs(storage_root=state.storage_root, lines=n)
+                res["watchdog"] = state.watchdog.status() if state.watchdog is not None else {"healthy": True, "soft_recoveries": 0, "hard_recoveries": 0}
+                self._send_json(200, res)
+                return
+
             if route == "/api/themes":
                 themes = []
                 for tid in state.theme_mgr.list_themes():
@@ -1575,6 +1610,22 @@ def make_handler(state):
 
             if route == "/api/app-usage":
                 state.record_app_usage(body.get("id"))
+                self._send_json(200, {"ok": True})
+                return
+
+            if route == "/api/heartbeat":
+                if state.watchdog is not None:
+                    state.watchdog.beat()
+                self._send_json(200, {"ok": True})
+                return
+
+            if route == "/api/logs/client":
+                log_event(
+                    body.get("component") or "ui",
+                    body.get("message") or "",
+                    level=body.get("level") or "ERROR",
+                    storage_root=state.storage_root,
+                )
                 self._send_json(200, {"ok": True})
                 return
 

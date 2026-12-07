@@ -17,6 +17,18 @@
     <windowRule title="PinhOS MODERN*">
       <action name="SetDecorations" decorations="none" />
     </windowRule>
+    <!-- Open all native / Debian / terminal / browser apps maximized (fullscreen) by default -->
+    <windowRule identifier="*" matchOnce="yes">
+      <action name="If">
+        <query title="PinhOS*" />
+        <then>
+          <action name="None" />
+        </then>
+        <else>
+          <action name="Maximize" />
+        </else>
+      </action>
+    </windowRule>
   </windowRules>
 
   <keyboard>
@@ -37,9 +49,26 @@
         </else>
       </action>
     </keybind>
-    <!-- Quick native terminal shortcut (Super+Return) -->
+    <!-- Quick native terminal shortcuts: uConsole Fn+Alt (CMD/Menu) & Super+Return -->
     <keybind key="W-Return">
       <action name="Execute" command="foot" />
+    </keybind>
+    <keybind key="Menu">
+      <action name="Execute" command="foot" />
+    </keybind>
+    <keybind key="XF86Terminal">
+      <action name="Execute" command="foot" />
+    </keybind>
+    <!-- Lock screen shortcuts: uConsole Fn+Esc (Padlock / XF86ScreenSaver) & Super+L -->
+    <keybind key="XF86ScreenSaver">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh lock" />
+    </keybind>
+    <keybind key="W-l">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh lock" />
+    </keybind>
+    <!-- Emergency shell recovery shortcut (Ctrl+Alt+Backspace) -->
+    <keybind key="C-A-BackSpace">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh recover" />
     </keybind>
     <!-- uConsole hardware audio & brightness media keys (work globally even in fullscreen apps) -->
     <!-- uConsole STM32 firmware emits: Vol = XF86AudioLowerVolume, Shift+Vol = S-XF86AudioLowerVolume, Fn+Vol = XF86AudioRaiseVolume -->
