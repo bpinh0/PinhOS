@@ -49,6 +49,7 @@ from linux.modern_shell.sys_tools import (
     SerialConsoleManager,
     add_ssh_key,
     capture_screenshot,
+    detect_physical_keyboard,
     lint_sideloaded_app,
     open_url_safe,
     remove_ssh_key,
@@ -185,7 +186,12 @@ class ModernShellState:
         self.serial_mgr = SerialConsoleManager()
         self.screen_asleep = False
         self.power_dialog_open = False
-        self.session_locked = bool(self.cfg.get("auth_enabled", False) and self.cfg.get("auth_hash", ""))
+        self.auth_path = os.path.join(self.storage_root, "auth.json")
+        self._now_fn = time.monotonic
+        self._auth_fail_count = 0
+        self._auth_lockout_until = 0.0
+        self._auth_data = self._load_auth()
+        self.session_locked = bool(self._auth_data.get("enabled") and self._auth_data.get("password_hash"))
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
@@ -274,6 +280,8 @@ class ModernShellState:
             "system_card": self.layout.get("system_card", validate_system_card(None)),
             "screen_asleep": bool(self.screen_asleep),
             "power_dialog_open": bool(self.power_dialog_open),
+            "has_physical_keyboard": bool(detect_physical_keyboard().get("has_keyboard", True)),
+            "ota_channel": str(self.cfg.get("ota_channel", "stable") or "stable").lower(),
         }
 
     def get_layout(self):
@@ -499,19 +507,38 @@ class ModernShellState:
         return {"ok": False, "error": "Package not installed in user storage"}
 
     def get_ota_status(self):
+        ch = str(self.cfg.get("ota_channel", "stable") or "stable").strip().lower()
+        if ch not in ("stable", "beta"):
+            ch = "stable"
         try:
             from scripts.pinhos_ota import LinuxOtaManager
             st = LinuxOtaManager(dry_run=True).status()
             if not st.get("installed_version") or st.get("installed_version") == "0.0.0":
                 st["installed_version"] = self.manifest.get("version", "1.1.0")
+            st["channel"] = ch
             return st
         except Exception as exc:
-            return {"installed_version": self.manifest.get("version", "1.1.0"), "error": str(exc)}
+            return {"installed_version": self.manifest.get("version", "1.1.0"), "channel": ch, "error": str(exc)}
 
-    def check_ota_update(self):
+    def set_ota_channel(self, channel):
+        ch = str(channel or "stable").strip().lower()
+        if ch not in ("stable", "beta"):
+            return {"ok": False, "error": "Channel must be 'stable' or 'beta'"}
+        self.cfg.set("ota_channel", ch, save_now=True, board=self.board)
         try:
             from scripts.pinhos_ota import LinuxOtaManager
-            return LinuxOtaManager(dry_run=True).check()
+            LinuxOtaManager(dry_run=True).set_channel(ch)
+        except Exception:
+            pass
+        return {"ok": True, "channel": ch}
+
+    def check_ota_update(self):
+        ch = str(self.cfg.get("ota_channel", "stable") or "stable").strip().lower()
+        if ch not in ("stable", "beta"):
+            ch = "stable"
+        try:
+            from scripts.pinhos_ota import LinuxOtaManager
+            return LinuxOtaManager(dry_run=True).check(channel=ch)
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -585,6 +612,43 @@ class ModernShellState:
             },
         }
 
+    def _load_auth(self):
+        """Load MODERN local auth credentials from dedicated auth.json (never stored in config.json)."""
+        data = {"enabled": False, "username": "pinhos", "password_hash": ""}
+        if os.path.isfile(self.auth_path):
+            try:
+                with open(self.auth_path, "r", encoding="utf-8") as f:
+                    loaded = json.load(f)
+                if isinstance(loaded, dict):
+                    data["enabled"] = bool(loaded.get("enabled", False))
+                    data["username"] = str(loaded.get("username") or "pinhos").strip() or "pinhos"
+                    data["password_hash"] = str(loaded.get("password_hash") or "")
+                    return data
+            except Exception:
+                pass
+        # Migrate legacy auth fields from config.json if present
+        legacy_hash = str(self.cfg.data.pop("auth_hash", "") or "")
+        legacy_enabled = bool(self.cfg.data.pop("auth_enabled", False))
+        legacy_user = str(self.cfg.data.pop("auth_user", "") or "pinhos").strip() or "pinhos"
+        if legacy_hash:
+            data = {"enabled": legacy_enabled, "username": legacy_user, "password_hash": legacy_hash}
+            self._save_auth(data)
+            self.cfg.save()
+        return data
+
+    def _save_auth(self, data):
+        os.makedirs(os.path.dirname(self.auth_path), exist_ok=True)
+        tmp = self.auth_path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+            f.flush()
+        os.replace(tmp, self.auth_path)
+        try:
+            os.chmod(self.auth_path, 0o600)
+        except Exception:
+            pass
+
     def _hash_pinhos_password(self, password, salt_hex=None):
         salt = bytes.fromhex(salt_hex) if salt_hex else secrets.token_bytes(16)
         dk = hashlib.pbkdf2_hmac("sha256", str(password).encode("utf-8"), salt, 100000)
@@ -604,40 +668,79 @@ class ModernShellState:
             return False
 
     def get_auth_status(self):
-        enabled = bool(self.cfg.get("auth_enabled", False) and self.cfg.get("auth_hash", ""))
+        has_pw = bool(self._auth_data.get("password_hash"))
+        enabled = bool(self._auth_data.get("enabled") and has_pw)
         return {
             "ok": True,
             "enabled": enabled,
-            "locked": bool(enabled and self.session_locked),
-            "username": str(self.cfg.get("auth_user") or "pinhos"),
+            "has_password": has_pw,
+            "locked": bool(has_pw and self.session_locked),
+            "username": str(self._auth_data.get("username") or "pinhos"),
             "hostname": socket.gethostname() or "pinhos-uconsole",
         }
 
     def configure_auth(self, enabled, username="pinhos", password=""):
         want = bool(enabled)
-        user = str(username or self.cfg.get("auth_user") or "pinhos").strip() or "pinhos"
-        self.cfg.set("auth_user", user, save_now=False, board=self.board)
-        if want:
-            pw = str(password or "")
-            if pw:
-                self.cfg.set("auth_hash", self._hash_pinhos_password(pw), save_now=False, board=self.board)
-            elif not self.cfg.get("auth_hash"):
-                return {"ok": False, "error": "Password required to enable login screen"}
-            self.cfg.set("auth_enabled", True, save_now=True, board=self.board)
-        else:
-            self.cfg.set("auth_enabled", False, save_now=True, board=self.board)
+        user = str(username or self._auth_data.get("username") or "pinhos").strip() or "pinhos"
+        cur_hash = str(self._auth_data.get("password_hash") or "")
+        pw = str(password or "")
+        if pw:
+            cur_hash = self._hash_pinhos_password(pw)
+        if want and not cur_hash:
+            return {"ok": False, "error": "Password required to enable login screen"}
+        self._auth_data = {
+            "enabled": want,
+            "username": user,
+            "password_hash": cur_hash,
+        }
+        self._save_auth(self._auth_data)
+        if not want:
             self.session_locked = False
         return self.get_auth_status()
 
+    def lock_session(self):
+        if not self._auth_data.get("password_hash"):
+            return {"ok": False, "error": "Set a login password in Settings first"}
+        self.session_locked = True
+        return self.get_auth_status()
+
     def unlock_session(self, password):
-        stored = str(self.cfg.get("auth_hash") or "")
-        if not stored or not self.cfg.get("auth_enabled", False):
+        stored = str(self._auth_data.get("password_hash") or "")
+        if not stored:
             self.session_locked = False
+            self._auth_fail_count = 0
             return {"ok": True, "locked": False}
+        now = float(self._now_fn())
+        if now < self._auth_lockout_until:
+            wait_s = max(1, int(self._auth_lockout_until - now + 0.99))
+            return {
+                "ok": False,
+                "locked": True,
+                "throttled": True,
+                "retry_after_s": wait_s,
+                "error": f"Too many attempts — wait {wait_s}s",
+            }
         if self._verify_pinhos_password(password, stored):
             self.session_locked = False
+            self._auth_fail_count = 0
+            self._auth_lockout_until = 0.0
             return {"ok": True, "locked": False}
-        return {"ok": False, "locked": True, "error": "Incorrect password"}
+        self._auth_fail_count += 1
+        backoff = 0
+        if self._auth_fail_count >= 7:
+            backoff = 15
+        elif self._auth_fail_count >= 5:
+            backoff = 5
+        elif self._auth_fail_count >= 3:
+            backoff = 2
+        if backoff > 0:
+            self._auth_lockout_until = now + backoff
+        return {
+            "ok": False,
+            "locked": True,
+            "retry_after_s": backoff,
+            "error": f"Incorrect password (wait {backoff}s)" if backoff > 0 else "Incorrect password",
+        }
 
     def complete_firstboot(self, body):
         """Persist graphical First-Boot Wizard settings cleanly via FirstBootWizard."""
@@ -852,7 +955,8 @@ def make_handler(state):
                 return
 
             if route == "/api/config":
-                self._send_json(200, {"config": dict(state.cfg.data), "supported_ui_modes": list(state.board.supported_ui_modes())})
+                safe_cfg = {k: v for k, v in state.cfg.data.items() if "hash" not in k.lower() and "password" not in k.lower()}
+                self._send_json(200, {"config": safe_cfg, "supported_ui_modes": list(state.board.supported_ui_modes())})
                 return
 
             if route == "/api/notes":
@@ -1034,6 +1138,11 @@ def make_handler(state):
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
+            if route == "/api/ota/channel":
+                res = state.set_ota_channel(body.get("channel", "stable"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
             if route == "/api/ota/check":
                 res = state.check_ota_update()
                 self._send_json(200 if res.get("ok") else 502, res)
@@ -1203,13 +1312,13 @@ def make_handler(state):
 
             if route == "/api/auth/unlock":
                 res = state.unlock_session(body.get("password", ""))
-                self._send_json(200 if res.get("ok") else 401, res)
+                code = 200 if res.get("ok") else (429 if res.get("throttled") else 401)
+                self._send_json(code, res)
                 return
 
             if route == "/api/auth/lock":
-                if state.cfg.get("auth_enabled") and state.cfg.get("auth_hash"):
-                    state.session_locked = True
-                self._send_json(200, state.get_auth_status())
+                res = state.lock_session()
+                self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if route == "/api/auth/config":

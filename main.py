@@ -2839,6 +2839,8 @@ def start(state_path=None, simulate_fault=None, wait_for_stability=True, skip_st
         board.set_kb_backlight(cfg.get("kb_brightness", 60))
         if hasattr(board, "set_idle_dim_timeout"):
             board.set_idle_dim_timeout(cfg.get("idle_dim_s", 120))
+        if hasattr(board, "set_fn_lock"):
+            board.set_fn_lock(cfg.get("fn_lock", False))
         if hasattr(board, "config") and isinstance(board.config, dict):
             board.config["sound"] = bool(cfg.get("sound", True))
         try:

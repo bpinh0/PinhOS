@@ -41,6 +41,12 @@ REPO_ROOT = os.path.abspath(os.path.join(SCRIPT_DIR, ".."))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from core.ota import (
+    format_ota_version_label,
+    is_prerelease_version,
+    normalize_ota_channel,
+    should_update_for_channel,
+)
 from linux.fhs import FHSPaths
 
 
@@ -151,14 +157,34 @@ class LinuxOtaManager:
             pass
         return defaults
 
-    def get_installed_version(self):
+    def get_installed_manifest(self):
         vp = os.path.join(self.fhs.opt_dir, "version.json")
         try:
             with open(vp, "r", encoding="utf-8") as f:
                 data = json.load(f)
-            return str(data.get("version", "0.0.0"))
+            if isinstance(data, dict):
+                return data
         except Exception:
-            return "0.0.0"
+            pass
+        return {}
+
+    def get_installed_version(self):
+        return str(self.get_installed_manifest().get("version", "0.0.0"))
+
+    def get_installed_build_id(self):
+        return str(self.get_installed_manifest().get("build_id", "") or "")
+
+    def set_channel(self, channel):
+        ch = normalize_ota_channel(channel)
+        conf = self.load_ota_conf()
+        conf["channel"] = ch
+        p = os.path.join(self.fhs.etc_dir, "ota.conf")
+        try:
+            _atomic_write_json(p, conf)
+            self._log(f"CHANNEL_SET channel={ch}")
+            return {"ok": True, "channel": ch, "path": p}
+        except Exception as exc:
+            return {"ok": False, "channel": ch, "error": str(exc)}
 
     def status(self):
         cur = {}
@@ -167,36 +193,72 @@ class LinuxOtaManager:
                 cur = json.load(f)
         except Exception:
             cur = {}
+        conf = self.load_ota_conf()
         return {
             "installed_version": self.get_installed_version(),
+            "installed_build_id": self.get_installed_build_id(),
+            "channel": normalize_ota_channel(conf.get("channel", "stable")),
             "opt_dir": self.fhs.opt_dir,
             "has_rollback_snapshot": os.path.isdir(self.fhs.ota_prev_dir),
             "has_apt_snapshot": os.path.isfile(self.apt_snapshot_path),
             "current_record": cur,
         }
 
-    def check(self, manifest_url=None):
+    def check(self, manifest_url=None, channel=None, opener=None):
         conf = self.load_ota_conf()
+        ch = normalize_ota_channel(channel if channel is not None else conf.get("channel", "stable"))
         url = manifest_url or conf["manifest_url"]
         installed = self.get_installed_version()
+        installed_bid = self.get_installed_build_id()
+        fetch = opener or urllib.request.urlopen
         try:
-            with urllib.request.urlopen(url, timeout=10) as resp:
-                remote = json.loads(resp.read().decode("utf-8"))
+            remote = None
+            if ch == "stable" and not manifest_url:
+                # Prefer official non-prerelease GitHub release tag when reachable
+                repo = conf.get("repo", "bpinh0/PinhOS")
+                api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+                try:
+                    req = urllib.request.Request(api_url, headers={"User-Agent": "PinhOS-OTA/1.1"})
+                    with fetch(req, timeout=8) as r_rel:
+                        rel_data = json.loads(r_rel.read().decode("utf-8"))
+                    tag = str(rel_data.get("tag_name") or "").strip()
+                    if tag and not rel_data.get("prerelease", False):
+                        tag_url = f"https://raw.githubusercontent.com/{repo}/{tag}/version.json"
+                        with fetch(tag_url, timeout=8) as r_man:
+                            remote = json.loads(r_man.read().decode("utf-8"))
+                except Exception:
+                    remote = None
+            if remote is None:
+                with fetch(url, timeout=10) as resp:
+                    remote = json.loads(resp.read().decode("utf-8"))
             remote_ver = str(remote.get("version", "0.0.0"))
-            update_avail = remote_ver != installed
+            remote_bid = str(remote.get("build_id", "") or "")
+            update_avail = should_update_for_channel(
+                remote_ver,
+                installed,
+                channel=ch,
+                remote_build_id=remote_bid,
+                local_build_id=installed_bid,
+            )
             rn = remote.get("release_notes") if isinstance(remote.get("release_notes"), (dict, list, str)) else {}
-            self._log(f"CHECK installed={installed} remote={remote_ver} update={update_avail}")
+            display_ver = format_ota_version_label(remote, channel=ch)
+            self._log(f"CHECK channel={ch} installed={installed}({installed_bid}) remote={remote_ver}({remote_bid}) update={update_avail}")
             return {
                 "ok": True,
+                "channel": ch,
                 "installed_version": installed,
+                "installed_build_id": installed_bid,
                 "remote_version": remote_ver,
+                "remote_build_id": remote_bid,
+                "display_version": display_ver,
+                "is_prerelease": is_prerelease_version(remote_ver),
                 "update_available": update_avail,
                 "release_notes": rn,
                 "manifest": remote,
             }
         except Exception as exc:
-            self._log(f"CHECK_ERR {exc}")
-            return {"ok": False, "installed_version": installed, "error": str(exc)}
+            self._log(f"CHECK_ERR channel={ch} {exc}")
+            return {"ok": False, "channel": ch, "installed_version": installed, "error": str(exc)}
 
     def _restart_services(self):
         if self.service_restart_fn is not None:
@@ -545,7 +607,10 @@ def parse_args(argv=None):
     p.add_argument("--dry-run", action="store_true", help="Do not restart systemd services")
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("status", help="Show installed version and rollback snapshot status")
-    sub.add_parser("check", help="Check remote manifest for newer PinhOS version")
+    p_chk = sub.add_parser("check", help="Check remote manifest for newer PinhOS version")
+    p_chk.add_argument("--channel", default=None, choices=("stable", "beta"), help="Override release channel")
+    p_ch = sub.add_parser("channel", help="Set persistent OTA release channel (stable or beta)")
+    p_ch.add_argument("value", choices=("stable", "beta"), help="Release channel")
     p_app = sub.add_parser("apply", help="Download latest release (or verify local tarball) and apply atomically")
     p_app.add_argument("--tarball", default="", help="Optional path to local release .tar.gz archive")
     p_app.add_argument("--sha256", default="", help="Optional expected 64-char hex SHA-256 digest")
@@ -562,7 +627,9 @@ def main(argv=None):
     if args.cmd == "status":
         res = mgr.status()
     elif args.cmd == "check":
-        res = mgr.check()
+        res = mgr.check(channel=args.channel)
+    elif args.cmd == "channel":
+        res = mgr.set_channel(args.value)
     elif args.cmd == "apply":
         if args.tarball:
             res = mgr.apply(args.tarball, args.sha256)

@@ -562,6 +562,40 @@
   .fb-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .fb-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #9aa4b6; }
   .fb-actions { display: flex; justify-content: space-between; align-items: center; border-top: 1px solid rgba(255,255,255,0.09); padding-top: 14px; }
+
+  /* Android-Style Obsidian Amber Slide-Up Virtual On-Screen Keyboard (#144) */
+  .osk-drawer {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 320;
+    background: rgba(12, 14, 19, 0.96);
+    backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px);
+    border-top: 1px solid rgba(245, 158, 11, 0.42);
+    box-shadow: 0 -18px 48px rgba(0, 0, 0, 0.72);
+    padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 6px;
+    transform: translateY(105%); opacity: 0; pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    user-select: none; -webkit-user-select: none;
+  }
+  .osk-drawer.open { transform: translateY(0); opacity: 1; pointer-events: auto; }
+  .osk-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    font-size: 11px; color: #9aa4b6; padding: 0 4px 2px;
+  }
+  .osk-row { display: flex; justify-content: center; gap: 5px; width: 100%; max-width: 960px; margin: 0 auto; }
+  .osk-key {
+    flex: 1 1 0; min-height: 44px; border-radius: 10px;
+    background: #1b1e25; border: 1px solid rgba(255, 255, 255, 0.11);
+    color: #f4f5f7; font-size: 15px; font-weight: 600; cursor: pointer;
+    display: inline-flex; align-items: center; justify-content: center;
+    transition: background 0.08s, border-color 0.08s, transform 0.06s;
+  }
+  .osk-key:active, .osk-key.active {
+    background: rgba(245, 158, 11, 0.24); border-color: #f59e0b; color: #ffb020;
+    transform: scale(0.97);
+  }
+  .osk-key.fn { flex: 1.45 1 0; background: #14171e; color: #cbd5e1; font-size: 13px; }
+  .osk-key.space { flex: 4.5 1 0; font-size: 12px; color: #9aa4b6; }
+  .osk-key.enter { flex: 1.7 1 0; background: rgba(245, 158, 11, 0.22); border-color: rgba(245, 158, 11, 0.55); color: #ffb020; font-size: 13px; }
+  body.osk-open { padding-bottom: 248px; }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -823,7 +857,11 @@
         <strong style="font-size:15px;color:#f59e0b;">Power Options</strong>
         <span class="g-sub">Short press: Sleep &middot; Hold: Menu</span>
       </div>
-      <div class="pwr-grid">
+      <div class="pwr-grid" style="grid-template-columns:repeat(4,1fr);">
+        <button class="pwr-btn" onclick="closePowerDialog();lockScreenNow()">
+          <svg class="ico" style="width:26px;height:26px;color:#ffb020;" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Lock</span>
+        </button>
         <button class="pwr-btn" onclick="closePowerDialog();setScreenSleep(true)">
           <svg class="ico" style="width:26px;height:26px;color:#38bdf8;" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
           <span>Sleep</span>
@@ -857,11 +895,24 @@
       </div>
       <div class="term-in-row" style="width:100%;">
         <input class="cfg-in" id="loginPassIn" type="password" placeholder="Enter password..." onkeydown="if(event.key==='Enter')submitLoginUnlock()" />
-        <button class="btn-primary" onclick="submitLoginUnlock()">Sign In</button>
+        <button class="pill-btn" type="button" id="loginEyeBtn" title="Show/Hide password" onclick="toggleLoginPwVis()">Show</button>
+        <button class="btn-primary" id="loginSubmitBtn" onclick="submitLoginUnlock()">Sign In</button>
       </div>
       <div class="g-sub" id="loginErr" style="color:#fca5a5;min-height:16px;"></div>
     </div>
-    <button class="pill-btn" onclick="openPowerDialog()">Power Options</button>
+    <div style="display:flex;gap:10px;">
+      <button class="pill-btn" onclick="oskShow(document.getElementById('loginPassIn'), true)">Keyboard</button>
+      <button class="pill-btn" onclick="openPowerDialog()">Power Options</button>
+    </div>
+  </div>
+
+  <!-- Android-Style Slide-Up Virtual On-Screen Keyboard (#144) -->
+  <div class="osk-drawer" id="pinhosOsk" role="region" aria-label="PinhOS On-Screen Keyboard" onmousedown="event.preventDefault()">
+    <div class="osk-bar">
+      <span id="oskTargetLabel">PinhOS Touch Keyboard · Obsidian Amber</span>
+      <button class="pill-btn" style="padding:3px 10px;font-size:11px;" onclick="oskHide()">Hide &#9662;</button>
+    </div>
+    <div id="oskKeys"></div>
   </div>
 
   <!-- Full-Screen Obsidian Amber Graphical First-Boot Wizard -->
@@ -1814,6 +1865,15 @@ async function renderSettingsView() {
           <button class="pill-btn" onclick="closeWindow();setScreenSleep(true)">Sleep Now</button>
           <button class="pill-btn" onclick="closeWindow();openPowerDialog()">Power Menu</button>
         </div>
+        <div class="term-in-row" style="align-items:center;">
+          <span style="font-size:13px;min-width:140px;">On-Screen Keyboard</span>
+          <select class="cfg-in" id="oskModeSel" onchange="saveOskMode(this.value)">
+            <option value="auto" ${(sysCardCfg.osk_mode||"auto")==="auto"?"selected":""}>Auto (Show when no physical keyboard)</option>
+            <option value="on" ${sysCardCfg.osk_mode==="on"?"selected":""}>Always On (Touchscreen mode)</option>
+            <option value="off" ${sysCardCfg.osk_mode==="off"?"selected":""}>Off</option>
+          </select>
+          <button class="pill-btn" onclick="oskToggle()">Test Keyboard</button>
+        </div>
         <div class="g-sub">Power button: short press toggles screen sleep/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
       </div>
       <div class="cfg-card">
@@ -1836,12 +1896,21 @@ async function renderSettingsView() {
         </div>
       </div>`;
   } else if (activeCfgTab === "system") {
-    const or = await fetch("/api/ota/status"); const od = await or.json();
+    const [or, ar] = await Promise.all([fetch("/api/ota/status"), fetch("/api/auth/status")]);
+    const od = await or.json();
+    const ad = await ar.json();
     const curBl = (lastTelem && lastTelem.backlight_pct) || 80;
+    const otaCh = (od.channel || "stable").toLowerCase();
     pane = `
       <div class="cfg-card">
         <div class="cfg-card-title">PinhOS OTA Update &amp; Rollback</div>
         <div class="list-row"><span>Installed Version</span><strong>v${od.installed_version || "1.1.0"}</strong></div>
+        <div class="list-row"><span>Release Channel</span>
+          <select class="cfg-in" id="otaChannelSel" style="max-width:240px;" onchange="setOtaChannelNow(this.value)">
+            <option value="stable" ${otaCh!=="beta"?"selected":""}>Stable Releases Only (Default)</option>
+            <option value="beta" ${otaCh==="beta"?"selected":""}>Beta / Nightly (Every Build)</option>
+          </select>
+        </div>
         <div class="list-row"><span>PinhOS Rollback Snapshot</span><span class="badge">${od.has_rollback_snapshot ? "AVAILABLE" : "NONE"}</span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="btn-primary" onclick="checkOtaNow()">Check for Updates</button>
@@ -1850,6 +1919,18 @@ async function renderSettingsView() {
           <button class="pill-btn" onclick="closeWindow();openFirstBootWizard()">Setup Wizard</button>
         </div>
         <div class="g-sub" id="otaMsg" style="white-space:pre-line;"></div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Local Login Screen (MODERN)</div>
+        <div class="list-row"><span>Login Prompt on Boot</span><span class="badge">${ad.enabled ? "ENABLED" : "DISABLED"}</span></div>
+        <div class="term-in-row">
+          <input class="cfg-in" id="authUserIn" value="${ad.username || "pinhos"}" placeholder="Username" style="max-width:160px;" />
+          <input class="cfg-in" id="authPassIn" type="password" placeholder="${ad.has_password ? "New password (optional)" : "Set password..."}" />
+          <button class="btn-primary" onclick="saveAuthConfigNow(true)">${ad.enabled ? "Update" : "Enable"}</button>
+          ${ad.enabled ? `<button class="pill-btn" onclick="saveAuthConfigNow(false)">Disable</button>` : ""}
+          ${ad.has_password ? `<button class="pill-btn" onclick="closeWindow();lockScreenNow()">Lock Now</button>` : ""}
+        </div>
+        <div class="g-sub">Stored securely with PBKDF2-SHA256 in auth.json (never exported in config.json).</div>
       </div>
       <div class="cfg-card">
         <div class="cfg-card-title">System Security Updates (Debian OS — CM5 HW Held)</div>
@@ -2066,6 +2147,31 @@ async function saveWeatherCfg() {
     showToast(`Weather: ${lastWeather.city}`);
   }
 }
+async function setOtaChannelNow(channel) {
+  const r = await apiPost("/api/ota/channel", { channel }); const d = await r.json();
+  showToast(d.ok ? `OTA Channel: ${d.channel === "beta" ? "Beta / Nightly" : "Stable Releases"}` : (d.error || "Failed"));
+}
+async function saveAuthConfigNow(enabled) {
+  const username = ((document.getElementById("authUserIn") || {}).value || "pinhos").trim() || "pinhos";
+  const password = (document.getElementById("authPassIn") || {}).value || "";
+  const r = await apiPost("/api/auth/config", { enabled, username, password });
+  const d = await r.json();
+  showToast(d.ok ? (d.enabled ? `Login screen enabled for ${d.username}` : "Login screen disabled") : (d.error || "Failed"));
+  if (d.ok) renderSettingsView();
+}
+async function lockScreenNow() {
+  const r = await apiPost("/api/auth/lock", {}); const d = await r.json();
+  if (d.ok && d.locked) openLoginScreen(d);
+  else showToast(d.error || "Set a login password in Settings → System first");
+}
+async function saveOskMode(osk_mode) {
+  const r = await apiPost("/api/system-card", { osk_mode }); const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    if (osk_mode === "off") oskHide();
+    showToast(`On-Screen Keyboard: ${osk_mode.toUpperCase()}`);
+  }
+}
 async function checkOtaNow() {
   const el = document.getElementById("otaMsg");
   const btn = document.getElementById("otaInstallBtn");
@@ -2074,10 +2180,12 @@ async function checkOtaNow() {
   const r = await apiPost("/api/ota/check", {}); const d = await r.json();
   if (!el) return;
   if (!d.ok) { el.textContent = d.error || "Check failed"; return; }
-  let msg = d.update_available ? `Update available: v${d.remote_version}` : `Up to date (v${d.installed_version})`;
+  const verLbl = d.display_version || ("v" + d.remote_version);
+  const chTag = d.channel === "beta" ? " [BETA]" : " [STABLE]";
+  let msg = d.update_available ? `Update available${chTag}: ${verLbl}` : `Up to date${chTag} (v${d.installed_version})`;
   if (btn && d.update_available) {
     btn.style.display = "inline-flex";
-    btn.textContent = `Install v${d.remote_version}`;
+    btn.textContent = `Install ${verLbl}`;
   }
   const rn = d.release_notes;
   if (rn && typeof rn === "object") {
@@ -2306,20 +2414,164 @@ function openLoginScreen(auth) {
   el.classList.add("open");
   const inp = document.getElementById("loginPassIn"); if (inp) { inp.value = ""; inp.focus(); }
 }
+function toggleLoginPwVis() {
+  const inp = document.getElementById("loginPassIn");
+  const btn = document.getElementById("loginEyeBtn");
+  if (!inp) return;
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  if (btn) btn.textContent = show ? "Hide" : "Show";
+  inp.focus();
+}
+let loginCooldownTimer = null;
 async function submitLoginUnlock() {
   const inp = document.getElementById("loginPassIn");
   const err = document.getElementById("loginErr");
+  const btn = document.getElementById("loginSubmitBtn");
   const r = await apiPost("/api/auth/unlock", { password: inp ? inp.value : "" });
   const d = await r.json();
   if (d.ok && !d.locked) {
     document.getElementById("loginOverlay").classList.remove("open");
-    if (inp) inp.value = "";
+    if (inp) { inp.value = ""; inp.type = "password"; }
+    oskHide();
     showToast("Signed in");
   } else {
     if (err) err.textContent = d.error || "Incorrect password";
     if (inp) { inp.value = ""; inp.focus(); }
+    if (d.retry_after_s > 0 && btn) {
+      let rem = Number(d.retry_after_s);
+      btn.disabled = true;
+      if (loginCooldownTimer) clearInterval(loginCooldownTimer);
+      loginCooldownTimer = setInterval(() => {
+        rem -= 1;
+        if (rem <= 0) {
+          clearInterval(loginCooldownTimer); loginCooldownTimer = null;
+          btn.disabled = false; btn.textContent = "Sign In";
+        } else {
+          btn.textContent = `Wait ${rem}s`;
+        }
+      }, 1000);
+    }
   }
 }
+
+/* Android-Style Obsidian Amber Virtual On-Screen Keyboard (#144) */
+let oskActiveInput = null;
+let oskShift = false;
+let oskCaps = false;
+let oskSymbols = false;
+const OSK_ROWS_ALPHA = [
+  ["q","w","e","r","t","y","u","i","o","p"],
+  ["a","s","d","f","g","h","j","k","l"],
+  ["SHIFT","z","x","c","v","b","n","m","BKSP"],
+  ["?123","SPACE",".","ENTER"]
+];
+const OSK_ROWS_SYM = [
+  ["1","2","3","4","5","6","7","8","9","0"],
+  ["@","#","$","%","&","-","+","(",")","/"],
+  ["ABC","*","\"","'",":",";","!","?","BKSP"],
+  ["ABC","SPACE","_","ENTER"]
+];
+function _isTextEditable(el) {
+  if (!el) return false;
+  const tag = (el.tagName || "").toUpperCase();
+  if (tag === "TEXTAREA") return !el.disabled && !el.readOnly;
+  if (tag === "INPUT") {
+    const t = (el.type || "text").toLowerCase();
+    return ["text","password","search","url","email","tel","number"].includes(t) && !el.disabled && !el.readOnly;
+  }
+  return false;
+}
+function _oskShouldAutoOpen() {
+  const mode = (sysCardCfg && sysCardCfg.osk_mode) || "auto";
+  if (mode === "off") return false;
+  if (mode === "on") return true;
+  const hasKbd = lastTelem && typeof lastTelem.has_physical_keyboard === "boolean" ? lastTelem.has_physical_keyboard : true;
+  return !hasKbd;
+}
+function oskRender() {
+  const wrap = document.getElementById("oskKeys"); if (!wrap) return;
+  const rows = oskSymbols ? OSK_ROWS_SYM : OSK_ROWS_ALPHA;
+  wrap.innerHTML = rows.map(row => `<div class="osk-row">${row.map(k => {
+    let cls = "osk-key";
+    let lbl = k;
+    if (k === "SHIFT") { cls += " fn" + ((oskShift || oskCaps) ? " active" : ""); lbl = oskCaps ? "CAPS" : "Shift"; }
+    else if (k === "BKSP") { cls += " fn"; lbl = "&#9003;"; }
+    else if (k === "?123" || k === "ABC") { cls += " fn"; }
+    else if (k === "SPACE") { cls += " space"; lbl = "Space"; }
+    else if (k === "ENTER") { cls += " enter"; lbl = "Enter &#8629;"; }
+    else if (!oskSymbols && (oskShift || oskCaps)) { lbl = k.toUpperCase(); }
+    return `<button type="button" class="${cls}" data-osk="${k.replace(/"/g,"&quot;")}" onclick="oskPress(this.dataset.osk)">${lbl}</button>`;
+  }).join("")}</div>`).join("");
+}
+function oskShow(targetEl, force) {
+  if (!force && !_oskShouldAutoOpen()) return;
+  if (targetEl && _isTextEditable(targetEl)) oskActiveInput = targetEl;
+  const el = document.getElementById("pinhosOsk"); if (!el) return;
+  oskRender();
+  el.classList.add("open");
+  document.body.classList.add("osk-open");
+  if (oskActiveInput && oskActiveInput.scrollIntoView) {
+    setTimeout(() => oskActiveInput.scrollIntoView({ behavior: "smooth", block: "center" }), 60);
+  }
+}
+function oskHide() {
+  const el = document.getElementById("pinhosOsk"); if (!el) return;
+  el.classList.remove("open");
+  document.body.classList.remove("osk-open");
+}
+function oskToggle() {
+  const el = document.getElementById("pinhosOsk"); if (!el) return;
+  if (el.classList.contains("open")) oskHide();
+  else oskShow(document.activeElement, true);
+}
+function oskPress(key) {
+  if (key === "SHIFT") {
+    if (oskShift && !oskCaps) { oskCaps = true; oskShift = false; }
+    else if (oskCaps) { oskCaps = false; oskShift = false; }
+    else { oskShift = true; }
+    oskRender(); return;
+  }
+  if (key === "?123") { oskSymbols = true; oskRender(); return; }
+  if (key === "ABC") { oskSymbols = false; oskRender(); return; }
+  const inp = (oskActiveInput && document.contains(oskActiveInput)) ? oskActiveInput : document.activeElement;
+  if (!_isTextEditable(inp)) return;
+  inp.focus();
+  const s = inp.selectionStart ?? inp.value.length;
+  const e = inp.selectionEnd ?? inp.value.length;
+  if (key === "BKSP") {
+    if (s !== e) {
+      inp.value = inp.value.slice(0, s) + inp.value.slice(e);
+      inp.setSelectionRange(s, s);
+    } else if (s > 0) {
+      inp.value = inp.value.slice(0, s - 1) + inp.value.slice(e);
+      inp.setSelectionRange(s - 1, s - 1);
+    }
+    inp.dispatchEvent(new Event("input", { bubbles: true }));
+    return;
+  }
+  if (key === "ENTER") {
+    if (inp.tagName === "TEXTAREA") {
+      inp.value = inp.value.slice(0, s) + "\n" + inp.value.slice(e);
+      inp.setSelectionRange(s + 1, s + 1);
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+    } else {
+      inp.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    }
+    return;
+  }
+  const ch = key === "SPACE" ? " " : ((!oskSymbols && (oskShift || oskCaps)) ? key.toUpperCase() : key);
+  inp.value = inp.value.slice(0, s) + ch + inp.value.slice(e);
+  inp.setSelectionRange(s + ch.length, s + ch.length);
+  inp.dispatchEvent(new Event("input", { bubbles: true }));
+  if (oskShift && !oskCaps) { oskShift = false; oskRender(); }
+}
+document.addEventListener("focusin", (ev) => {
+  if (_isTextEditable(ev.target)) {
+    oskActiveInput = ev.target;
+    oskShow(ev.target, false);
+  }
+});
 
 function openFirstBootWizard() {
   fbStep = 0;

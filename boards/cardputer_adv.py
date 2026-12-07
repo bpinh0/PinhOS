@@ -30,6 +30,7 @@ from boards.base import (
     CAP_RTC,
     CAP_WIFI,
     CAP_BLE,
+    CAP_FN_LOCK,
     MOD_NONE,
     MOD_SHIFT,
     MOD_CTRL,
@@ -104,6 +105,13 @@ _KEY_MATRIX = (
 )
 
 # Cardputer-Adv Fn + key navigation & F1..F10 layer
+_FN_NAV_KEYS = {
+    ";": "UP",
+    ".": "DOWN",
+    ",": "LEFT",
+    "/": "RIGHT",
+}
+
 _FN_LAYER = {
     ";": "UP",
     ".": "DOWN",
@@ -173,6 +181,7 @@ class CardputerAdvBoard(BoardBase):
         | CAP_RTC
         | CAP_WIFI
         | CAP_BLE
+        | CAP_FN_LOCK
     )
     display_width = 240
     display_height = 135
@@ -196,6 +205,7 @@ class CardputerAdvBoard(BoardBase):
         self._i2s = None
         self._sd_obj = None
         self._fn_held = False
+        self.fn_lock = bool(self.config.get("fn_lock", False))
         self._bat_cache = {
             "percent": 100,
             "voltage_mv": 4100,
@@ -421,6 +431,16 @@ class CardputerAdvBoard(BoardBase):
             self._spi_lcd.write(row)
         self._pin_cs.value(1)
 
+    def set_fn_lock(self, enabled):
+        """Enable or disable Cardputer-only Fn Lock for navigation keys (; . , / -> arrows)."""
+        self.fn_lock = bool(enabled)
+        if isinstance(self.config, dict):
+            self.config["fn_lock"] = self.fn_lock
+        return self.fn_lock
+
+    def toggle_fn_lock(self):
+        return self.set_fn_lock(not self.fn_lock)
+
     # --- TCA8418 I2C Keyboard & Modifier Decoding ---
 
     def decode_tca8418_event(self, raw_byte):
@@ -479,7 +499,22 @@ class CardputerAdvBoard(BoardBase):
         if not pressed:
             return (None, self._modifiers)
 
-        # Fn layer (arrows, ESC, F1..F10)
+        # Quick hardware shortcut: Fn + TAB toggles Cardputer-only Fn Lock (#130)
+        if self._fn_held and unshifted == "TAB":
+            self.toggle_fn_lock()
+            return (None, self._modifiers)
+
+        # Cardputer-only Fn Lock for navigation keys (; . , /):
+        # - fn_lock ON: unheld -> arrow key, Fn held -> inverts back to punctuation
+        # - fn_lock OFF: Fn held -> arrow key, unheld -> punctuation
+        if unshifted in _FN_NAV_KEYS:
+            nav_active = (not self._fn_held) if self.fn_lock else self._fn_held
+            if nav_active and not (self._modifiers & MOD_SHIFT):
+                return (_FN_NAV_KEYS[unshifted], self._modifiers)
+            key_name = shifted if (self._modifiers & MOD_SHIFT) else unshifted
+            return (key_name, self._modifiers)
+
+        # Fn layer (ESC, F1..F10)
         if self._fn_held and unshifted in _FN_LAYER:
             return (_FN_LAYER[unshifted], self._modifiers)
 

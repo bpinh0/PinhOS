@@ -708,3 +708,40 @@ def open_url_safe(url, which_fn=None, popen_fn=None):
         return {"ok": True, "argv": res}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
+
+
+# ---------------------------------------------------------------------------
+# 9. Physical Keyboard Detection (for Issue #144 Virtual On-Screen Keyboard)
+# ---------------------------------------------------------------------------
+_KBD_NAME_HINTS = ("keyboard", "keypad", "clockworkpi", "uconsole", "hid-keyboard")
+_KBD_EXCLUDE_HINTS = ("power button", "sleep button", "hdmi", "vc4", "mouse", "touchscreen", "trackball")
+
+
+def detect_physical_keyboard(sys_input_root="/sys/class/input", dev_by_id_root="/dev/input/by-id"):
+    """
+    Detect whether a physical USB/I2C/BLE keyboard is attached on Linux.
+    Returns {"has_keyboard": bool, "devices": [str, ...]}.
+    On non-Linux dev hosts where /sys/class/input is absent, defaults to has_keyboard=True.
+    """
+    devices = []
+    found_sys = os.path.isdir(sys_input_root)
+    if found_sys:
+        for name_path in sorted(glob.glob(os.path.join(sys_input_root, "input*", "name"))):
+            try:
+                with open(name_path, "r", encoding="utf-8", errors="ignore") as f:
+                    nm = f.read().strip()
+            except Exception:
+                continue
+            low = nm.lower()
+            if not nm or any(ex in low for ex in _KBD_EXCLUDE_HINTS):
+                continue
+            if any(h in low for h in _KBD_NAME_HINTS):
+                if nm not in devices:
+                    devices.append(nm)
+    if os.path.isdir(dev_by_id_root):
+        for entry in sorted(os.listdir(dev_by_id_root)):
+            if entry.endswith("-kbd") and entry not in devices:
+                devices.append(entry)
+    if not found_sys and not os.path.isdir(dev_by_id_root):
+        return {"has_keyboard": True, "devices": ["host-keyboard"]}
+    return {"has_keyboard": len(devices) > 0, "devices": devices}

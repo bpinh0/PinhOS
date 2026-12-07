@@ -84,6 +84,8 @@ DEFAULT_CONFIG = {
     "softap_fallback": True,
     "ota_repo": "bpinh0/PinhOS",
     "ota_branch": "main",
+    "ota_channel": "stable",
+    "fn_lock": False,
     "setup_complete": False,
     "cpu_freq_mhz": 150,
     "swap_enabled": True,
@@ -368,7 +370,7 @@ class ConfigManager:
         return False
 
     def save(self):
-        return atomic_write_json(self.path, self.data, max_bytes=1024)
+        return atomic_write_json(self.path, self.data, max_bytes=2048)
 
     def get(self, key, default=None):
         if key in self.data:
