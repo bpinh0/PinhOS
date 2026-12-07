@@ -1,8 +1,11 @@
 {
   "manifest_version": 3,
   "name": "PinhOS WebApp Bridge",
-  "version": "1.1.0",
-  "description": "Maps Escape/Backspace to Back (and exits app at root) and hides scrollbars in PinhOS fullscreen web apps.",
+  "version": "1.2.0",
+  "description": "Maps Escape/Backspace to Back (and cleanly exits app at root via chrome.tabs.remove), blocks right-click, and hides scrollbars in PinhOS fullscreen web apps.",
+  "background": {
+    "service_worker": "bg.js"
+  },
   "content_scripts": [
     {
       "matches": ["https://*/*"],
