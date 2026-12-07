@@ -2142,11 +2142,62 @@ let cachedDesktopApps = [];
 let aptSearchQuery = "";
 const APP_META_MAP = {};
 
-async function launchDesktopApp(appId) {
-  closeWindow();
-  const r = await apiPost("/api/launch", { target: "desktop", app_id: appId });
+function isAlwaysRootApp(appId) {
+  const roots = (sysCardCfg && Array.isArray(sysCardCfg.root_apps)) ? sysCardCfg.root_apps : [];
+  return roots.includes(String(appId || "").toLowerCase());
+}
+async function toggleAlwaysRootApp(appId, enabled) {
+  const id = String(appId || "").toLowerCase();
+  const cur = Array.from((sysCardCfg && Array.isArray(sysCardCfg.root_apps)) ? sysCardCfg.root_apps : []);
+  const idx = cur.indexOf(id);
+  if (enabled && idx < 0) cur.push(id);
+  else if (!enabled && idx >= 0) cur.splice(idx, 1);
+  const r = await apiPost("/api/system-card", { root_apps: cur });
   const d = await r.json().catch(() => ({}));
-  showToast(d.ok ? `Launched ${appId.replace(/^deb_/, "")}` : (d.error || "Launch failed"));
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    showToast(enabled ? `${appId} will always launch as root (sudo)` : `${appId} will launch as normal user`);
+  }
+}
+
+async function launchDesktopApp(appId, forceRoot, sudoPassword) {
+  const wantRoot = (typeof forceRoot === "boolean") ? forceRoot : isAlwaysRootApp(appId);
+  const payload = { target: "desktop", app_id: appId, as_root: wantRoot };
+  if (sudoPassword) payload.sudo_password = sudoPassword;
+  const r = await apiPost("/api/launch", payload);
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok && d.needs_sudo) {
+    openSudoDialog(
+      `Run "${appId.replace(/^deb_/, "")}" as root (administrator)`,
+      (pw) => launchDesktopApp(appId, true, pw),
+      sudoPassword ? (d.error || "Incorrect sudo password") : ""
+    );
+    return;
+  }
+  closeWindow();
+  showToast(d.ok ? `Launched ${appId.replace(/^deb_/, "")}${wantRoot ? " (root)" : ""}` : (d.error || "Launch failed"));
+}
+
+async function launchAppAsRoot(appId, sudoPassword) {
+  const meta = APP_META_MAP[appId] || { id: appId, source: "debian" };
+  if (meta.source === "debian" || String(appId).startsWith("deb_")) {
+    return launchDesktopApp(appId, true, sudoPassword);
+  }
+  const target = (appId === "terminal" || appId === "files" || appId === "browser") ? appId : "applet";
+  const payload = { target, app_id: appId, as_root: true };
+  if (sudoPassword) payload.sudo_password = sudoPassword;
+  const r = await apiPost("/api/launch", payload);
+  const d = await r.json().catch(() => ({}));
+  if (!d.ok && d.needs_sudo) {
+    openSudoDialog(
+      `Run "${meta.label || appId}" as root (administrator)`,
+      (pw) => launchAppAsRoot(appId, pw),
+      sudoPassword ? (d.error || "Incorrect sudo password") : ""
+    );
+    return;
+  }
+  closeWindow();
+  showToast(d.ok ? `Launched ${meta.label || appId} as root` : (d.error || "Root launch failed"));
 }
 
 async function renderStoreView() {
@@ -4075,9 +4126,11 @@ function openAppContextMenu(ev, appId) {
   const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"];
   const isPin = pins.includes(appId);
   const canRemove = meta.source === "store" || meta.source === "debian";
+  const canRoot = meta.source === "debian" || meta.source === "store" || appId === "terminal" || appId === "files" || appId === "browser";
   m.innerHTML = `
     <div class="app-ctx-hdr">${meta.label || appId}</div>
     <button class="app-ctx-item" onclick="closeAppContextMenu();${meta.act}">&#9654; Open</button>
+    ${canRoot ? `<button class="app-ctx-item" style="color:#fbbf24;" onclick="closeAppContextMenu();launchAppAsRoot('${appId}')">&#128273; Run as Root (sudo)</button>` : ""}
     <button class="app-ctx-item" onclick="closeAppContextMenu();togglePinApp('${appId}')">${isPin ? "&#9734; Unpin from Home" : "&#9733; Pin to Home"}</button>
     <button class="app-ctx-item" onclick="closeAppContextMenu();showAppDetails('${appId}')">&#9432; App Details</button>
     ${canRemove ? `<button class="app-ctx-item danger" onclick="closeAppContextMenu();removeAppFromMenu('${appId}')">&#128465; Remove App</button>` : ""}`;
@@ -4151,10 +4204,18 @@ async function showAppDetails(appId) {
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
         <button class="btn-primary" onclick="recordAppUsageNow('${appId}');${meta.act}">&#9654; Open</button>
+        ${(removable || appId === "terminal" || appId === "files" || appId === "browser") ? `<button class="pill-btn" style="color:#fbbf24;border-color:rgba(245,158,11,0.45);" onclick="launchAppAsRoot('${appId}')">&#128273; Run as Root</button>` : ""}
         <button class="pill-btn" onclick="togglePinApp('${appId}').then(()=>showAppDetails('${appId}'))">${isPin ? "&#9734; Unpin from Home" : "&#9733; Pin to Home"}</button>
         ${removable ? `<button class="mini-btn danger" style="margin-left:auto;padding:7px 14px;" onclick="removeAppFromMenu('${appId}')">&#128465; Uninstall</button>`
           : `<span class="g-sub" style="margin-left:auto;align-self:center;">Core System App</span>`}
       </div>
+      ${(removable || appId === "terminal" || appId === "files" || appId === "browser") ? `
+      <div class="term-in-row" style="align-items:center;margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.08);">
+        <label class="pinhos-toggle-row">
+          <span class="pinhos-switch"><input type="checkbox" ${isAlwaysRootApp(appId)?"checked":""} onchange="toggleAlwaysRootApp('${appId}',this.checked)" /><span class="pinhos-slider"></span></span>
+          <span>Always Run as Root (prompts for sudo password on launch)</span>
+        </label>
+      </div>` : ""}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
       <div class="cfg-card" style="gap:4px;">
