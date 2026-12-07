@@ -187,8 +187,14 @@ def fetch_store_catalog(repo=None, branch=None, root=PINHOS_ROOT, rs=None):
             with open(tmp_idx, "r") as f:
                 data = json.load(f)
             if isinstance(data, dict) and isinstance(data.get("items"), list):
+                from core.sandbox import is_app_target_compatible
+                b_obj = rs.get("board") if isinstance(rs, dict) else None
+                bid = str(getattr(b_obj, "id", "picocalc") or "picocalc").lower()
+                is_lin = bool(b_obj is not None and hasattr(b_obj, "has_capability") and b_obj.has_capability("is_linux_host"))
                 for it in data["items"]:
                     if isinstance(it, dict) and it.get("type") in _DIR_MAP:
+                        if it.get("type") == "app" and not is_app_target_compatible(it, board_id=bid, is_linux=is_lin):
+                            continue
                         items.append(it)
                 if items:
                     return items

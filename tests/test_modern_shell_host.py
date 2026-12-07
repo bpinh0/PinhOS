@@ -618,26 +618,21 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             cat = st.get_store_catalog()
             app_ids = {it["id"] for it in cat["items"] if it["kind"] == "app"}
             theme_ids = {it["id"] for it in cat["items"] if it["kind"] == "theme"}
-            # uConsole CM5 / Linux sees Linux-only + universal apps, never MCU-only apps
-            self.assertIn("youtube_app", app_ids)
-            self.assertIn("web_browser", app_ids)
-            self.assertIn("quick_calc", app_ids)
-            self.assertNotIn("audio_player", app_ids)
-            self.assertNotIn("wifi_spectrum", app_ids)
+            # uConsole CM5 / MODERN sees ONLY Linux/MODERN apps (+ shared themes), never MCU applets
+            self.assertEqual(app_ids, {"youtube_app", "web_browser"})
             self.assertIn("obsidian_amber", theme_ids)
             yt = next(it for it in cat["items"] if it["id"] == "youtube_app")
             self.assertEqual(yt["platform_badge"], "LINUX / MODERN")
 
-        # PicoCalc RP2350 MCU store strictly hides Linux/MODERN-only apps like YouTube
+        # PicoCalc RP2350 MCU store_index.json['items'] strictly excludes Linux/MODERN apps even on older firmware
         with open(os.path.join(REPO_ROOT, "store_index.json"), "r", encoding="utf-8") as f:
             raw_idx = json.load(f)
+        raw_mcu_app_ids = {it["id"] for it in raw_idx["items"] if it.get("type") == "app"}
+        self.assertNotIn("youtube_app", raw_mcu_app_ids)
+        self.assertNotIn("web_browser", raw_mcu_app_ids)
         mcu_items = filter_catalog_for_board(raw_idx["items"], board_id="picocalc", is_linux=False)
         mcu_app_ids = {it["id"] for it in mcu_items if it.get("type") == "app"}
-        self.assertNotIn("youtube_app", mcu_app_ids)
-        self.assertNotIn("web_browser", mcu_app_ids)
-        self.assertIn("audio_player", mcu_app_ids)
-        self.assertIn("wifi_spectrum", mcu_app_ids)
-        self.assertIn("quick_calc", mcu_app_ids)
+        self.assertEqual(mcu_app_ids, {"audio_player", "wifi_spectrum", "quick_calc", "matrix_deck", "hello_world"})
 
 
 if __name__ == "__main__":
