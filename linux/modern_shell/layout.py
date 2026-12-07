@@ -55,6 +55,8 @@ VALID_SCREENSAVER_MODES = ("cyberdeck", "clock", "matrix", "black")
 
 DEFAULT_PINNED_APPS = ["terminal", "files", "network", "settings", "store", "browser"]
 
+VALID_POWER_MODES = ("performance", "balanced", "power_save")
+
 DEFAULT_STATUS_BAR_ICONS = {
     "wifi": True,
     "bluetooth": True,
@@ -80,6 +82,10 @@ DEFAULT_SYSTEM_CARD = {
     "auto_dim_enabled": False,
     "dim_timeout_s": 60,
     "sleep_timeout_s": 300,
+    "power_mode": "balanced",
+    "low_bat_warn_pct": 15,
+    "auto_powersave_enabled": True,
+    "critical_shutdown_pct": 4,
     "status_bar_icons": dict(DEFAULT_STATUS_BAR_ICONS),
     "screensaver_mode": "cyberdeck",
     "screensaver_timeout_s": 180,
@@ -168,6 +174,21 @@ def validate_system_card(raw):
     try:
         st = int(raw.get("sleep_timeout_s", out["sleep_timeout_s"]))
         out["sleep_timeout_s"] = 0 if st <= 0 else max(30, min(3600, st))
+    except Exception:
+        pass
+    pm = str(raw.get("power_mode", out["power_mode"]) or "balanced").strip().lower()
+    if pm in VALID_POWER_MODES:
+        out["power_mode"] = pm
+    try:
+        lw = int(raw.get("low_bat_warn_pct", out["low_bat_warn_pct"]))
+        out["low_bat_warn_pct"] = 0 if lw <= 0 else max(5, min(40, lw))
+    except Exception:
+        pass
+    if "auto_powersave_enabled" in raw:
+        out["auto_powersave_enabled"] = bool(raw.get("auto_powersave_enabled"))
+    try:
+        cs = int(raw.get("critical_shutdown_pct", out["critical_shutdown_pct"]))
+        out["critical_shutdown_pct"] = 0 if cs <= 0 else max(2, min(15, cs))
     except Exception:
         pass
     raw_sbi = raw.get("status_bar_icons")

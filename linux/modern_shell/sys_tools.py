@@ -1517,3 +1517,45 @@ def get_app_disk_and_pkg_info(app_id, source="builtin", pkg="", path="", runner=
             prof = os.path.expanduser("~/.local/share/pinhos/webapps/www.youtube.com")
             info["data_bytes"] = _dir_size_bytes(prof)
     return info
+
+
+# ---------------------------------------------------------------------------
+# 15. Power Save Modes (CPU Frequency Governor + Brightness Cap)
+# ---------------------------------------------------------------------------
+_POWER_MODE_GOVS = {
+    "performance": ("performance",),
+    "balanced": ("ondemand", "schedutil", "conservative"),
+    "power_save": ("powersave", "conservative"),
+}
+
+
+def apply_cpu_power_mode(mode, sys_cpu_root="/sys/devices/system/cpu"):
+    """
+    Apply Linux cpufreq scaling_governor for PinhOS power modes (performance / balanced / power_save).
+    Degrades gracefully when sysfs cpufreq is read-only or absent on dev hosts.
+    """
+    m = str(mode or "balanced").strip().lower()
+    if m not in _POWER_MODE_GOVS:
+        return {"ok": False, "error": f"Invalid power mode: {m!r}"}
+    prefs = _POWER_MODE_GOVS[m]
+    applied_gov = prefs[0]
+    updated = 0
+    if os.path.isdir(sys_cpu_root):
+        for gov_path in sorted(glob.glob(os.path.join(sys_cpu_root, "cpu[0-9]*", "cpufreq", "scaling_governor"))):
+            avail_path = os.path.join(os.path.dirname(gov_path), "scaling_available_governors")
+            chosen = prefs[0]
+            try:
+                if os.path.isfile(avail_path):
+                    with open(avail_path, "r", encoding="utf-8") as f:
+                        avail = set(f.read().split())
+                    chosen = next((g for g in prefs if g in avail), prefs[0])
+            except Exception:
+                pass
+            try:
+                with open(gov_path, "w", encoding="utf-8") as f:
+                    f.write(chosen + "\n")
+                applied_gov = chosen
+                updated += 1
+            except Exception:
+                pass
+    return {"ok": True, "mode": m, "governor": applied_gov, "cpus_updated": updated}

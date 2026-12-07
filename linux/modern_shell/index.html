@@ -836,6 +836,7 @@
       <button class="qc-tile" id="qcBle" onclick="toggleQuickFlag('ble')" oncontextmenu="event.preventDefault();toggleQuickDrawer(false);activeCfgTab='network';openWindow('settings')" title="Click to toggle Bluetooth · Right-click for BLE Pairing Menu"><span class="t-title">Bluetooth</span><span class="t-sub" id="qcBleSub">Off</span></button>
       <button class="qc-tile on" id="qcSound" onclick="toggleQuickFlag('muted')"><span class="t-title">Audio</span><span class="t-sub" id="qcSoundSub">Active</span></button>
       <button class="qc-tile" id="qcEdit" onclick="toggleEditMode()"><span class="t-title">Edit Canvas</span><span class="t-sub">Drag / Resize</span></button>
+      <button class="qc-tile" id="qcPwrSave" onclick="togglePowerSaveQuick()"><span class="t-title">Power Save</span><span class="t-sub" id="qcPwrSub">Balanced</span></button>
     </div>
     <div class="slider-row">
       <label><span>Display Brightness</span><span id="blVal">80%</span></label>
@@ -1102,6 +1103,18 @@
 
   <!-- OLED Black Screen Sleep Curtain -->
   <div class="sleep-curtain" id="sleepCurtain" onclick="setScreenSleep(false)">Press any key or tap to wake</div>
+
+  <!-- Android-Style Low Battery Warning & Critical Auto-Shutdown Dialog -->
+  <div class="pwr-backdrop" id="lowBatBackdrop" role="dialog" aria-label="Battery Alert">
+    <div class="pwr-card" style="max-width:410px;text-align:center;">
+      <div style="font-size:17px;font-weight:800;color:#f59e0b;" id="lowBatTitle">Battery Low</div>
+      <div class="g-sub" id="lowBatMsg" style="font-size:13px;line-height:1.45;">Connect USB-C charger or enable Power Save mode.</div>
+      <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:6px;">
+        <button class="btn-primary" id="lowBatSaveBtn" onclick="setPowerModeNow('power_save');closeLowBatDialog()">Enable Power Save</button>
+        <button class="pill-btn" id="lowBatDismissBtn" onclick="closeLowBatDialog()">Dismiss</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Android-Style App Context Menu (Right-Click / Touch Long-Press) -->
   <div class="app-ctx-menu" id="appCtxMenu" role="menu" aria-label="App Actions"></div>
@@ -1795,7 +1808,7 @@ function renderStatusBar(t) {
     bEl.style.display = sbi.battery ? "inline-flex" : "none";
     if (sbi.battery) {
       const fillW = Math.max(1, Math.round((bp / 100) * 15));
-      const fillCol = chg ? "#22c55e" : (bp <= 15 ? "#ef4444" : (bp <= 30 ? "#f59e0b" : "#34d399"));
+      const fillCol = chg ? "#22c55e" : (bp <= 15 ? "#ef4444" : ((t && t.power_mode === "power_save") ? "#f59e0b" : (bp <= 30 ? "#f59e0b" : "#34d399")));
       bEl.title = `Battery: ${bp}%${chg ? " (Charging)" : ""}`;
       bEl.innerHTML =
         `<svg viewBox="0 0 26 14" fill="none">` +
@@ -1844,6 +1857,13 @@ function paintTelemetry(t) {
     if (vS && document.activeElement !== vS) vS.value = qc.volume;
     if (vV) vV.textContent = (qc.muted ? "Muted" : (qc.volume + "%"));
   }
+
+  const pmNow = t.power_mode || (sysCardCfg && sysCardCfg.power_mode) || "balanced";
+  const psTile = document.getElementById("qcPwrSave");
+  const psSub = document.getElementById("qcPwrSub");
+  if (psTile) psTile.classList.toggle("on", pmNow === "power_save");
+  if (psSub) psSub.textContent = pmNow === "power_save" ? "On (Eco)" : (pmNow === "performance" ? "Turbo" : "Balanced");
+  checkBatteryAlerts(t);
 
   const cpu = t.cpu_pct || 0, cr = document.getElementById("wCpuRing");
   if (cr) { cr.style.strokeDashoffset = CIRC - (CIRC * cpu / 100); document.getElementById("wCpuVal").textContent = cpu + "%"; document.getElementById("wCpuSub").textContent = `${t.cpu_mhz}MHz · ${t.cpu_temp_c}°C`; }
@@ -2698,6 +2718,40 @@ async function renderSettingsView() {
           </label>
         </div>
         <div class="g-sub">Power button: short press toggles screen off/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Power Save Mode &amp; Low-Battery Protection</div>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;min-width:140px;">Power Profile</span>
+          <select class="cfg-in" id="pwrModeSel" onchange="setPowerModeNow(this.value)">
+            <option value="balanced" ${(sysCardCfg.power_mode||"balanced")==="balanced"?"selected":""}>Balanced (Default)</option>
+            <option value="power_save" ${sysCardCfg.power_mode==="power_save"?"selected":""}>Power Save (Powersave CPU + 35% Brightness Cap)</option>
+            <option value="performance" ${sysCardCfg.power_mode==="performance"?"selected":""}>Performance (Max CM5 Clocks)</option>
+          </select>
+        </div>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;min-width:140px;">Low Battery Alert</span>
+          <select class="cfg-in" id="lowBatWarnSel" style="max-width:130px;" onchange="saveBatteryGuardCfg()">
+            <option value="0" ${Number(sysCardCfg.low_bat_warn_pct??15)===0?"selected":""}>Off</option>
+            <option value="10" ${Number(sysCardCfg.low_bat_warn_pct??15)===10?"selected":""}>10%</option>
+            <option value="15" ${Number(sysCardCfg.low_bat_warn_pct??15)===15?"selected":""}>15%</option>
+            <option value="20" ${Number(sysCardCfg.low_bat_warn_pct??15)===20?"selected":""}>20%</option>
+          </select>
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="autoPwrSaveCb" ${sysCardCfg.auto_powersave_enabled!==false?"checked":""} onchange="saveBatteryGuardCfg()" /><span class="pinhos-slider"></span></span>
+            <span>Auto-enable Power Save when low</span>
+          </label>
+        </div>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;min-width:140px;">Critical Auto-Shutdown</span>
+          <select class="cfg-in" id="critShutSel" style="max-width:160px;" onchange="saveBatteryGuardCfg()">
+            <option value="0" ${Number(sysCardCfg.critical_shutdown_pct??4)===0?"selected":""}>Disabled</option>
+            <option value="3" ${Number(sysCardCfg.critical_shutdown_pct??4)===3?"selected":""}>3% (30s countdown)</option>
+            <option value="4" ${Number(sysCardCfg.critical_shutdown_pct??4)===4?"selected":""}>4% (30s countdown)</option>
+            <option value="5" ${Number(sysCardCfg.critical_shutdown_pct??4)===5?"selected":""}>5% (30s countdown)</option>
+          </select>
+          <span class="g-sub">Protects SD card from dirty battery brownout</span>
+        </div>
       </div>
       <div class="cfg-card">
         <div class="cfg-card-title">Status Bar Icons (Android Style)</div>
@@ -4173,6 +4227,107 @@ async function resetKbdUsbNow() {
   const r = await apiPost("/api/system/reset-kbd", {});
   const d = await r.json().catch(() => ({}));
   showToast(d.ok ? `uConsole STM32 USB reset (${d.method})` : (d.error || "USB reset unavailable"));
+}
+
+/* Power Save Mode & Low-Battery / Critical Auto-Shutdown Guard */
+let lowBatWarnedThisCycle = false;
+let critCountdownTimer = null;
+let critSecondsLeft = 0;
+
+async function setPowerModeNow(mode) {
+  const r = await apiPost("/api/power/mode", { mode });
+  const d = await r.json().catch(() => ({}));
+  if (d.ok) {
+    if (sysCardCfg) sysCardCfg.power_mode = d.power_mode;
+    if (lastTelem) lastTelem.power_mode = d.power_mode;
+    showToast(`Power Mode: ${d.power_mode.replace("_", " ").toUpperCase()}`);
+    pollTelemetry();
+  } else {
+    showToast(d.error || "Failed to set power mode");
+  }
+}
+function togglePowerSaveQuick() {
+  const cur = (lastTelem && lastTelem.power_mode) || (sysCardCfg && sysCardCfg.power_mode) || "balanced";
+  setPowerModeNow(cur === "power_save" ? "balanced" : "power_save");
+}
+async function saveBatteryGuardCfg() {
+  const low_bat_warn_pct = Number((document.getElementById("lowBatWarnSel") || {}).value || 0);
+  const auto_powersave_enabled = !!((document.getElementById("autoPwrSaveCb") || {}).checked);
+  const critical_shutdown_pct = Number((document.getElementById("critShutSel") || {}).value || 0);
+  const r = await apiPost("/api/system-card", { low_bat_warn_pct, auto_powersave_enabled, critical_shutdown_pct });
+  const d = await r.json().catch(() => ({}));
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    showToast("Battery protection settings saved");
+  }
+}
+function closeLowBatDialog() {
+  const bd = document.getElementById("lowBatBackdrop");
+  if (bd) bd.classList.remove("open");
+  if (critCountdownTimer) { clearInterval(critCountdownTimer); critCountdownTimer = null; }
+}
+function checkBatteryAlerts(t) {
+  const bat = (t && t.battery) || {};
+  if (!bat.present || typeof bat.percent !== "number") return;
+  const pct = Number(bat.percent);
+  const charging = !!bat.charging;
+  if (charging) {
+    lowBatWarnedThisCycle = false;
+    if (critCountdownTimer) {
+      closeLowBatDialog();
+      showToast("Charger connected — critical shutdown cancelled");
+    }
+    return;
+  }
+  const warnPct = Number((sysCardCfg && sysCardCfg.low_bat_warn_pct) ?? 15);
+  const autoPs = (sysCardCfg && sysCardCfg.auto_powersave_enabled) !== false;
+  const critPct = Number((sysCardCfg && sysCardCfg.critical_shutdown_pct) ?? 4);
+  const curMode = (t && t.power_mode) || (sysCardCfg && sysCardCfg.power_mode) || "balanced";
+
+  if (critPct > 0 && pct <= critPct && !critCountdownTimer) {
+    critSecondsLeft = 30;
+    const bd = document.getElementById("lowBatBackdrop");
+    const tl = document.getElementById("lowBatTitle");
+    const ms = document.getElementById("lowBatMsg");
+    const sb = document.getElementById("lowBatSaveBtn");
+    const db = document.getElementById("lowBatDismissBtn");
+    if (tl) { tl.textContent = `Critical Battery (${pct}%)`; tl.style.color = "#ef4444"; }
+    if (sb) sb.style.display = "none";
+    if (db) db.textContent = "Cancel Shutdown";
+    if (bd) bd.classList.add("open");
+    const tick = () => {
+      if (ms) ms.textContent = `Plug in USB-C charger now! Safe shutdown in ${critSecondsLeft}s to protect your SD card.`;
+      if (critSecondsLeft <= 0) {
+        clearInterval(critCountdownTimer);
+        critCountdownTimer = null;
+        powerActionNow("shutdown", true);
+        return;
+      }
+      critSecondsLeft--;
+    };
+    tick();
+    critCountdownTimer = setInterval(tick, 1000);
+    return;
+  }
+
+  if (warnPct > 0 && pct <= warnPct && !lowBatWarnedThisCycle) {
+    lowBatWarnedThisCycle = true;
+    if (autoPs && curMode !== "power_save") {
+      setPowerModeNow("power_save");
+      showToast(`Battery Low (${pct}%) — Power Save enabled automatically`);
+      return;
+    }
+    const bd = document.getElementById("lowBatBackdrop");
+    const tl = document.getElementById("lowBatTitle");
+    const ms = document.getElementById("lowBatMsg");
+    const sb = document.getElementById("lowBatSaveBtn");
+    const db = document.getElementById("lowBatDismissBtn");
+    if (tl) { tl.textContent = `Battery Low (${pct}%)`; tl.style.color = "#f59e0b"; }
+    if (ms) ms.textContent = "Connect USB-C charger or enable Power Save mode to extend runtime.";
+    if (sb) sb.style.display = (curMode === "power_save") ? "none" : "inline-flex";
+    if (db) db.textContent = "Dismiss";
+    if (bd) bd.classList.add("open");
+  }
 }
 
 /* Forward uncaught UI JS errors & promise rejections to persistent backend log */

@@ -932,6 +932,47 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             with open(os.path.join(dev, "power", "control"), "r", encoding="utf-8") as f:
                 self.assertEqual(f.read().strip(), "on")
 
+    def test_power_save_mode_cpu_governor_and_low_battery_config(self):
+        from boards.uconsole import UConsoleBoard
+        from linux.modern_shell.layout import validate_system_card
+        from linux.modern_shell.server import ModernShellState
+        from linux.modern_shell.sys_tools import apply_cpu_power_mode
+
+        sc = validate_system_card({
+            "power_mode": "power_save",
+            "low_bat_warn_pct": 15,
+            "auto_powersave_enabled": True,
+            "critical_shutdown_pct": 4,
+        })
+        self.assertEqual(sc["power_mode"], "power_save")
+        self.assertEqual(sc["low_bat_warn_pct"], 15)
+        self.assertEqual(sc["critical_shutdown_pct"], 4)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            cpud = os.path.join(tmp, "cpu0", "cpufreq")
+            os.makedirs(cpud, exist_ok=True)
+            with open(os.path.join(cpud, "scaling_available_governors"), "w", encoding="utf-8") as f:
+                f.write("ondemand powersave performance\n")
+            with open(os.path.join(cpud, "scaling_governor"), "w", encoding="utf-8") as f:
+                f.write("ondemand\n")
+            res = apply_cpu_power_mode("power_save", sys_cpu_root=tmp)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["governor"], "powersave")
+            self.assertEqual(res["cpus_updated"], 1)
+            with open(os.path.join(cpud, "scaling_governor"), "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "powersave")
+
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            b.set_backlight(85)
+            st.set_power_mode("power_save")
+            self.assertEqual(st.power_mode, "power_save")
+            self.assertEqual(b.get_backlight(), 35)
+            st.set_power_mode("balanced")
+            self.assertEqual(st.power_mode, "balanced")
+            self.assertEqual(b.get_backlight(), 85)
+            b.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()
