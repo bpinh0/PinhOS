@@ -13,21 +13,13 @@
   </theme>
 
   <windowRules>
+    <!-- Open all native / Debian / terminal / browser apps maximized (fullscreen) by default -->
+    <windowRule identifier="*" matchOnce="yes">
+      <action name="Maximize" />
+    </windowRule>
     <!-- Keep the main PinhOS MODERN WebKitGTK desktop shell borderless and undecorated -->
     <windowRule title="PinhOS MODERN*">
       <action name="SetDecorations" decorations="none" />
-    </windowRule>
-    <!-- Open all native / Debian / terminal / browser apps maximized (fullscreen) by default -->
-    <windowRule identifier="*" matchOnce="yes">
-      <action name="If">
-        <query title="PinhOS*" />
-        <then>
-          <action name="None" />
-        </then>
-        <else>
-          <action name="Maximize" />
-        </else>
-      </action>
     </windowRule>
   </windowRules>
 
