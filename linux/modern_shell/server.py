@@ -1227,27 +1227,54 @@ class ModernShellState:
             "launches": int(usage.get("launches", 0)),
         }
 
-    def launch_native(self, target, app_id=None, dry_run=False, mobile=True):
+    def launch_native(self, target, app_id=None, dry_run=False, mobile=True, as_root=False, sudo_password=""):
         ok, res = validate_launch_request(target, app_id=app_id, storage_root=self.storage_root, mobile=mobile)
         if not ok:
             return {"ok": False, "error": res}
         if dry_run:
             return {"ok": True, "argv": res, "launched": False}
+        env = dict(os.environ)
+        env.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+        env.setdefault("GDK_BACKEND", "wayland,x11")
+        env.setdefault("SDL_VIDEODRIVER", "wayland,x11")
+        launch_argv = list(res)
+        stdin_pw = None
+        if as_root and not (hasattr(os, "geteuid") and os.geteuid() == 0):
+            pw = str(sudo_password or "")
+            v_argv = ["sudo", "-S", "-p", "", "-v"] if pw else ["sudo", "-n", "-v"]
+            try:
+                vp = subprocess.run(v_argv, input=(pw + "\n") if pw else None, capture_output=True, text=True, timeout=5)
+                rc_v = vp.returncode
+            except Exception as exc:
+                return {"ok": False, "error": str(exc)}
+            if rc_v != 0:
+                msg = "Incorrect sudo password — try again" if pw else "Administrator (sudo) password required"
+                return {"ok": False, "needs_sudo": True, "error": msg}
+            preserve = "--preserve-env=WAYLAND_DISPLAY,XDG_RUNTIME_DIR,DISPLAY,QT_QPA_PLATFORM,GDK_BACKEND,SDL_VIDEODRIVER"
+            if pw:
+                launch_argv = ["sudo", "-S", "-p", "", preserve] + launch_argv
+                stdin_pw = pw + "\n"
+            else:
+                launch_argv = ["sudo", "-n", preserve] + launch_argv
         try:
-            env = dict(os.environ)
-            env.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
-            env.setdefault("GDK_BACKEND", "wayland,x11")
-            env.setdefault("SDL_VIDEODRIVER", "wayland,x11")
             proc = subprocess.Popen(
-                res,
+                launch_argv,
                 cwd=self.storage_root,
                 env=env,
+                stdin=subprocess.PIPE if stdin_pw else subprocess.DEVNULL,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
+            if stdin_pw and proc.stdin is not None:
+                try:
+                    proc.stdin.write(stdin_pw.encode("utf-8"))
+                    proc.stdin.flush()
+                    proc.stdin.close()
+                except Exception:
+                    pass
             self.record_app_usage(app_id or target)
-            return {"ok": True, "argv": res, "pid": proc.pid, "launched": True}
+            return {"ok": True, "argv": launch_argv, "pid": proc.pid, "launched": True, "as_root": bool(as_root)}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
 
@@ -1517,8 +1544,11 @@ def make_handler(state):
                     app_id=body.get("app_id"),
                     dry_run=bool(body.get("dry_run", False)),
                     mobile=mob,
+                    as_root=bool(body.get("as_root", False)),
+                    sudo_password=body.get("sudo_password", ""),
                 )
-                self._send_json(200 if res.get("ok") else 403, res)
+                code = 200 if res.get("ok") else (401 if res.get("needs_sudo") else 403)
+                self._send_json(code, res)
                 return
 
             if route == "/api/weather":

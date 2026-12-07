@@ -73,6 +73,7 @@ DEFAULT_SYSTEM_CARD = {
     "weather_mode": "5day",
     "osk_mode": "auto",
     "pinned_apps": list(DEFAULT_PINNED_APPS),
+    "root_apps": [],
     "browser_mobile_default": True,
     "poll_ms": 2000,
     "glass_opacity": 0.92,
@@ -114,6 +115,7 @@ def validate_system_card(raw):
     out = dict(DEFAULT_SYSTEM_CARD)
     out["metrics"] = list(DEFAULT_SYSTEM_CARD["metrics"])
     out["pinned_apps"] = list(DEFAULT_PINNED_APPS)
+    out["root_apps"] = []
     out["screensaver_custom_urls"] = []
     out["status_bar_icons"] = dict(DEFAULT_STATUS_BAR_ICONS)
     if not isinstance(raw, dict):
@@ -147,6 +149,14 @@ def validate_system_card(raw):
                 clean_p.append(sp)
         if clean_p:
             out["pinned_apps"] = clean_p
+    raw_roots = raw.get("root_apps")
+    if isinstance(raw_roots, list):
+        clean_r = []
+        for rid in raw_roots[:32]:
+            sr = str(rid or "").strip().lower()
+            if sr and len(sr) <= 64 and sr not in clean_r and all(c.isalnum() or c in "_-." for c in sr):
+                clean_r.append(sr)
+        out["root_apps"] = clean_r
     try:
         out["poll_ms"] = max(500, min(10000, int(raw.get("poll_ms", out["poll_ms"]))))
     except Exception:
