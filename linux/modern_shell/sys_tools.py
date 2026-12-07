@@ -1186,3 +1186,253 @@ def get_bluetooth_status(sys_bt_root="/sys/class/bluetooth", fallback_enabled=Fa
         powered = "powered: yes" in out.lower()
         return {"available": True, "enabled": powered, "connected": False}
     return {"available": True, "enabled": bool(fallback_enabled), "connected": False}
+
+
+# ---------------------------------------------------------------------------
+# 13. Bluetooth / BLE Pairing & Device Management (bluetoothctl)
+# ---------------------------------------------------------------------------
+_BT_MAC_RE = re.compile(r"^([0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}$")
+_BT_DEV_LINE_RE = re.compile(r"^Device\s+([0-9A-Fa-f:]{17})\s+(.*)$")
+
+
+def bt_power(enable, runner=None):
+    """Turn Bluetooth adapter on/off via rfkill + bluetoothctl."""
+    run = runner or _default_run
+    en = bool(enable)
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    pfx = [] if is_root else ["sudo", "-n"]
+    if en:
+        run(pfx + ["rfkill", "unblock", "bluetooth"], timeout=6)
+    rc, out, err = run(["bluetoothctl", "power", "on" if en else "off"], timeout=8)
+    if rc != 0:
+        return {"ok": False, "enabled": en, "error": (err.strip() or out.strip() or "bluetoothctl unavailable")[-200:]}
+    return {"ok": True, "enabled": en}
+
+
+def _parse_bt_device_lines(text):
+    out = {}
+    for line in str(text or "").splitlines():
+        m = _BT_DEV_LINE_RE.match(line.strip())
+        if m:
+            mac = m.group(1).upper()
+            name = m.group(2).strip() or mac
+            out[mac] = name
+    return out
+
+
+def bt_list_devices(runner=None):
+    """List known, paired, and connected Bluetooth/BLE devices via bluetoothctl."""
+    run = runner or _default_run
+    st = get_bluetooth_status(runner=run)
+    rc_all, out_all, err_all = run(["bluetoothctl", "devices"], timeout=6)
+    if rc_all != 0:
+        return {"ok": False, "enabled": bool(st.get("enabled")), "devices": [], "error": (err_all.strip() or "bluetoothctl unavailable")[-160:]}
+    all_devs = _parse_bt_device_lines(out_all)
+    _, out_p, _ = run(["bluetoothctl", "devices", "Paired"], timeout=5)
+    paired_set = set(_parse_bt_device_lines(out_p).keys())
+    _, out_c, _ = run(["bluetoothctl", "devices", "Connected"], timeout=5)
+    conn_set = set(_parse_bt_device_lines(out_c).keys())
+    devices = []
+    for mac, name in all_devs.items():
+        devices.append({
+            "mac": mac,
+            "name": name,
+            "paired": mac in paired_set,
+            "connected": mac in conn_set,
+        })
+    devices.sort(key=lambda d: (not d["connected"], not d["paired"], d["name"].lower()))
+    return {"ok": True, "enabled": bool(st.get("enabled")), "available": bool(st.get("available")), "devices": devices}
+
+
+def bt_scan(duration_s=5, runner=None):
+    """Run a bounded Bluetooth/BLE discovery scan and return discovered devices."""
+    run = runner or _default_run
+    sec = max(2, min(12, int(duration_s or 5)))
+    bt_power(True, runner=run)
+    run(["bluetoothctl", "--timeout", str(sec), "scan", "on"], timeout=sec + 5)
+    return bt_list_devices(runner=run)
+
+
+def bt_device_action(mac, action, runner=None):
+    """Pair/connect, disconnect, or remove a Bluetooth/BLE device by validated MAC."""
+    m = str(mac or "").strip().upper()
+    act = str(action or "").strip().lower()
+    if not _BT_MAC_RE.match(m):
+        return {"ok": False, "error": "Invalid Bluetooth MAC address"}
+    if act not in ("connect", "disconnect", "remove"):
+        return {"ok": False, "error": f"Unsupported action: {act!r}"}
+    run = runner or _default_run
+    if act == "connect":
+        run(["bluetoothctl", "pair", m], timeout=15)
+        run(["bluetoothctl", "trust", m], timeout=6)
+        rc, out, err = run(["bluetoothctl", "connect", m], timeout=15)
+    elif act == "disconnect":
+        rc, out, err = run(["bluetoothctl", "disconnect", m], timeout=10)
+    else:
+        rc, out, err = run(["bluetoothctl", "remove", m], timeout=10)
+    if rc != 0:
+        return {"ok": False, "mac": m, "action": act, "error": (err.strip() or out.strip() or f"Bluetooth {act} failed")[-200:]}
+    res = bt_list_devices(runner=run)
+    return {"ok": True, "mac": m, "action": act, "devices": res.get("devices", [])}
+
+
+# ---------------------------------------------------------------------------
+# 14. Debian APT Package Manager & Native .desktop App Discovery
+# ---------------------------------------------------------------------------
+_APT_PKG_RE = re.compile(r"^[a-z0-9][a-z0-9+.\-]{1,63}$")
+_DESKTOP_FIELD_CODES_RE = re.compile(r"\s+%[fFuUdDnNickvm]")
+_DESKTOP_SKIP_IDS = frozenset({
+    "chromium", "chromium-browser", "foot", "foot-server", "footclient",
+    "xterm", "uxterm", "debian-xterm", "debian-uxterm", "vim", "nano",
+})
+
+FEATURED_DEBIAN_APPS = [
+    {"pkg": "vlc", "name": "VLC Media Player", "desc": "Plays local video, audio & network streams"},
+    {"pkg": "gimp", "name": "GIMP Image Editor", "desc": "Full-featured raster graphics editor"},
+    {"pkg": "geany", "name": "Geany IDE", "desc": "Fast lightweight code editor & IDE"},
+    {"pkg": "mousepad", "name": "Mousepad", "desc": "Clean GTK text & code editor"},
+    {"pkg": "galculator", "name": "Galculator", "desc": "Scientific & programmer calculator"},
+    {"pkg": "mupdf", "name": "MuPDF Viewer", "desc": "Lightweight PDF & e-book reader"},
+    {"pkg": "audacious", "name": "Audacious Audio", "desc": "Lightweight music & MP3/FLAC player"},
+    {"pkg": "gparted", "name": "GParted", "desc": "Graphical disk & SD partition editor"},
+    {"pkg": "retroarch", "name": "RetroArch", "desc": "Multi-system retro game emulator frontend"},
+    {"pkg": "htop", "name": "htop Monitor", "desc": "Interactive terminal system monitor"},
+]
+
+
+def parse_desktop_file(path):
+    """Parse a standard Freedesktop .desktop file into a launchable app metadata dict or None."""
+    try:
+        with open(path, "r", encoding="utf-8", errors="ignore") as f:
+            lines = f.read().splitlines()
+    except Exception:
+        return None
+    in_entry = False
+    fields = {}
+    for raw in lines:
+        ln = raw.strip()
+        if not ln or ln.startswith("#"):
+            continue
+        if ln.startswith("["):
+            in_entry = (ln == "[Desktop Entry]")
+            continue
+        if not in_entry or "=" not in ln:
+            continue
+        k, v = ln.split("=", 1)
+        k = k.strip()
+        if k not in fields:
+            fields[k] = v.strip()
+    if fields.get("Type", "").lower() != "application":
+        return None
+    if fields.get("NoDisplay", "").lower() == "true" or fields.get("Hidden", "").lower() == "true":
+        return None
+    if fields.get("Terminal", "").lower() == "true":
+        return None
+    name = fields.get("Name", "").strip()
+    exec_raw = fields.get("Exec", "").strip()
+    if not name or not exec_raw:
+        return None
+    desktop_id = os.path.splitext(os.path.basename(path))[0].strip().lower()
+    if not desktop_id or desktop_id in _DESKTOP_SKIP_IDS:
+        return None
+    exec_clean = _DESKTOP_FIELD_CODES_RE.sub("", exec_raw).strip()
+    cats = [c.strip() for c in fields.get("Categories", "").split(";") if c.strip()]
+    return {
+        "id": f"deb_{re.sub(r'[^a-z0-9_-]', '_', desktop_id)[:36]}",
+        "desktop_id": desktop_id,
+        "name": name[:36],
+        "desc": (fields.get("Comment") or fields.get("GenericName") or "Debian Native App")[:80],
+        "exec": exec_clean,
+        "categories": cats[:4],
+        "path": path,
+        "source": "debian",
+        "pkg": desktop_id,
+    }
+
+
+def discover_native_desktop_apps(search_dirs=None):
+    """Discover installed Debian GUI apps from Freedesktop .desktop directories."""
+    dirs = search_dirs if search_dirs is not None else [
+        "/usr/share/applications",
+        os.path.expanduser("~/.local/share/applications"),
+    ]
+    seen = {}
+    for d in dirs:
+        if not d or not os.path.isdir(d):
+            continue
+        for fp in sorted(glob.glob(os.path.join(d, "*.desktop"))):
+            meta = parse_desktop_file(fp)
+            if meta is not None and meta["id"] not in seen:
+                seen[meta["id"]] = meta
+    return sorted(seen.values(), key=lambda x: x["name"].lower())
+
+
+def _dpkg_installed_set(pkgs, runner=None):
+    if not pkgs:
+        return set()
+    run = runner or _default_run
+    rc, out, _ = run(["dpkg-query", "-W", "-f=${Package}\t${Status}\n"] + list(pkgs), timeout=6)
+    installed = set()
+    for line in (out or "").splitlines():
+        parts = line.split("\t")
+        if len(parts) == 2 and "install ok installed" in parts[1]:
+            installed.add(parts[0].strip())
+    return installed
+
+
+def apt_search_packages(query="", runner=None):
+    """Search Debian APT repositories or return curated featured apps with live installed status."""
+    run = runner or _default_run
+    q = str(query or "").strip()
+    if not q:
+        inst = _dpkg_installed_set([a["pkg"] for a in FEATURED_DEBIAN_APPS], runner=run)
+        items = [dict(a, installed=(a["pkg"] in inst)) for a in FEATURED_DEBIAN_APPS]
+        return {"ok": True, "query": "", "featured": True, "packages": items}
+    if len(q) > 64 or any(c in q for c in (";", "&", "|", "`", "$", "\n", "\r")):
+        return {"ok": False, "packages": [], "error": "Invalid search query"}
+    rc, out, err = run(["apt-cache", "search", "--names-only", q], timeout=10)
+    if rc != 0 or not out.strip():
+        rc, out, err = run(["apt-cache", "search", q], timeout=10)
+    if rc != 0:
+        return {"ok": False, "packages": [], "error": (err.strip() or "apt-cache unavailable")[-160:]}
+    raw_items = []
+    for line in out.splitlines()[:24]:
+        if " - " not in line:
+            continue
+        pkg, desc = line.split(" - ", 1)
+        pkg = pkg.strip()
+        if not _APT_PKG_RE.match(pkg):
+            continue
+        raw_items.append({"pkg": pkg, "name": pkg, "desc": desc.strip()[:96]})
+    inst = _dpkg_installed_set([x["pkg"] for x in raw_items], runner=run)
+    for x in raw_items:
+        x["installed"] = x["pkg"] in inst
+    return {"ok": True, "query": q, "featured": False, "packages": raw_items}
+
+
+def apt_install_package(pkg, runner=None):
+    """Install a validated Debian package via parameterized apt-get."""
+    p = str(pkg or "").strip().lower()
+    if not _APT_PKG_RE.match(p):
+        return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
+    run = runner or _default_run
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    pfx = [] if is_root else ["sudo", "-n"]
+    rc, out, err = run(pfx + ["apt-get", "install", "-y", "--no-install-recommends", p], timeout=180)
+    if rc != 0:
+        return {"ok": False, "pkg": p, "error": (err.strip() or out.strip() or "apt-get install failed")[-240:]}
+    return {"ok": True, "pkg": p, "message": f"Installed {p}"}
+
+
+def apt_remove_package(pkg, runner=None):
+    """Remove a validated Debian package via parameterized apt-get."""
+    p = str(pkg or "").strip().lower()
+    if not _APT_PKG_RE.match(p):
+        return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
+    run = runner or _default_run
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    pfx = [] if is_root else ["sudo", "-n"]
+    rc, out, err = run(pfx + ["apt-get", "remove", "-y", p], timeout=120)
+    if rc != 0:
+        return {"ok": False, "pkg": p, "error": (err.strip() or out.strip() or "apt-get remove failed")[-240:]}
+    return {"ok": True, "pkg": p, "message": f"Removed {p}"}

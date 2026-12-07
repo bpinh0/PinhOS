@@ -50,9 +50,17 @@ from linux.modern_shell.sys_tools import (
     PowerButtonEvdevMonitor,
     SerialConsoleManager,
     add_ssh_key,
+    apt_install_package,
+    apt_remove_package,
+    apt_search_packages,
+    bt_device_action,
+    bt_list_devices,
+    bt_power,
+    bt_scan,
     capture_screenshot,
     configure_displays,
     detect_physical_keyboard,
+    discover_native_desktop_apps,
     get_audio_volume,
     get_bluetooth_status,
     get_wifi_signal,
@@ -127,6 +135,7 @@ LAUNCH_ALLOWLIST = {
     "files": ("pcmanfm", "thunar", "nautilus", "dolphin"),
     "browser": ("chromium", "chromium-browser", "google-chrome", "firefox"),
     "applet": ("micropython", "python3"),
+    "desktop": (),
 }
 
 _FORBIDDEN_ARG_CHARS = set(";|&$`><\n\r")
@@ -142,6 +151,26 @@ def validate_launch_request(target, app_id=None, storage_root=None, which_fn=Non
         return False, f"Launch target not allowed: {t!r}"
 
     finder = which_fn or shutil.which
+    if t == "desktop":
+        import shlex
+        aid = str(app_id or "").strip()
+        if not aid or len(aid) > 64 or any(c in _FORBIDDEN_ARG_CHARS for c in aid):
+            return False, "Invalid desktop app id"
+        desk_apps = discover_native_desktop_apps()
+        match = next((a for a in desk_apps if a["id"] == aid or a["desktop_id"] == aid), None)
+        if match is None:
+            return False, f"Native desktop app not found: {aid}"
+        try:
+            parts = shlex.split(match["exec"])
+        except Exception:
+            return False, "Invalid desktop Exec line"
+        if not parts:
+            return False, "Empty desktop Exec line"
+        exe = parts[0] if os.path.isabs(parts[0]) and os.path.isfile(parts[0]) else finder(parts[0])
+        if not exe:
+            return False, f"Executable not found: {parts[0]}"
+        return True, [exe] + parts[1:]
+
     if t == "applet":
         aid = str(app_id or "").strip()
         if not aid or len(aid) > 64 or any(c in _FORBIDDEN_ARG_CHARS for c in aid) or "/" in aid or "\\" in aid or ".." in aid:
@@ -976,7 +1005,10 @@ class ModernShellState:
         if "wifi" in payload:
             self.quick_state["wifi"] = bool(payload["wifi"])
         if "ble" in payload:
-            self.quick_state["ble"] = bool(payload["ble"])
+            ble_en = bool(payload["ble"])
+            self.quick_state["ble"] = ble_en
+            bt_power(ble_en)
+            self._bt_cache["enabled"] = ble_en
         if "muted" in payload:
             muted = bool(payload["muted"])
             self.quick_state["muted"] = muted
@@ -1147,7 +1179,19 @@ def make_handler(state):
                 return
 
             if route == "/api/apps":
-                self._send_json(200, {"apps": _discover_apps(REPO_ROOT, state.storage_root)})
+                self._send_json(200, {
+                    "apps": _discover_apps(REPO_ROOT, state.storage_root),
+                    "desktop_apps": discover_native_desktop_apps(),
+                })
+                return
+
+            if route == "/api/bluetooth/devices":
+                self._send_json(200, bt_list_devices())
+                return
+
+            if route == "/api/apt/search":
+                q = (qs.get("q") or [""])[0]
+                self._send_json(200, apt_search_packages(q))
                 return
 
             if route == "/api/themes":
@@ -1397,6 +1441,37 @@ def make_handler(state):
                 res = set_wifi_country(cc)
                 if res.get("ok"):
                     state.cfg.set("wifi_country", cc, save_now=True, board=state.board)
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/bluetooth/power":
+                en = bool(body.get("enable"))
+                res = bt_power(en)
+                state.quick_state["ble"] = en
+                state._bt_cache["enabled"] = en
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/bluetooth/scan":
+                res = bt_scan(duration_s=int(body.get("duration_s", 5) or 5))
+                if res.get("ok"):
+                    state.quick_state["ble"] = bool(res.get("enabled", True))
+                    state._bt_cache["enabled"] = state.quick_state["ble"]
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/bluetooth/action":
+                res = bt_device_action(body.get("mac"), body.get("action"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/apt/install":
+                res = apt_install_package(body.get("pkg"))
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/apt/remove":
+                res = apt_remove_package(body.get("pkg"))
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 

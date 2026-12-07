@@ -16,6 +16,67 @@
     try { window.close(); } catch (e) {}
   }
 
+  let exitModalEl = null;
+  function hideExitConfirm() {
+    if (exitModalEl && exitModalEl.parentNode) {
+      exitModalEl.parentNode.removeChild(exitModalEl);
+    }
+    exitModalEl = null;
+  }
+
+  function promptExitWebApp() {
+    if (exitModalEl) return;
+    const hostLabel = (window.location.hostname || "App").replace(/^(www\.|m\.)/, "");
+    const overlay = document.createElement("div");
+    overlay.id = "__pinhosExitModal";
+    overlay.setAttribute("style", [
+      "position:fixed;inset:0;z-index:2147483647;display:flex;align-items:center;justify-content:center;",
+      "background:rgba(8,10,16,0.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);",
+      "font-family:system-ui,-apple-system,sans-serif;"
+    ].join(""));
+    const card = document.createElement("div");
+    card.setAttribute("style", [
+      "background:#141821;border:1px solid rgba(255,255,255,0.16);border-radius:16px;",
+      "padding:20px 24px;min-width:280px;max-width:340px;color:#f1f5f9;",
+      "box-shadow:0 20px 50px rgba(0,0,0,0.65);text-align:center;"
+    ].join(""));
+    const title = document.createElement("div");
+    title.textContent = "Exit " + hostLabel + "?";
+    title.setAttribute("style", "font-size:17px;font-weight:700;margin-bottom:6px;");
+    const sub = document.createElement("div");
+    sub.textContent = "Return to PinhOS MODERN desktop";
+    sub.setAttribute("style", "font-size:13px;color:#94a3b8;margin-bottom:18px;");
+    const row = document.createElement("div");
+    row.setAttribute("style", "display:flex;gap:10px;justify-content:center;");
+
+    const btnCancel = document.createElement("button");
+    btnCancel.textContent = "Cancel (Esc)";
+    btnCancel.setAttribute("style", [
+      "flex:1;padding:10px 14px;border-radius:10px;border:1px solid rgba(255,255,255,0.16);",
+      "background:#1e2433;color:#e2e8f0;font-size:13px;font-weight:600;cursor:pointer;"
+    ].join(""));
+    btnCancel.onclick = function () { hideExitConfirm(); };
+
+    const btnExit = document.createElement("button");
+    btnExit.textContent = "Exit App (Enter)";
+    btnExit.setAttribute("style", [
+      "flex:1;padding:10px 14px;border-radius:10px;border:none;",
+      "background:#f59e0b;color:#0b0e14;font-size:13px;font-weight:700;cursor:pointer;"
+    ].join(""));
+    btnExit.onclick = function () { hideExitConfirm(); closeWebAppNow(); };
+
+    overlay.onclick = function (ev) { if (ev.target === overlay) hideExitConfirm(); };
+    row.appendChild(btnCancel);
+    row.appendChild(btnExit);
+    card.appendChild(title);
+    card.appendChild(sub);
+    card.appendChild(row);
+    overlay.appendChild(card);
+    (document.body || document.documentElement).appendChild(overlay);
+    exitModalEl = overlay;
+    setTimeout(function () { try { btnExit.focus(); } catch (e) {} }, 10);
+  }
+
   function isAppRootPage() {
     const p = (window.location.pathname || "/").replace(/\/+$/, "") || "/";
     const q = window.location.search || "";
@@ -58,11 +119,25 @@
     }
   }, true);
 
-  // 4. Escape & Backspace = Back step-by-step, then exit app cleanly at root (or on double-tap Escape)
+  // 4. Escape & Backspace = Back step-by-step, then prompt exit confirmation at root (or double-tap Escape)
   let lastEscTs = 0;
   window.addEventListener("keydown", function (e) {
     const isEsc = e.key === "Escape" || e.key === "Esc" || e.keyCode === 27;
     const isBksp = e.key === "Backspace" || e.keyCode === 8;
+    const isEnter = e.key === "Enter" || e.keyCode === 13;
+    if (exitModalEl) {
+      if (isEsc || isBksp) {
+        e.preventDefault();
+        e.stopPropagation();
+        hideExitConfirm();
+      } else if (isEnter) {
+        e.preventDefault();
+        e.stopPropagation();
+        hideExitConfirm();
+        closeWebAppNow();
+      }
+      return;
+    }
     if (!isEsc && !isBksp) return;
     const t = e.target;
     const inText = !!(t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable));
@@ -76,13 +151,13 @@
 
     const now = Date.now();
     if (isEsc && (now - lastEscTs) < 420) {
-      closeWebAppNow();
+      promptExitWebApp();
       return;
     }
     if (isEsc) lastEscTs = now;
 
     if (isAppRootPage()) {
-      closeWebAppNow();
+      promptExitWebApp();
       return;
     }
     const before = window.location.href;
@@ -90,11 +165,11 @@
       window.history.back();
       setTimeout(function () {
         if (window.location.href === before) {
-          closeWebAppNow();
+          promptExitWebApp();
         }
       }, 260);
     } else {
-      closeWebAppNow();
+      promptExitWebApp();
     }
   }, true);
 })();
