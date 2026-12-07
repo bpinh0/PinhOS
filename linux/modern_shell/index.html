@@ -438,7 +438,7 @@
 
   /* Android-Style Power Dialog & Screen Sleep Curtain */
   .pwr-backdrop {
-    position: fixed; inset: 0; z-index: 110; display: none;
+    position: fixed; inset: 0; z-index: 300; display: none;
     align-items: center; justify-content: center;
     background: rgba(4, 6, 10, 0.88); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
   }
@@ -554,7 +554,7 @@
 
   /* Debian/GDM-Style Obsidian Amber Login / Lock Screen */
   .login-overlay {
-    position: fixed; inset: 0; z-index: 150; display: none;
+    position: fixed; inset: 0; z-index: 280; display: none; pointer-events: auto;
     flex-direction: column; align-items: center; justify-content: center; gap: 18px;
     background: radial-gradient(circle at 50% 25%, rgba(245, 158, 11, 0.14), transparent 55%), #050608;
   }
@@ -2857,6 +2857,14 @@ document.addEventListener("keydown", e => {
   if (pwrOpen) {
     if (e.key === "Escape") { closePowerDialog(); return; }
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) { e.preventDefault(); spatialNav(e.key); return; }
+    return;
+  }
+  const loginOpen = document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open");
+  if (loginOpen) {
+    const pwEl = document.getElementById("loginPassIn");
+    if (pwEl && document.activeElement !== pwEl && e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
+      pwEl.focus();
+    }
     return;
   }
   const cmdOpen = document.getElementById("cmdBackdrop").classList.contains("open");

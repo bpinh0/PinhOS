@@ -284,13 +284,24 @@ class ModernWebKitHost:
             self.stop_backend()
             Gtk.main_quit()
 
+        def _on_load_changed(_wv, load_event):
+            if load_event == WebKit2.LoadEvent.FINISHED:
+                try:
+                    win.present()
+                    webview.grab_focus()
+                except Exception:
+                    pass
+
         webview.connect("context-menu", _on_context_menu)
         webview.connect("decide-policy", _on_decide_policy)
+        webview.connect("load-changed", _on_load_changed)
         win.connect("key-press-event", _on_key_press)
         win.connect("destroy", _on_destroy)
 
         win.add(webview)
         win.show_all()
+        win.present()
+        webview.grab_focus()
         webview.load_uri(url)
 
         print(
