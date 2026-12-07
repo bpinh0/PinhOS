@@ -1106,6 +1106,27 @@
   <!-- Android-Style App Context Menu (Right-Click / Touch Long-Press) -->
   <div class="app-ctx-menu" id="appCtxMenu" role="menu" aria-label="App Actions"></div>
 
+  <!-- Administrator (sudo) Password Dialog for Debian APT Operations -->
+  <div class="pwr-backdrop" id="sudoBackdrop" role="dialog" aria-label="Administrator Authentication" onclick="if(event.target===this) closeSudoDialog()">
+    <div class="pwr-card" style="max-width:420px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;">
+        <strong style="font-size:15px;color:#f59e0b;">Administrator Password Required</strong>
+        <span class="badge">SUDO</span>
+      </div>
+      <div class="g-sub" id="sudoPromptDesc">Enter your sudo password to continue.</div>
+      <div class="term-in-row">
+        <input class="cfg-in" id="sudoPassIn" type="password" placeholder="sudo password..." onkeydown="if(event.key==='Enter')submitSudoDialog()" />
+        <button class="pill-btn" type="button" id="sudoEyeBtn" onclick="toggleSudoPwVis()">Show</button>
+      </div>
+      <div class="g-sub" id="sudoErr" style="color:#fca5a5;min-height:16px;"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="pill-btn" type="button" onclick="oskShow(document.getElementById('sudoPassIn'), true)">Keyboard</button>
+        <button class="pill-btn" type="button" onclick="closeSudoDialog()">Cancel</button>
+        <button class="btn-primary" type="button" id="sudoSubmitBtn" onclick="submitSudoDialog()">Authenticate</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Cyberdeck Slideshow / Ambient Screensaver Overlay -->
   <div class="ss-overlay" id="screensaverOverlay" onclick="stopScreensaver(true)">
     <img class="ss-slide" id="ssImgA" alt="" />
@@ -1956,6 +1977,7 @@ async function openWindow(kind) {
   if (activeWin === kind) { closeWindow(); return; }
   if (serialPollId) { clearInterval(serialPollId); serialPollId = null; }
   activeWin = kind;
+  if (kind && kind !== "apps" && kind !== "app_details") recordAppUsageNow(kind);
   document.querySelectorAll(".dock-btn").forEach(b => b.classList.toggle("active", b.dataset.win === kind));
   const title = document.getElementById("winTitle"), body = document.getElementById("winBody");
   const sc = document.getElementById("winScrim"); if (sc) sc.classList.add("open");
@@ -2154,16 +2176,72 @@ function searchAptStore() {
   aptSearchQuery = String((document.getElementById("aptSearchIn") || {}).value || "").trim();
   renderStoreView();
 }
-async function aptPkgAction(op, pkg) {
+let pendingSudoRetry = null;
+function openSudoDialog(desc, onConfirm, errMsg) {
+  const bd = document.getElementById("sudoBackdrop");
+  const dEl = document.getElementById("sudoPromptDesc");
+  const eEl = document.getElementById("sudoErr");
+  const inp = document.getElementById("sudoPassIn");
+  if (!bd || !inp) return;
+  pendingSudoRetry = onConfirm;
+  if (dEl) dEl.textContent = desc || "Enter your sudo password to continue.";
+  if (eEl) eEl.textContent = errMsg || "";
+  inp.value = "";
+  inp.type = "password";
+  const eye = document.getElementById("sudoEyeBtn"); if (eye) eye.textContent = "Show";
+  bd.classList.add("open");
+  setTimeout(() => inp.focus(), 20);
+}
+function closeSudoDialog() {
+  const bd = document.getElementById("sudoBackdrop");
+  const inp = document.getElementById("sudoPassIn");
+  if (bd) bd.classList.remove("open");
+  if (inp) inp.value = "";
+  pendingSudoRetry = null;
+}
+function toggleSudoPwVis() {
+  const inp = document.getElementById("sudoPassIn"), btn = document.getElementById("sudoEyeBtn");
+  if (!inp) return;
+  const show = inp.type === "password";
+  inp.type = show ? "text" : "password";
+  if (btn) btn.textContent = show ? "Hide" : "Show";
+  inp.focus();
+}
+async function submitSudoDialog() {
+  const inp = document.getElementById("sudoPassIn");
+  const pw = inp ? inp.value : "";
+  if (!pw) {
+    const eEl = document.getElementById("sudoErr");
+    if (eEl) eEl.textContent = "Password cannot be empty.";
+    return;
+  }
+  const cb = pendingSudoRetry;
+  closeSudoDialog();
+  if (typeof cb === "function") await cb(pw);
+}
+
+async function aptPkgAction(op, pkg, sudoPassword) {
   const el = document.getElementById("storeMsg");
   if (el) el.textContent = `${op === "install" ? "Installing" : "Removing"} ${pkg} via APT... (please wait)`;
   showToast(`${op === "install" ? "Installing" : "Removing"} ${pkg}...`);
-  const r = await apiPost("/api/apt/" + op, { pkg });
+  const payload = { pkg };
+  if (sudoPassword) payload.sudo_password = sudoPassword;
+  const r = await apiPost("/api/apt/" + op, payload);
   const d = await r.json().catch(() => ({}));
+  if (!d.ok && d.needs_sudo) {
+    openSudoDialog(
+      `${op === "install" ? "Install" : "Remove"} Debian package "${pkg}" via APT`,
+      (pw) => aptPkgAction(op, pkg, pw),
+      sudoPassword ? (d.error || "Incorrect sudo password") : ""
+    );
+    return;
+  }
   showToast(d.ok ? `${op === "install" ? "Installed" : "Removed"} ${pkg}` : (d.error || "APT operation failed"));
-  await renderStoreView();
-  const el2 = document.getElementById("storeMsg");
-  if (el2) el2.textContent = d.ok ? `${d.message || op + " OK"} — check App Drawer!` : (d.error || "Failed");
+  if (activeWin === "store") {
+    await renderStoreView();
+    const el2 = document.getElementById("storeMsg");
+    if (el2) el2.textContent = d.ok ? `${d.message || op + " OK"} — check App Drawer!` : (d.error || "Failed");
+  }
 }
 async function storeAction(op, id, kind) {
   const r = await apiPost("/api/store/" + op, { id, kind }); const d = await r.json();
@@ -3885,32 +3963,97 @@ function openAppContextMenu(ev, appId) {
   m.style.left = x + "px";
   m.style.top = y + "px";
 }
-function showAppDetails(appId) {
-  const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "unknown", desc: "" };
+function fmtBytesHuman(b) {
+  const n = Number(b || 0);
+  if (n <= 0) return "System";
+  if (n >= 1024 * 1024 * 1024) return (n / (1024 * 1024 * 1024)).toFixed(2) + " GB";
+  if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + " MB";
+  if (n >= 1024) return Math.round(n / 1024) + " KB";
+  return n + " B";
+}
+function fmtLastUsed(ts) {
+  if (!ts) return "Never";
+  const diff = Math.max(0, Math.floor(Date.now() / 1000) - Number(ts));
+  if (diff < 60) return "Just now";
+  if (diff < 3600) return `${Math.floor(diff / 60)} min ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return new Date(Number(ts) * 1000).toLocaleDateString();
+}
+function recordAppUsageNow(appId) {
+  if (!appId) return;
+  apiPost("/api/app-usage", { id: appId }).catch(() => {});
+}
+
+async function showAppDetails(appId) {
+  const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "builtin", desc: "", color: "#38bdf8", svg: '<rect x="4" y="4" width="16" height="16" rx="3"/>', act: `openWindow('${appId}')` };
   const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : [];
   const isPin = pins.includes(appId);
-  const bd = document.getElementById("winBackdrop");
+  const ov = document.getElementById("winOverlay");
+  const sc = document.getElementById("winScrim");
   const title = document.getElementById("winTitle");
   const body = document.getElementById("winBody");
-  if (!bd || !title || !body) return;
+  if (!ov || !title || !body) return;
+  toggleQuickDrawer(false);
   activeWin = "app_details";
-  bd.classList.add("open");
-  title.textContent = `App Details · ${meta.label || appId}`;
+  ov.classList.add("open");
+  if (sc) sc.classList.add("open");
+  title.textContent = `App Info · ${meta.label || appId}`;
+  body.innerHTML = `<div class="g-sub" style="padding:18px;">Loading app details...</div>`;
+
+  const qs = new URLSearchParams({ id: appId, source: meta.source || "", pkg: meta.pkg || "" });
+  const r = await fetch("/api/app-details?" + qs.toString()).catch(() => null);
+  const det = r ? await r.json().catch(() => ({})) : {};
+  const esc = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const totalBytes = Number(det.disk_bytes || 0) + Number(det.data_bytes || 0);
+  const removable = !!(det.removable || meta.source === "store" || meta.source === "debian");
+  const dispName = esc(meta.label || det.name || appId);
+  const dispVer = esc(det.version || meta.version || "1.1.0");
+  const dispSrc = esc((det.source || meta.source || "builtin").toUpperCase());
+  const dispSec = esc(det.section || dispSrc);
+  const dispDesc = esc(meta.desc || det.desc || "PinhOS MODERN Application");
+
   body.innerHTML = `
     <div class="cfg-card">
-      <div class="cfg-card-title">${meta.label || appId}</div>
-      <div class="list-row"><span>App ID</span><strong>${appId}</strong></div>
-      <div class="list-row"><span>Source</span><span class="badge">${(meta.source || "app").toUpperCase()}</span></div>
-      ${meta.version ? `<div class="list-row"><span>Version</span><span>v${meta.version}</span></div>` : ""}
-      ${meta.pkg ? `<div class="list-row"><span>Debian Package</span><code>${meta.pkg}</code></div>` : ""}
-      ${meta.exec ? `<div class="list-row"><span>Command</span><code>${meta.exec}</code></div>` : ""}
-      ${meta.path ? `<div class="list-row"><span>Path</span><span class="g-sub">${meta.path}</span></div>` : ""}
-      <div class="g-sub">${meta.desc || "PinhOS MODERN Application"}</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
-        <button class="btn-primary" onclick="${meta.act}">Open App</button>
-        <button class="pill-btn" onclick="togglePinApp('${appId}');showAppDetails('${appId}')">${isPin ? "Unpin from Home" : "Pin to Home"}</button>
-        ${(meta.source === "store" || meta.source === "debian") ? `<button class="mini-btn danger" onclick="removeAppFromMenu('${appId}')">Remove App</button>` : ""}
+      <div style="display:flex;align-items:center;gap:14px;">
+        <div style="width:56px;height:56px;border-radius:16px;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);display:flex;align-items:center;justify-content:center;flex-shrink:0;">
+          <svg style="width:28px;height:28px;" viewBox="0 0 24 24" fill="none" stroke="${meta.color || '#38bdf8'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${meta.svg || '<rect x="4" y="4" width="16" height="16" rx="3"/>'}</svg>
+        </div>
+        <div style="flex:1;min-width:0;">
+          <div style="font-size:18px;font-weight:800;display:flex;align-items:center;gap:8px;flex-wrap:wrap;">${dispName} <span class="badge">${dispSrc}</span></div>
+          <div class="g-sub">Version ${dispVer} &middot; ${dispSec}</div>
+          <div class="g-sub" style="margin-top:2px;">${dispDesc}</div>
+        </div>
       </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn-primary" onclick="recordAppUsageNow('${appId}');${meta.act}">&#9654; Open</button>
+        <button class="pill-btn" onclick="togglePinApp('${appId}').then(()=>showAppDetails('${appId}'))">${isPin ? "&#9734; Unpin from Home" : "&#9733; Pin to Home"}</button>
+        ${removable ? `<button class="mini-btn danger" style="margin-left:auto;padding:7px 14px;" onclick="removeAppFromMenu('${appId}')">&#128465; Uninstall</button>`
+          : `<span class="g-sub" style="margin-left:auto;align-self:center;">Core System App</span>`}
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;">
+      <div class="cfg-card" style="gap:4px;">
+        <div class="g-sub">Storage Used</div>
+        <div style="font-size:18px;font-weight:800;">${fmtBytesHuman(totalBytes)}</div>
+        <div class="g-sub">${det.data_bytes > 0 ? `App ${fmtBytesHuman(det.disk_bytes)} · Data ${fmtBytesHuman(det.data_bytes)}` : (det.disk_bytes > 0 ? "Installed footprint" : "Built-in shell")}</div>
+      </div>
+      <div class="cfg-card" style="gap:4px;">
+        <div class="g-sub">Last Used</div>
+        <div style="font-size:18px;font-weight:800;">${fmtLastUsed(det.last_used)}</div>
+        <div class="g-sub">${det.launches ? `${det.launches} launch${det.launches===1?"":"es"}` : "No launches yet"}</div>
+      </div>
+      <div class="cfg-card" style="gap:4px;">
+        <div class="g-sub">Version</div>
+        <div style="font-size:18px;font-weight:800;">${dispVer}</div>
+        <div class="g-sub">${dispSec}</div>
+      </div>
+    </div>
+    <div class="cfg-card">
+      <div class="cfg-card-title">Package &amp; Technical Info</div>
+      <div class="list-row"><span>App ID</span><code>${esc(appId)}</code></div>
+      ${(det.pkg || meta.pkg) ? `<div class="list-row"><span>Debian Package</span><code>${esc(det.pkg || meta.pkg)}</code></div>` : ""}
+      ${(det.exec || meta.exec) ? `<div class="list-row"><span>Launch Command</span><code>${esc(det.exec || meta.exec)}</code></div>` : ""}
+      ${(det.path || meta.path) ? `<div class="list-row"><span>Location</span><span class="g-sub">${esc(det.path || meta.path)}</span></div>` : ""}
     </div>`;
 }
 async function removeAppFromMenu(appId) {
@@ -4001,6 +4144,10 @@ async function applyDisplayLayoutNow() {
 /* Reliable Capture-Phase Escape Key Handler (WebKitGTK + Desktop) */
 window.addEventListener("keydown", (e) => {
   if (e.key !== "Escape" && e.key !== "Esc" && e.keyCode !== 27) return;
+  const sudoEl = document.getElementById("sudoBackdrop");
+  if (sudoEl && sudoEl.classList.contains("open")) {
+    e.preventDefault(); e.stopPropagation(); closeSudoDialog(); return;
+  }
   const loginEl = document.getElementById("loginOverlay");
   if (loginEl && loginEl.classList.contains("open")) {
     const oskEl = document.getElementById("pinhosOsk");

@@ -827,6 +827,42 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertTrue(apt_install_package("galculator", runner=fake_apt)["ok"])
         self.assertTrue(apt_remove_package("galculator", runner=fake_apt)["ok"])
 
+        # 4. Sudo password prompt flow & Android-style App Info metrics
+        from boards.uconsole import UConsoleBoard
+        from linux.modern_shell.server import ModernShellState
+        from linux.modern_shell.sys_tools import get_app_disk_and_pkg_info
+
+        def fake_sudo_apt(argv, timeout=10, stdin_text=None):
+            if "-n" in argv:
+                return 1, "", "sudo: a password is required"
+            if "-S" in argv and stdin_text == "secret123\n":
+                return 0, "Installed", ""
+            return 1, "", "Sorry, try again."
+
+        r_need = apt_install_package("vlc", runner=fake_sudo_apt)
+        self.assertFalse(r_need["ok"])
+        self.assertTrue(r_need["needs_sudo"])
+        r_bad = apt_install_package("vlc", sudo_password="wrong", runner=fake_sudo_apt)
+        self.assertFalse(r_bad["ok"])
+        self.assertTrue(r_bad["needs_sudo"])
+        r_ok = apt_install_package("vlc", sudo_password="secret123", runner=fake_sudo_apt)
+        self.assertTrue(r_ok["ok"])
+
+        info = get_app_disk_and_pkg_info("deb_vlc", source="debian", pkg="vlc", runner=lambda argv, timeout=4: (0, "3.0.21-1\t42000\tvideo\n", ""))
+        self.assertEqual(info["version"], "3.0.21-1")
+        self.assertEqual(info["disk_bytes"], 42000 * 1024)
+        self.assertEqual(info["section"], "video")
+
+        with tempfile.TemporaryDirectory() as tmp:
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            st.record_app_usage("terminal")
+            det = st.get_app_details("terminal", source="builtin")
+            self.assertTrue(det["ok"])
+            self.assertEqual(det["launches"], 1)
+            self.assertIsNotNone(det["last_used"])
+            b.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()
