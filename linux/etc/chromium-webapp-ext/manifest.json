@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "PinhOS WebApp Escape Back",
+  "version": "1.0.0",
+  "description": "Maps Escape to Back (and exits app at root) in PinhOS fullscreen web apps.",
+  "content_scripts": [
+    {
+      "matches": ["https://*/*"],
+      "js": ["esc_back.js"],
+      "run_at": "document_start"
+    }
+  ]
+}
