@@ -6,6 +6,7 @@
 set -euo pipefail
 
 STAMP_FILE="/var/lib/pinhos/state/kbd-fw.flashed"
+PINHOS_BIN="/opt/pinhos/firmware/uconsole_keyboard_pinhos.bin"
 CACHED_TAR="/opt/pinhos/firmware/uconsole_keyboard_flash.tar.gz"
 UPSTREAM_URL="https://github.com/clockworkpi/uConsole/raw/master/Bin/uconsole_keyboard_flash.tar.gz"
 FORCE="${1:-}"
@@ -48,6 +49,29 @@ if [ -n "${BAT_DIR}" ] && [ -f "${BAT_DIR}/capacity" ] && [ -f "${BAT_DIR}/statu
     log "Battery too low (${CAP}%, Discharging) — deferring keyboard firmware flash until charged."
     exit 0
   fi
+fi
+
+if [ -s "${PINHOS_BIN}" ]; then
+  BIN_SIZE="$(wc -c < "${PINHOS_BIN}")"
+  if [ "${BIN_SIZE}" -lt 16384 ]; then
+    log "Bundled PinhOS firmware binary unexpectedly small (${BIN_SIZE} bytes); aborting safely."
+    exit 1
+  fi
+  BIN_SHA="$(sha256sum "${PINHOS_BIN}" | awk '{print $1}')"
+  log "Flashing PinhOS uConsole STM32 keyboard firmware (${BIN_SIZE} bytes, sha256=${BIN_SHA:0:12})..."
+  for attempt in 1 2; do
+    PYTHONPATH=/opt/pinhos python3 -c 'from linux.modern_shell.diagnostics import maple_reset_stm32_tty; maple_reset_stm32_tty("/dev/ttyACM0")' || true
+    sleep 1
+    if dfu-util -d 1EAF:0003 -a 2 -D "${PINHOS_BIN}" -R; then
+      mkdir -p "$(dirname "${STAMP_FILE}")"
+      printf '%s %s\n' "$(date -u +"%Y-%m-%dT%H:%M:%SZ")" "${BIN_SHA}" > "${STAMP_FILE}"
+      log "PinhOS uConsole STM32 keyboard firmware updated successfully."
+      exit 0
+    fi
+    sleep 1
+  done
+  log "DFU flash attempt did not complete; will retry on next boot."
+  exit 1
 fi
 
 WORK_DIR="$(mktemp -d /tmp/pinhos-kbd-fw.XXXXXX)"
