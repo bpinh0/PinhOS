@@ -41,7 +41,10 @@
         </else>
       </action>
     </keybind>
-    <!-- Quick native terminal shortcuts: uConsole Fn+Alt (CMD/Menu) & Super+Return -->
+    <!-- Quick native terminal shortcuts: uConsole Fn+Alt (CMD = KEY_RIGHT_GUI / Super_R) & Super+Return -->
+    <keybind key="Super_R">
+      <action name="Execute" command="foot" />
+    </keybind>
     <keybind key="W-Return">
       <action name="Execute" command="foot" />
     </keybind>
@@ -51,7 +54,10 @@
     <keybind key="XF86Terminal">
       <action name="Execute" command="foot" />
     </keybind>
-    <!-- Lock screen shortcuts: uConsole Fn+Esc (Padlock / XF86ScreenSaver) & Super+L -->
+    <!-- Lock screen shortcuts: Ctrl+Alt+L, Super+L & XF86ScreenSaver (Note: uConsole Fn+Esc is STM32 hardware keyboard-lock) -->
+    <keybind key="C-A-l">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh lock" />
+    </keybind>
     <keybind key="XF86ScreenSaver">
       <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh lock" />
     </keybind>
@@ -62,16 +68,15 @@
     <keybind key="C-A-BackSpace">
       <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh recover" />
     </keybind>
-    <!-- uConsole hardware audio & brightness media keys (work globally even in fullscreen apps) -->
-    <!-- uConsole STM32 firmware emits: Vol = XF86AudioLowerVolume, Shift+Vol = S-XF86AudioLowerVolume, Fn+Vol = XF86AudioRaiseVolume -->
+    <!-- uConsole official STM32 firmware audio & brightness keys: Vol=Lower, Shift+Vol=Raise, Fn+Vol=Mute -->
     <keybind key="XF86AudioLowerVolume">
       <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_down" />
     </keybind>
-    <keybind key="S-XF86AudioLowerVolume">
+    <keybind key="XF86AudioRaiseVolume">
       <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_up" />
     </keybind>
-    <keybind key="XF86AudioRaiseVolume">
-      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_mute" />
+    <keybind key="S-XF86AudioLowerVolume">
+      <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_up" />
     </keybind>
     <keybind key="XF86AudioMute">
       <action name="Execute" command="/opt/pinhos/scripts/pinhos_media_key.sh vol_mute" />
