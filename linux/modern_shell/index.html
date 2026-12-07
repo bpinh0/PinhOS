@@ -2801,7 +2801,8 @@ function stopScreensaver(fromWake) {
 }
 
 ["mousemove", "pointerdown", "keydown"].forEach(ev => {
-  window.addEventListener(ev, () => {
+  window.addEventListener(ev, e => {
+    if (ev === "keydown" && e && (e.key === "Power" || e.key === "XF86PowerOff")) return;
     lastActivityTs = Date.now();
     if (screenDimmed) setScreenDim(false);
     if (ssActive && ev !== "mousemove") stopScreensaver(true);
@@ -3057,6 +3058,7 @@ function spatialNav(dir) {
 document.addEventListener("keydown", e => {
   if (e.key === "Power" || e.key === "XF86PowerOff") {
     e.preventDefault();
+    if (lastTelem && lastTelem.hw_power_monitor) return;
     if (!e.repeat) {
       pwrLongTriggered = false;
       clearTimeout(pwrDownTimer);
@@ -3114,6 +3116,7 @@ document.addEventListener("keydown", e => {
 });
 document.addEventListener("keyup", e => {
   if (e.key === "Power" || e.key === "XF86PowerOff") {
+    if (lastTelem && lastTelem.hw_power_monitor) return;
     clearTimeout(pwrDownTimer);
     if (!pwrLongTriggered) {
       const scEl = document.getElementById("sleepCurtain");

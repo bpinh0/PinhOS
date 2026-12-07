@@ -221,9 +221,10 @@ class ModernShellState:
         self._pre_dim_brightness = self._saved_brightness
         self.on_power_dialog_open = None
         self._pwr_monitor = None
+        self._last_pwr_toggle_ts = 0.0
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
-            on_short_press=lambda: self.set_screen_sleep(not self.screen_asleep, force=True),
+            on_short_press=self._on_power_short_press,
             on_long_press=lambda: self.set_power_dialog(True),
         )
         # Auto-open COM/Serial port on boot if configured and present
@@ -334,6 +335,7 @@ class ModernShellState:
             "sleep_inhibited": bool(self.is_sleep_inhibited()),
             "keep_awake": bool(self.manual_keep_awake),
             "power_dialog_open": bool(self.power_dialog_open),
+            "hw_power_monitor": bool(self._pwr_monitor is not None and self._pwr_monitor.is_running),
             "wifi_signal": dict(self._wifi_sig_cache),
             "bluetooth": dict(self._bt_cache),
             "has_physical_keyboard": bool(detect_physical_keyboard().get("has_keyboard", True)),
@@ -459,6 +461,13 @@ class ModernShellState:
             except Exception:
                 pass
         return {"ok": True, "screen_asleep": self.screen_asleep, "screen_dimmed": self.screen_dimmed, "brightness": 0 if self.screen_asleep else self._saved_brightness}
+
+    def _on_power_short_press(self):
+        now = float(self._now_fn())
+        if (now - self._last_pwr_toggle_ts) < 0.6:
+            return
+        self._last_pwr_toggle_ts = now
+        self.set_screen_sleep(not self.screen_asleep, force=True)
 
     def start_power_monitor(self):
         if self._pwr_monitor is None:
