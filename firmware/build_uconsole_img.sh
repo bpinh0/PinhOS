@@ -178,6 +178,11 @@ mkdir -p "${WORK_MNT}/etc/systemd/logind.conf.d"
 cp "${REPO_ROOT}/linux/etc/logind-pinhos.conf" "${WORK_MNT}/etc/systemd/logind.conf.d/pinhos-power.conf"
 chmod 0644 "${WORK_MNT}/etc/systemd/logind.conf.d/pinhos-power.conf"
 
+# Disable USB autosuspend on uConsole STM32F103 keyboard/trackball (1eaf:0024)
+mkdir -p "${WORK_MNT}/etc/udev/rules.d"
+cp "${REPO_ROOT}/linux/etc/99-uconsole-kbd-no-autosuspend.rules" "${WORK_MNT}/etc/udev/rules.d/99-uconsole-kbd-no-autosuspend.rules"
+chmod 0644 "${WORK_MNT}/etc/udev/rules.d/99-uconsole-kbd-no-autosuspend.rules"
+
 # Thin CLI wrappers in /usr/local/bin
 cat > "${WORK_MNT}/usr/local/bin/pinhos-ota" <<'EOF'
 #!/usr/bin/env bash

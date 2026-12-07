@@ -903,9 +903,28 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
 
         rc_path = os.path.join(REPO_ROOT, "linux", "labwc", "rc.xml")
         ET.parse(rc_path)
-        rc_txt = open(rc_path, "r", encoding="utf-8").read()
+        with open(rc_path, "r", encoding="utf-8") as f:
+            rc_txt = f.read()
         self.assertIn("XF86ScreenSaver", rc_txt)
         self.assertIn('name="Maximize"', rc_txt)
+
+        # Verify uConsole STM32 (1eaf:0024) udev rule + USB autosuspend guard
+        from linux.modern_shell.diagnostics import ensure_uconsole_kbd_awake, find_uconsole_kbd_usb_device
+        udev_path = os.path.join(REPO_ROOT, "linux", "etc", "99-uconsole-kbd-no-autosuspend.rules")
+        self.assertTrue(os.path.isfile(udev_path))
+        with tempfile.TemporaryDirectory() as tmp:
+            dev = os.path.join(tmp, "1-1.2")
+            os.makedirs(os.path.join(dev, "power"), exist_ok=True)
+            with open(os.path.join(dev, "idVendor"), "w", encoding="utf-8") as f:
+                f.write("1eaf\n")
+            with open(os.path.join(dev, "idProduct"), "w", encoding="utf-8") as f:
+                f.write("0024\n")
+            with open(os.path.join(dev, "power", "control"), "w", encoding="utf-8") as f:
+                f.write("auto\n")
+            self.assertEqual(find_uconsole_kbd_usb_device(sys_usb_root=tmp), dev)
+            self.assertTrue(ensure_uconsole_kbd_awake(sys_usb_root=tmp, storage_root=tmp))
+            with open(os.path.join(dev, "power", "control"), "r", encoding="utf-8") as f:
+                self.assertEqual(f.read().strip(), "on")
 
 
 if __name__ == "__main__":
