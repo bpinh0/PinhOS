@@ -1648,6 +1648,7 @@ function renderCmdList() {
   cmdItems = appCards.concat(actCards);
   if (cmdSel >= cmdItems.length) cmdSel = 0;
 
+  const escHtml = s => String(s == null ? "" : s).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
   let html = "";
   let idx = 0;
   if (appCards.length) {
@@ -1655,10 +1656,10 @@ function renderCmdList() {
       appCards.map(it => {
         const myIdx = idx++;
         return `<div class="cmd-app-card ${myIdx===cmdSel?'active':''}" data-cmd-idx="${myIdx}" onclick="execCommand(${myIdx})">
-          ${it.badge ? `<span class="deb-badge">${it.badge}</span>` : ""}
+          ${it.badge ? `<span class="deb-badge">${escHtml(it.badge)}</span>` : ""}
           <div class="cmd-app-ico"><svg viewBox="0 0 24 24" fill="none" stroke="${it.color||'#38bdf8'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.svg||''}</svg></div>
-          <div class="cmd-app-name">${it.title}</div>
-          <div class="cmd-app-sub">${it.subtitle || it.category || ""}</div>
+          <div class="cmd-app-name">${escHtml(it.title)}</div>
+          <div class="cmd-app-sub">${escHtml(it.subtitle || it.category || "")}</div>
         </div>`;
       }).join("") + `</div></div>`;
   }
@@ -1668,7 +1669,7 @@ function renderCmdList() {
         const myIdx = idx++;
         return `<div class="cmd-act-card ${myIdx===cmdSel?'active':''}" data-cmd-idx="${myIdx}" onclick="execCommand(${myIdx})">
           <div class="cmd-act-ico"><svg viewBox="0 0 24 24" fill="none" stroke="${it.color||'#ffb020'}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${it.svg||''}</svg></div>
-          <div style="min-width:0;flex:1;"><div class="cmd-app-name">${it.title}</div><div class="cmd-app-sub">${it.subtitle || it.category || ""}</div></div>
+          <div style="min-width:0;flex:1;"><div class="cmd-app-name">${escHtml(it.title)}</div><div class="cmd-app-sub">${escHtml(it.subtitle || it.category || "")}</div></div>
         </div>`;
       }).join("") + `</div></div>`;
   }
