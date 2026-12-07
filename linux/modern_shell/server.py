@@ -51,6 +51,7 @@ from linux.modern_shell.sys_tools import (
     PowerButtonEvdevMonitor,
     SerialConsoleManager,
     add_ssh_key,
+    apply_cpu_power_mode,
     apt_install_package,
     apt_remove_package,
     apt_search_packages,
@@ -252,6 +253,8 @@ class ModernShellState:
         self.session_locked = bool(self._auth_data.get("enabled") and self._auth_data.get("password_hash"))
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
         self._pre_dim_brightness = self._saved_brightness
+        self._pre_powersave_brightness = self._saved_brightness
+        self.power_mode = str((self.layout.get("system_card") or {}).get("power_mode") or "balanced").lower()
         self.on_power_dialog_open = None
         self.on_lock_requested = None
         self.watchdog = None
@@ -377,6 +380,7 @@ class ModernShellState:
             "sleep_inhibited": bool(self.is_sleep_inhibited()),
             "keep_awake": bool(self.manual_keep_awake),
             "power_dialog_open": bool(self.power_dialog_open),
+            "power_mode": self.power_mode,
             "session_locked": bool(self._auth_data.get("password_hash") and self.session_locked),
             "hw_power_monitor": bool(self._pwr_monitor is not None and self._pwr_monitor.is_running),
             "watchdog": self.watchdog.status() if self.watchdog is not None else {"healthy": True, "last_beat_age_s": 0.0, "soft_recoveries": 0, "hard_recoveries": 0},
@@ -536,6 +540,29 @@ class ModernShellState:
             except Exception:
                 pass
             self._pwr_monitor = None
+
+    def set_power_mode(self, mode):
+        m = str(mode or "balanced").strip().lower()
+        res = apply_cpu_power_mode(m)
+        if not res.get("ok"):
+            return res
+        prev = self.power_mode
+        self.power_mode = m
+        self.update_system_card({"power_mode": m})
+        if m == "power_save" and prev != "power_save":
+            cur_bl = int(self.board.get_backlight() or self.quick_state.get("brightness", 80))
+            self._pre_powersave_brightness = max(15, cur_bl)
+            if cur_bl > 35:
+                self.last_ui_bl_ts = time.monotonic()
+                self.board.set_backlight(35)
+                self.quick_state["brightness"] = 35
+        elif m != "power_save" and prev == "power_save":
+            restore = max(15, min(100, int(self._pre_powersave_brightness or 80)))
+            self.last_ui_bl_ts = time.monotonic()
+            self.board.set_backlight(restore)
+            self.quick_state["brightness"] = restore
+        log_event("power", f"Power mode switched: {prev} -> {m} (gov={res.get('governor')})", storage_root=self.storage_root)
+        return {"ok": True, "power_mode": m, "governor": res.get("governor"), "brightness": self.board.get_backlight()}
 
     def trigger_lock_screen(self):
         """Lock session (if password configured) or turn screen off immediately (Fn+Esc shortcut)."""
@@ -1699,6 +1726,11 @@ def make_handler(state):
             if route == "/api/power/dialog":
                 res = state.set_power_dialog(bool(body.get("open", False)))
                 self._send_json(200, res)
+                return
+
+            if route == "/api/power/mode":
+                res = state.set_power_mode(body.get("mode", "balanced"))
+                self._send_json(200 if res.get("ok") else 400, res)
                 return
 
             if route == "/api/power/event":
