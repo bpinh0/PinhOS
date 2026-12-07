@@ -774,6 +774,59 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             self.assertEqual(opened, [True])
             b.deinit()
 
+    def test_bluetooth_pairing_debian_apt_and_desktop_discovery(self):
+        from linux.modern_shell.sys_tools import (
+            apt_install_package,
+            apt_remove_package,
+            apt_search_packages,
+            bt_device_action,
+            bt_list_devices,
+            discover_native_desktop_apps,
+        )
+
+        # 1. Bluetooth device listing & strict MAC validation
+        def fake_bt(argv, timeout=10):
+            if argv[:2] == ["bluetoothctl", "devices"] and len(argv) == 2:
+                return 0, "Device AA:BB:CC:DD:EE:FF Keychron K3\nDevice 11:22:33:44:55:66 AirPods\n", ""
+            if argv[:3] == ["bluetoothctl", "devices", "Paired"]:
+                return 0, "Device AA:BB:CC:DD:EE:FF Keychron K3\n", ""
+            if argv[:3] == ["bluetoothctl", "devices", "Connected"]:
+                return 0, "Device AA:BB:CC:DD:EE:FF Keychron K3\n", ""
+            return 0, "Powered: yes\n", ""
+
+        res = bt_list_devices(runner=fake_bt)
+        self.assertTrue(res["ok"])
+        self.assertEqual(len(res["devices"]), 2)
+        self.assertTrue(res["devices"][0]["connected"])
+        self.assertFalse(bt_device_action("INVALID;rm -rf /", "connect", runner=fake_bt)["ok"])
+        self.assertTrue(bt_device_action("11:22:33:44:55:66", "connect", runner=fake_bt)["ok"])
+
+        # 2. Debian .desktop file discovery
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "vlc.desktop"), "w", encoding="utf-8") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=VLC Media Player\nComment=Media player\nExec=/usr/bin/vlc --started-from-file %U\nCategories=AudioVideo;\n")
+            with open(os.path.join(tmp, "hidden.desktop"), "w", encoding="utf-8") as f:
+                f.write("[Desktop Entry]\nType=Application\nName=Hidden\nExec=/bin/true\nNoDisplay=true\n")
+            apps = discover_native_desktop_apps(search_dirs=[tmp])
+            self.assertEqual(len(apps), 1)
+            self.assertEqual(apps[0]["id"], "deb_vlc")
+            self.assertEqual(apps[0]["exec"], "/usr/bin/vlc --started-from-file")
+
+        # 3. Debian APT search/install/remove & injection guard
+        def fake_apt(argv, timeout=10):
+            if argv[0] == "apt-cache":
+                return 0, "vlc - multimedia player and streamer\n", ""
+            if argv[0] == "dpkg-query":
+                return 0, "vlc\tinstall ok installed\n", ""
+            return 0, "OK", ""
+
+        sr = apt_search_packages("vlc", runner=fake_apt)
+        self.assertTrue(sr["ok"])
+        self.assertTrue(sr["packages"][0]["installed"])
+        self.assertFalse(apt_install_package("vlc; rm -rf /", runner=fake_apt)["ok"])
+        self.assertTrue(apt_install_package("galculator", runner=fake_apt)["ok"])
+        self.assertTrue(apt_remove_package("galculator", runner=fake_apt)["ok"])
+
 
 if __name__ == "__main__":
     unittest.main()

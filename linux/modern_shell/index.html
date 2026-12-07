@@ -709,6 +709,28 @@
   .sb-bat svg { width: 22px; height: 13px; }
   .sb-cpu { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .sb-bt { color: #38bdf8; }
+  .app-ctx-menu {
+    position: fixed; z-index: 360; min-width: 196px; padding: 6px;
+    background: rgba(16, 20, 29, 0.96); border: 1px solid rgba(255,255,255,0.16);
+    border-radius: 14px; box-shadow: 0 18px 42px rgba(0,0,0,0.68);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    display: none; flex-direction: column; gap: 3px;
+  }
+  .app-ctx-menu.open { display: flex; }
+  .app-ctx-hdr { padding: 6px 10px 4px; font-size: 11px; font-weight: 700; color: var(--muted); border-bottom: 1px solid rgba(255,255,255,0.08); margin-bottom: 2px; }
+  .app-ctx-item {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    padding: 8px 10px; border-radius: 9px; border: none; background: transparent;
+    color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer;
+  }
+  .app-ctx-item:hover, .app-ctx-item:focus { background: rgba(255,255,255,0.09); outline: none; }
+  .app-ctx-item.danger { color: #fca5a5; }
+  .app-ctx-item.danger:hover { background: rgba(239,68,68,0.18); }
+  .deb-badge {
+    position: absolute; top: 6px; left: 6px; padding: 1px 6px; border-radius: 6px;
+    font-size: 9px; font-weight: 800; letter-spacing: 0.5px;
+    background: rgba(56,189,248,0.16); color: #38bdf8; border: 1px solid rgba(56,189,248,0.35);
+  }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -758,7 +780,7 @@
     </div>
     <div class="qc-grid">
       <button class="qc-tile on" id="qcWifi" onclick="toggleQuickFlag('wifi')"><span class="t-title">Wi-Fi</span><span class="t-sub" id="qcIpSub">Connected</span></button>
-      <button class="qc-tile" id="qcBle" onclick="toggleQuickFlag('ble')"><span class="t-title">Bluetooth</span><span class="t-sub" id="qcBleSub">Off</span></button>
+      <button class="qc-tile" id="qcBle" onclick="toggleQuickFlag('ble')" oncontextmenu="event.preventDefault();toggleQuickDrawer(false);activeCfgTab='network';openWindow('settings')" title="Click to toggle Bluetooth · Right-click for BLE Pairing Menu"><span class="t-title">Bluetooth</span><span class="t-sub" id="qcBleSub">Off</span></button>
       <button class="qc-tile on" id="qcSound" onclick="toggleQuickFlag('muted')"><span class="t-title">Audio</span><span class="t-sub" id="qcSoundSub">Active</span></button>
       <button class="qc-tile" id="qcEdit" onclick="toggleEditMode()"><span class="t-title">Edit Canvas</span><span class="t-sub">Drag / Resize</span></button>
     </div>
@@ -1018,6 +1040,9 @@
 
   <!-- OLED Black Screen Sleep Curtain -->
   <div class="sleep-curtain" id="sleepCurtain" onclick="setScreenSleep(false)">Press any key or tap to wake</div>
+
+  <!-- Android-Style App Context Menu (Right-Click / Touch Long-Press) -->
+  <div class="app-ctx-menu" id="appCtxMenu" role="menu" aria-label="App Actions"></div>
 
   <!-- Cyberdeck Slideshow / Ambient Screensaver Overlay -->
   <div class="ss-overlay" id="screensaverOverlay" onclick="stopScreensaver(true)">
@@ -1749,19 +1774,21 @@ async function openWindow(kind) {
 
   if (kind === "apps") {
     title.textContent = "App Drawer";
-    const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
+    const r = await fetch("/api/apps"); const d = await r.json();
+    cachedApps = d.apps || [];
+    cachedDesktopApps = d.desktop_apps || [];
     const builtIns = [
-      { id: "terminal", label: "Terminal", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
-      { id: "files", label: "Files", color: "#ffb020", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
-      { id: "network", label: "Network", color: "#38bdf8", hl: false, act: "activeCfgTab=\'network\';openWindow(\'settings\')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
-      { id: "settings", label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'appearance\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
-      { id: "serial", label: "COM / Serial", color: "#fbbf24", hl: false, act: "activeCfgTab=\'serial\';openWindow(\'settings\')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
-      { id: "ssh", label: "SSH Access", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
-      { id: "store", label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
-      { id: "ota", label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
-      { id: "weather", label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
-      { id: "browser", label: "Web Browser", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
-      { id: "widgets", label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+      { id: "terminal", label: "Terminal", source: "builtin", desc: "Linux & MicroPython command shell", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
+      { id: "files", label: "Files", source: "builtin", desc: "Browse PINHOS_ROOT files & folders", color: "#ffb020", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+      { id: "network", label: "Network & BLE", source: "builtin", desc: "Wi-Fi, Bluetooth/BLE pairing & region", color: "#38bdf8", hl: false, act: "activeCfgTab=\'network\';openWindow(\'settings\')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+      { id: "settings", label: "Settings", source: "builtin", desc: "Display, dimmer, status bar & system", color: "#94a3b8", hl: false, act: "activeCfgTab=\'appearance\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+      { id: "serial", label: "COM / Serial", source: "builtin", desc: "USB/UART console & auto-boot", color: "#fbbf24", hl: false, act: "activeCfgTab=\'serial\';openWindow(\'settings\')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
+      { id: "ssh", label: "SSH Access", source: "builtin", desc: "OpenSSH keys & daemon controls", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+      { id: "store", label: "App Store", source: "builtin", desc: "PinhOS Apps, Debian APT & Themes", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+      { id: "ota", label: "OTA Update", source: "builtin", desc: "Stable/Beta OTA updates & security", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
+      { id: "weather", label: "Weather", source: "builtin", desc: "5-day Open-Meteo forecast", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
+      { id: "browser", label: "Web Browser", source: "builtin", desc: "Chromium Wayland web launcher", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+      { id: "widgets", label: "Widgets", source: "builtin", desc: "Home canvas widget manager", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps
       .filter(a => a.id !== "web_browser" && a.compatible !== false)
@@ -1771,6 +1798,10 @@ async function openWindow(kind) {
           return {
             id: aid,
             label: a.name || "YouTube",
+            source: "store",
+            version: a.version || "1.0.0",
+            desc: a.description || "Fullscreen Android-style YouTube app",
+            path: a.path || "",
             color: "#ef4444",
             hl: false,
             act: "closeWindow();launchBrowserUrl('https://www.youtube.com/', true, true)",
@@ -1780,17 +1811,44 @@ async function openWindow(kind) {
         return {
           id: aid,
           label: a.name || a.id,
+          source: "store",
+          version: a.version || "1.0.0",
+          desc: a.description || "PinhOS Store App",
+          path: a.path || "",
           color: "#34d399",
           hl: false,
           act: `launchUserApp('${aid}')`,
           svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>',
         };
       });
+    const debTiles = cachedDesktopApps.map(a => {
+      const aid = String(a.id || "").replace(/'/g, "");
+      return {
+        id: aid,
+        label: a.name || a.desktop_id,
+        source: "debian",
+        pkg: a.pkg || a.desktop_id,
+        desc: a.desc || "Native Debian Application",
+        path: a.path || "",
+        exec: a.exec || "",
+        color: "#38bdf8",
+        hl: false,
+        act: `launchDesktopApp('${aid}')`,
+        svg: '<rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>',
+      };
+    });
     const pinnedSet = new Set((sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"]);
-    const allTiles = builtIns.concat(userTiles);
-    body.innerHTML = `<div class="drawer-grid">${allTiles.map(it => {
+    const allTiles = builtIns.concat(userTiles).concat(debTiles);
+    allTiles.forEach(it => { APP_META_MAP[it.id] = it; });
+    body.innerHTML = `<div class="g-sub" style="margin-bottom:4px;">Right-click or press &amp; hold any app for Open, Pin to Home, Details &amp; Remove.</div>
+      <div class="drawer-grid">${allTiles.map(it => {
       const isPin = pinnedSet.has(it.id);
-      return `<div class="drawer-tile ${it.hl ? "highlight" : ""}" role="button" tabindex="0" onclick="${it.act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${it.act}}">
+      return `<div class="drawer-tile ${it.hl ? "highlight" : ""}" role="button" tabindex="0"
+        onclick="if(consumeAppHold()){return;}${it.act}"
+        oncontextmenu="event.preventDefault();event.stopPropagation();openAppContextMenu(event,'${it.id}')"
+        onpointerdown="startAppHold(event,'${it.id}')" onpointerup="cancelAppHold()" onpointerleave="cancelAppHold()" onpointercancel="cancelAppHold()"
+        onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${it.act}}">
+        ${it.source === "debian" ? `<span class="deb-badge">DEB</span>` : ""}
         <button type="button" class="drawer-pin-btn ${isPin?"pinned":""}" title="${isPin?"Remove from Home":"Pin to Home Desktop"}" onclick="event.stopPropagation();togglePinApp('${it.id}')">${isPin?"&#9733; Home":"+ Home"}</button>
         <svg viewBox="0 0 24 24" fill="none" stroke="${it.color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${it.svg}</svg>
         <span>${it.label}</span>
@@ -1825,15 +1883,54 @@ async function openWindow(kind) {
   }
 }
 
+let cachedDesktopApps = [];
+let aptSearchQuery = "";
+const APP_META_MAP = {};
+
+async function launchDesktopApp(appId) {
+  closeWindow();
+  const r = await apiPost("/api/launch", { target: "desktop", app_id: appId });
+  const d = await r.json().catch(() => ({}));
+  showToast(d.ok ? `Launched ${appId.replace(/^deb_/, "")}` : (d.error || "Launch failed"));
+}
+
 async function renderStoreView() {
   const body = document.getElementById("winBody");
+  const tabsHtml = `
+    <div class="cfg-tabs">
+      ${[["app","Apps"],["apt","Debian APT"],["theme","Themes"],["all","All"]].map(([k,l]) => `<button class="cfg-tab ${storeFilter===k?'active':''}" onclick="storeFilter='${k}';renderStoreView()">${l}</button>`).join("")}
+      <span class="g-sub" style="margin-left:auto;align-self:center;">${storeFilter==="apt" ? "Debian 13 APT Repositories (Native Apps)" : "Source: GitHub (Free / Open Source)"}</span>
+    </div>`;
+  if (storeFilter === "apt") {
+    body.innerHTML = `${tabsHtml}
+      <div class="term-in-row" style="margin-bottom:8px;">
+        <input class="cfg-in" id="aptSearchIn" value="${aptSearchQuery.replace(/"/g, "&quot;")}" placeholder="Search Debian APT packages (e.g. vlc, gimp, retroarch, geany)..." onkeydown="if(event.key==='Enter')searchAptStore()" />
+        <button class="btn-primary" onclick="searchAptStore()">Search APT</button>
+        ${aptSearchQuery ? `<button class="pill-btn" onclick="aptSearchQuery='';renderStoreView()">Featured</button>` : ""}
+      </div>
+      <div id="aptList" class="g-sub">Loading Debian packages...</div>
+      <div class="g-sub" id="storeMsg"></div>`;
+    const r = await fetch("/api/apt/search?q=" + encodeURIComponent(aptSearchQuery));
+    const d = await r.json();
+    const listEl = document.getElementById("aptList");
+    if (!listEl) return;
+    if (!d.ok) { listEl.textContent = d.error || "APT search unavailable"; return; }
+    const pkgs = d.packages || [];
+    listEl.innerHTML = (d.featured ? `<div class="g-sub" style="margin-bottom:6px;">Featured Native Debian Apps (installed GUI apps appear automatically in App Drawer):</div>` : "") +
+      (pkgs.map(p => `
+        <div class="list-row">
+          <div><div style="font-weight:800;font-size:13px;">${p.name} <span class="badge" style="margin-left:6px;font-size:10px;">DEB</span></div>
+          <div class="g-sub">${p.desc || p.pkg}</div></div>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${p.installed ? `<span class="badge">INSTALLED</span><button class="mini-btn danger" onclick="aptPkgAction('remove','${p.pkg}')">Remove</button>`
+              : `<button class="btn-primary" onclick="aptPkgAction('install','${p.pkg}')">Install</button>`}
+          </div>
+        </div>`).join("") || "<div class='g-sub'>No matching Debian packages found.</div>");
+    return;
+  }
   const r = await fetch("/api/store"); const d = await r.json();
   const items = (d.items || []).filter(it => storeFilter === "all" || it.kind === storeFilter);
-  body.innerHTML = `
-    <div class="cfg-tabs">
-      ${[["app","Apps"],["theme","Themes"],["all","All"]].map(([k,l]) => `<button class="cfg-tab ${storeFilter===k?'active':''}" onclick="storeFilter='${k}';renderStoreView()">${l}</button>`).join("")}
-      <span class="g-sub" style="margin-left:auto;align-self:center;">Source: ${d.source || "GitHub"} (Free / Open Source)</span>
-    </div>
+  body.innerHTML = `${tabsHtml}
     ${items.map(it => `
       <div class="list-row">
         <div><div style="font-weight:800;font-size:13px;">${it.name} <span class="g-sub">v${it.version} &middot; ${it.category}</span> ${it.platform_badge ? `<span class="badge" style="margin-left:6px;font-size:10px;">${it.platform_badge}</span>` : ""}</div>
@@ -1845,6 +1942,21 @@ async function renderStoreView() {
         </div>
       </div>`).join("") || "<div class='g-sub'>No packages in catalog.</div>"}
     <div class="g-sub" id="storeMsg"></div>`;
+}
+function searchAptStore() {
+  aptSearchQuery = String((document.getElementById("aptSearchIn") || {}).value || "").trim();
+  renderStoreView();
+}
+async function aptPkgAction(op, pkg) {
+  const el = document.getElementById("storeMsg");
+  if (el) el.textContent = `${op === "install" ? "Installing" : "Removing"} ${pkg} via APT... (please wait)`;
+  showToast(`${op === "install" ? "Installing" : "Removing"} ${pkg}...`);
+  const r = await apiPost("/api/apt/" + op, { pkg });
+  const d = await r.json().catch(() => ({}));
+  showToast(d.ok ? `${op === "install" ? "Installed" : "Removed"} ${pkg}` : (d.error || "APT operation failed"));
+  await renderStoreView();
+  const el2 = document.getElementById("storeMsg");
+  if (el2) el2.textContent = d.ok ? `${d.message || op + " OK"} — check App Drawer!` : (d.error || "Failed");
 }
 async function storeAction(op, id, kind) {
   const r = await apiPost("/api/store/" + op, { id, kind }); const d = await r.json();
@@ -2085,7 +2197,11 @@ async function renderSettingsView() {
   let pane = "";
 
   if (activeCfgTab === "network") {
-    const nr = await fetch("/api/network/status"); const nd = await nr.json();
+    const [nr, br] = await Promise.all([fetch("/api/network/status"), fetch("/api/bluetooth/devices")]);
+    const nd = await nr.json();
+    const bd = await br.json().catch(() => ({ ok: false, enabled: !!nd.ble, devices: [] }));
+    const btOn = !!(bd.enabled || nd.ble);
+    const btDevs = bd.devices || [];
     pane = `
       <div class="cfg-card">
         <div class="cfg-card-title">Interfaces &amp; Radios</div>
@@ -2093,10 +2209,20 @@ async function renderSettingsView() {
         <div class="list-row"><span>Hostname</span><span class="g-sub">${nd.hostname || "pinhos-uconsole"}</span></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           <button class="pill-btn" onclick="toggleQuickFlag('wifi');setTimeout(renderSettingsView,250)">Wi-Fi: ${nd.wifi?"ON":"OFF"}</button>
-          <button class="pill-btn" onclick="toggleQuickFlag('ble');setTimeout(renderSettingsView,250)">Bluetooth: ${nd.ble?"ON":"OFF"}</button>
           <button class="btn-primary" onclick="scanWifiNow()">Scan Wi-Fi SSIDs</button>
           <button class="pill-btn" onclick="disconnectWifiNow()">Disconnect</button>
         </div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Bluetooth &amp; BLE Device Pairing</div>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="btPowerCb" ${btOn?"checked":""} onchange="toggleBtPowerNow(this.checked)" /><span class="pinhos-slider"></span></span>
+            <span>Bluetooth Radio (${btOn ? "On" : "Off"})</span>
+          </label>
+          <button class="btn-primary" style="margin-left:auto;" onclick="scanBtNow()">Scan for Devices</button>
+        </div>
+        <div id="btDeviceList">${renderBtDeviceListHtml(btDevs, bd.error)}</div>
       </div>
       <div class="cfg-card">
         <div class="cfg-card-title">Location &amp; Wi-Fi Regulatory Region (Unblocks rfkill)</div>
@@ -3432,13 +3558,22 @@ function renderAppDeck() {
     ? sysCardCfg.pinned_apps : ["terminal", "files", "network", "settings", "store", "browser"];
   const isEdit = document.body.classList.contains("edit-mode");
   grid.innerHTML = pins.map(pid => {
-    const meta = DECK_TILE_CATALOG[pid] || {
+    const isDeb = pid.startsWith("deb_");
+    const debMatch = isDeb ? cachedDesktopApps.find(a => a.id === pid) : null;
+    const meta = DECK_TILE_CATALOG[pid] || (isDeb ? {
+      label: (debMatch && debMatch.name) || pid.slice(4).replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+      sub: "Debian App", cls: "", color: "#38bdf8", act: `launchDesktopApp('${pid}')`, source: "debian", pkg: (debMatch && debMatch.pkg) || pid.slice(4),
+      svg: '<rect x="3" y="4" width="18" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/>'
+    } : {
       label: pid.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
-      sub: "Pinned App", cls: "", color: "#34d399", act: `launchUserApp('${pid}')`,
+      sub: "Pinned App", cls: "", color: "#34d399", act: `launchUserApp('${pid}')`, source: "store",
       svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>'
-    };
+    });
+    if (!APP_META_MAP[pid]) APP_META_MAP[pid] = Object.assign({ id: pid, source: DECK_TILE_CATALOG[pid] ? "builtin" : (meta.source || "store"), desc: meta.sub }, meta);
     return `<div class="deck-tile ${meta.cls}" role="button" tabindex="0" draggable="${isEdit ? "true" : "false"}" data-pin="${pid}"
-      onclick="if(!document.body.classList.contains('edit-mode')){${meta.act}}"
+      onclick="if(consumeAppHold()){return;}if(!document.body.classList.contains('edit-mode')){${meta.act}}"
+      oncontextmenu="event.preventDefault();event.stopPropagation();openAppContextMenu(event,'${pid}')"
+      onpointerdown="if(!document.body.classList.contains('edit-mode'))startAppHold(event,'${pid}')" onpointerup="cancelAppHold()" onpointerleave="cancelAppHold()" onpointercancel="cancelAppHold()"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${meta.act}}"
       ondragstart="deckDragId='${pid}';this.classList.add('dragging')"
       ondragover="event.preventDefault();this.classList.add('drop-target')"
@@ -3456,6 +3591,139 @@ function renderAppDeck() {
     </div>`;
   }).join("");
 }
+
+/* Bluetooth / BLE Pairing Helpers */
+function renderBtDeviceListHtml(devices, err) {
+  if (err && (!devices || !devices.length)) return `<div class="g-sub">${err}</div>`;
+  if (!devices || !devices.length) return `<div class="g-sub">No paired or nearby Bluetooth devices found. Click "Scan for Devices".</div>`;
+  return devices.map(d => `
+    <div class="list-row">
+      <div>
+        <div style="font-weight:700;font-size:13px;">${d.name || d.mac} ${d.connected ? `<span class="badge" style="margin-left:6px;background:rgba(34,197,94,0.2);color:#4ade80;">CONNECTED</span>` : (d.paired ? `<span class="badge" style="margin-left:6px;">PAIRED</span>` : "")}</div>
+        <div class="g-sub">${d.mac}</div>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        ${d.connected
+          ? `<button class="pill-btn" onclick="btActionNow('${d.mac}','disconnect')">Disconnect</button>`
+          : `<button class="btn-primary" onclick="btActionNow('${d.mac}','connect')">${d.paired ? "Connect" : "Pair & Connect"}</button>`}
+        ${(d.paired || d.connected) ? `<button class="mini-btn danger" onclick="btActionNow('${d.mac}','remove')">Forget</button>` : ""}
+      </div>
+    </div>`).join("");
+}
+async function toggleBtPowerNow(enable) {
+  const r = await apiPost("/api/bluetooth/power", { enable: !!enable });
+  const d = await r.json().catch(() => ({}));
+  showToast(d.ok ? `Bluetooth ${enable ? "enabled" : "disabled"}` : (d.error || "Bluetooth toggle failed"));
+  await renderSettingsView();
+}
+async function scanBtNow() {
+  const el = document.getElementById("btDeviceList");
+  if (el) el.innerHTML = `<div class="g-sub">Scanning for Bluetooth / BLE devices (5s)...</div>`;
+  const r = await apiPost("/api/bluetooth/scan", { duration_s: 5 });
+  const d = await r.json().catch(() => ({}));
+  if (el) el.innerHTML = renderBtDeviceListHtml(d.devices || [], d.error);
+  showToast(d.ok ? `Found ${(d.devices || []).length} Bluetooth device(s)` : (d.error || "Bluetooth scan failed"));
+}
+async function btActionNow(mac, action) {
+  showToast(`Bluetooth: ${action} ${mac}...`);
+  const r = await apiPost("/api/bluetooth/action", { mac, action });
+  const d = await r.json().catch(() => ({}));
+  const el = document.getElementById("btDeviceList");
+  if (d.ok && el) el.innerHTML = renderBtDeviceListHtml(d.devices || []);
+  showToast(d.ok ? `Bluetooth ${action} OK` : (d.error || `Bluetooth ${action} failed`));
+}
+
+/* Android-Style App Context Menu (Right-Click / Touch Long-Press) */
+let appHoldTimer = null;
+let appHoldFired = false;
+function startAppHold(ev, appId) {
+  cancelAppHold();
+  appHoldFired = false;
+  if (ev && ev.button === 2) return;
+  const cx = ev ? ev.clientX : 200, cy = ev ? ev.clientY : 200;
+  appHoldTimer = setTimeout(() => {
+    appHoldFired = true;
+    openAppContextMenu({ clientX: cx, clientY: cy }, appId);
+  }, 550);
+}
+function cancelAppHold() {
+  if (appHoldTimer) { clearTimeout(appHoldTimer); appHoldTimer = null; }
+}
+function consumeAppHold() {
+  if (appHoldFired) { appHoldFired = false; return true; }
+  return false;
+}
+function closeAppContextMenu() {
+  const m = document.getElementById("appCtxMenu");
+  if (m) m.classList.remove("open");
+}
+function openAppContextMenu(ev, appId) {
+  const m = document.getElementById("appCtxMenu");
+  if (!m) return;
+  const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "store", desc: "", act: `launchUserApp('${appId}')` };
+  const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"];
+  const isPin = pins.includes(appId);
+  const canRemove = meta.source === "store" || meta.source === "debian";
+  m.innerHTML = `
+    <div class="app-ctx-hdr">${meta.label || appId}</div>
+    <button class="app-ctx-item" onclick="closeAppContextMenu();${meta.act}">&#9654; Open</button>
+    <button class="app-ctx-item" onclick="closeAppContextMenu();togglePinApp('${appId}')">${isPin ? "&#9734; Unpin from Home" : "&#9733; Pin to Home"}</button>
+    <button class="app-ctx-item" onclick="closeAppContextMenu();showAppDetails('${appId}')">&#9432; App Details</button>
+    ${canRemove ? `<button class="app-ctx-item danger" onclick="closeAppContextMenu();removeAppFromMenu('${appId}')">&#128465; Remove App</button>` : ""}`;
+  m.classList.add("open");
+  const mw = m.offsetWidth || 200, mh = m.offsetHeight || 160;
+  const x = Math.max(8, Math.min(window.innerWidth - mw - 8, (ev && ev.clientX) || 200));
+  const y = Math.max(8, Math.min(window.innerHeight - mh - 8, (ev && ev.clientY) || 200));
+  m.style.left = x + "px";
+  m.style.top = y + "px";
+}
+function showAppDetails(appId) {
+  const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "unknown", desc: "" };
+  const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : [];
+  const isPin = pins.includes(appId);
+  const bd = document.getElementById("winBackdrop");
+  const title = document.getElementById("winTitle");
+  const body = document.getElementById("winBody");
+  if (!bd || !title || !body) return;
+  activeWin = "app_details";
+  bd.classList.add("open");
+  title.textContent = `App Details · ${meta.label || appId}`;
+  body.innerHTML = `
+    <div class="cfg-card">
+      <div class="cfg-card-title">${meta.label || appId}</div>
+      <div class="list-row"><span>App ID</span><strong>${appId}</strong></div>
+      <div class="list-row"><span>Source</span><span class="badge">${(meta.source || "app").toUpperCase()}</span></div>
+      ${meta.version ? `<div class="list-row"><span>Version</span><span>v${meta.version}</span></div>` : ""}
+      ${meta.pkg ? `<div class="list-row"><span>Debian Package</span><code>${meta.pkg}</code></div>` : ""}
+      ${meta.exec ? `<div class="list-row"><span>Command</span><code>${meta.exec}</code></div>` : ""}
+      ${meta.path ? `<div class="list-row"><span>Path</span><span class="g-sub">${meta.path}</span></div>` : ""}
+      <div class="g-sub">${meta.desc || "PinhOS MODERN Application"}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+        <button class="btn-primary" onclick="${meta.act}">Open App</button>
+        <button class="pill-btn" onclick="togglePinApp('${appId}');showAppDetails('${appId}')">${isPin ? "Unpin from Home" : "Pin to Home"}</button>
+        ${(meta.source === "store" || meta.source === "debian") ? `<button class="mini-btn danger" onclick="removeAppFromMenu('${appId}')">Remove App</button>` : ""}
+      </div>
+    </div>`;
+}
+async function removeAppFromMenu(appId) {
+  const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "store" };
+  if (!confirm(`Remove ${meta.label || appId}?`)) return;
+  if (meta.source === "debian") {
+    await aptPkgAction("remove", meta.pkg || appId.replace(/^deb_/, ""));
+  } else {
+    const r = await apiPost("/api/store/remove", { id: appId, kind: "app" });
+    const d = await r.json().catch(() => ({}));
+    showToast(d.ok ? `Removed ${meta.label || appId}` : (d.error || "Remove failed"));
+  }
+  if (activeWin === "apps" || activeWin === "app_details") { activeWin = null; openWindow("apps"); }
+}
+document.addEventListener("pointerdown", e => {
+  const m = document.getElementById("appCtxMenu");
+  if (m && m.classList.contains("open") && !m.contains(e.target)) closeAppContextMenu();
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeAppContextMenu();
+});
 
 async function togglePinApp(pid) {
   const cur = Array.from((sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"]);
