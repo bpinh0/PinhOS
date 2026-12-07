@@ -1,4 +1,4 @@
-/* PinhOS Fullscreen WebApp Polish: hide scrollbars & enforce dark backdrop */
+/* PinhOS Fullscreen WebApp Polish: hide scrollbars, dark backdrop & hide mobile "Open App" upsells */
 html, body, * {
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
@@ -11,4 +11,11 @@ html, body, * {
 html, body {
   background-color: #090a0d !important;
   overscroll-behavior: none !important;
+}
+/* Hide YouTube mobile "Open App" / "Get the YouTube App" upsell banners */
+ytm-mealbar-promo-renderer,
+ytm-promo-renderer,
+.mobile-topbar-header-endpoint[href*="intent:"],
+a[href^="intent:"] {
+  display: none !important;
 }
