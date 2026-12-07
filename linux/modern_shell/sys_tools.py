@@ -665,11 +665,12 @@ MOBILE_USER_AGENT = (
 )
 
 
-def validate_open_url(url, which_fn=None, mobile=True):
+def validate_open_url(url, which_fn=None, mobile=True, app_mode=False):
     """
     Validate an https:// URL for ctx.open_url() and return (ok, argv_or_error).
     Uses `mpv --ytdl=yes` for YouTube watch/shorts URLs when installed, else
-    allowlisted browser (`chromium` maximized, mobile UA by default unless mobile=False).
+    allowlisted browser (`chromium` fullscreen --app mode for web apps, or full
+    maximized browser for links; mobile UA by default unless mobile=False).
     Never invokes a shell.
     """
     raw = str(url or "").strip()
@@ -685,7 +686,7 @@ def validate_open_url(url, which_fn=None, mobile=True):
     is_video = host in _VIDEO_HOSTS and (
         path.startswith("/watch") or path.startswith("/shorts") or host == "youtu.be"
     )
-    if is_video:
+    if is_video and not app_mode:
         mpv_bin = finder("mpv")
         if mpv_bin:
             return True, [mpv_bin, "--ytdl=yes", raw]
@@ -693,6 +694,21 @@ def validate_open_url(url, which_fn=None, mobile=True):
     for browser in ("chromium", "chromium-browser", "google-chrome"):
         b_exe = finder(browser)
         if b_exe:
+            if app_mode:
+                argv = [
+                    b_exe,
+                    "--start-fullscreen",
+                    f"--app={raw}",
+                    "--ozone-platform-hint=auto",
+                    "--force-dark-mode",
+                    "--enable-features=WebUIDarkMode",
+                ]
+                if mobile:
+                    argv.append(f"--user-agent={MOBILE_USER_AGENT}")
+                ext_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "etc", "chromium-webapp-ext"))
+                if os.path.isdir(ext_dir):
+                    argv.append(f"--load-extension={ext_dir}")
+                return True, argv
             argv = [b_exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
             if mobile:
                 argv.append(f"--user-agent={MOBILE_USER_AGENT}")
@@ -707,15 +723,15 @@ def validate_open_url(url, which_fn=None, mobile=True):
     return False, "No allowed media player or browser installed (install mpv or chromium)"
 
 
-def open_url_safe(url, which_fn=None, popen_fn=None, mobile=True):
+def open_url_safe(url, which_fn=None, popen_fn=None, mobile=True, app_mode=False):
     """Execute validated ctx.open_url() cleanly without shell=True."""
-    ok, res = validate_open_url(url, which_fn=which_fn, mobile=mobile)
+    ok, res = validate_open_url(url, which_fn=which_fn, mobile=mobile, app_mode=app_mode)
     if not ok:
         return {"ok": False, "error": res}
     spawner = popen_fn or subprocess.Popen
     try:
         spawner(res, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True, "argv": res, "mobile": bool(mobile)}
+        return {"ok": True, "argv": res, "mobile": bool(mobile), "app_mode": bool(app_mode)}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
 

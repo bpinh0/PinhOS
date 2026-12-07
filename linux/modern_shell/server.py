@@ -1291,7 +1291,8 @@ def make_handler(state):
                 sc_now = state.layout.get("system_card") or {}
                 default_mob = bool(sc_now.get("browser_mobile_default", True))
                 mob = bool(body.get("mobile")) if "mobile" in body else default_mob
-                res = open_url_safe(body.get("url"), mobile=mob)
+                app_mode = bool(body.get("app_mode", False))
+                res = open_url_safe(body.get("url"), mobile=mob, app_mode=app_mode)
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 

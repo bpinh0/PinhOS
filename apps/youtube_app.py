@@ -18,6 +18,7 @@ APP_META = {
     "ui_modes": ["gui", "tui", "native"],
     "targets": ["uconsole", "linux"],
     "mobile_view": True,
+    "webapp_fullscreen": True,
     "native_libs": [],
 }
 

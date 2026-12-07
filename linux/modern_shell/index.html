@@ -1649,7 +1649,7 @@ async function openWindow(kind) {
             label: a.name || "YouTube",
             color: "#ef4444",
             hl: false,
-            act: "closeWindow();launchBrowserUrl('https://www.youtube.com/', true)",
+            act: "closeWindow();launchBrowserUrl('https://www.youtube.com/', true, true)",
             svg: '<polygon points="5 3 19 12 5 21 5 3"/>',
           };
         }
@@ -1795,7 +1795,7 @@ async function launchUserApp(appId) {
   showToast(d.ok ? `Launched ${appId}` : (d.error || `Failed to launch ${appId}`));
 }
 
-async function launchBrowserUrl(preset, mobileOverride) {
+async function launchBrowserUrl(preset, mobileOverride, appMode) {
   let raw = (preset || (document.getElementById("brUrlIn") || {}).value || "").trim();
   if (!raw) return;
   let url = raw;
@@ -1809,7 +1809,7 @@ async function launchBrowserUrl(preset, mobileOverride) {
   const mob = typeof mobileOverride === "boolean" ? mobileOverride : (sysCardCfg.browser_mobile_default !== false);
   const msg = document.getElementById("brMsg");
   if (msg) msg.textContent = "Launching " + url + "...";
-  const r = await apiPost("/api/open-url", { url, mobile: mob });
+  const r = await apiPost("/api/open-url", { url, mobile: mob, app_mode: !!appMode });
   const d = await r.json();
   if (msg) msg.textContent = d.ok ? ("Opened: " + url) : (d.error || "Launch failed");
   showToast(d.ok ? "Opened in browser" : (d.error || "Launch failed"));
@@ -3188,7 +3188,7 @@ const DECK_TILE_CATALOG = {
   serial: { label: "COM / Serial", sub: "UART Console", cls: "", color: "#fbbf24", act: "activeCfgTab='serial';openWindow('settings')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
   ssh: { label: "SSH Access", sub: "Remote Keys", cls: "", color: "#a78bfa", act: "activeCfgTab='ssh';openWindow('settings')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
   widgets: { label: "Widgets", sub: "Canvas Manager", cls: "", color: "#c084fc", act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
-  youtube_app: { label: "YouTube Deck", sub: "Mobile / mpv", cls: "", color: "#ef4444", act: "launchBrowserUrl('https://www.youtube.com/', true)", svg: '<polygon points="5 3 19 12 5 21 5 3"/>' },
+  youtube_app: { label: "YouTube Deck", sub: "Fullscreen App", cls: "", color: "#ef4444", act: "launchBrowserUrl('https://www.youtube.com/', true, true)", svg: '<polygon points="5 3 19 12 5 21 5 3"/>' },
 };
 let deckDragId = null;
 
@@ -3286,6 +3286,35 @@ async function applyDisplayLayoutNow() {
   if (msg) msg.textContent = d.ok ? `Display layout applied: ${mode}` : (d.error || "Display layout failed");
   showToast(d.ok ? `Displays: ${mode.replace("_", " ")}` : (d.error || "Failed"));
 }
+
+/* Reliable Capture-Phase Escape Key Handler (WebKitGTK + Desktop) */
+window.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" && e.key !== "Esc" && e.keyCode !== 27) return;
+  const loginEl = document.getElementById("loginOverlay");
+  if (loginEl && loginEl.classList.contains("open")) {
+    const oskEl = document.getElementById("pinhosOsk");
+    if (oskEl && oskEl.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); oskHide(); }
+    return;
+  }
+  const oskEl = document.getElementById("pinhosOsk");
+  if (oskEl && oskEl.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); oskHide(); return; }
+  if (ssActive) { e.preventDefault(); e.stopPropagation(); stopScreensaver(true); return; }
+  const pwrEl = document.getElementById("pwrBackdrop");
+  if (pwrEl && pwrEl.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); closePowerDialog(); return; }
+  const cmdEl = document.getElementById("cmdBackdrop");
+  if (cmdEl && cmdEl.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); closeCommandBar(); return; }
+  const qdEl = document.getElementById("quickDrawer");
+  if (qdEl && qdEl.classList.contains("open")) { e.preventDefault(); e.stopPropagation(); toggleQuickDrawer(false); return; }
+  const winEl = document.getElementById("winOverlay");
+  if (winEl && winEl.classList.contains("open")) {
+    e.preventDefault(); e.stopPropagation();
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+    closeWindow();
+    return;
+  }
+  if (document.body.classList.contains("edit-mode")) { e.preventDefault(); e.stopPropagation(); saveAndExitEditMode(); return; }
+  if (currentHomePage > 0) { e.preventDefault(); e.stopPropagation(); setHomePage(0); return; }
+}, true);
 
 setInterval(updateClock, 1000);
 loadInitialData();
