@@ -196,6 +196,12 @@ class ModernWebKitHost:
 
     def run(self):
         Gtk, Gdk, WebKit2, GtkLayerShell, webkit_ver = _load_gtk_webkit()
+        try:
+            gtk_settings = Gtk.Settings.get_default()
+            if gtk_settings is not None:
+                gtk_settings.set_property("gtk-application-prefer-dark-theme", True)
+        except Exception:
+            pass
         port = self.start_backend()
         url = f"http://127.0.0.1:{port}/"
         dark_bg = Gdk.RGBA(0.04, 0.05, 0.08, 1.0)

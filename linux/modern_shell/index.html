@@ -6,6 +6,7 @@
 <title>PinhOS MODERN — uConsole CM5</title>
 <style>
   :root {
+    color-scheme: dark;
     /* LVGL-Ready Design Tokens (1:1 translatable to lv_style_t) */
     --bg: #000000;
     --card-bg: #14161b;
@@ -496,7 +497,17 @@
   .list-row.click:hover { border-color: var(--accent); }
   .term-out { flex: 1; background: rgba(5,7,11,0.92); color: #d1fae5; border: 1px solid var(--border); border-radius: 12px; padding: 12px; font-family: ui-monospace, monospace; font-size: 13px; overflow-y: auto; white-space: pre-wrap; user-select: text; }
   .term-in-row { display: flex; gap: 8px; }
-  .term-in, .cfg-in { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(0,0,0,0.32); color: var(--text); font-size: 13px; user-select: text; }
+  .term-in, .cfg-in { flex: 1; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--border); background: #14161b; color: var(--text); font-size: 13px; user-select: text; color-scheme: dark; }
+  select, select.cfg-in {
+    appearance: none; -webkit-appearance: none;
+    background-color: #14161b; color: #f4f5f7; color-scheme: dark;
+    padding-right: 32px;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");
+    background-repeat: no-repeat; background-position: right 10px center;
+    cursor: pointer;
+  }
+  select option, option { background-color: #14161b; color: #f4f5f7; }
+  select:focus, .cfg-in:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.25); }
   .cfg-tabs { display: flex; gap: 8px; flex-wrap: wrap; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
   .cfg-tab { cursor: pointer; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--border); background: rgba(128,128,128,0.12); color: var(--text); font-size: 12px; font-weight: 700; }
   .cfg-tab.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
