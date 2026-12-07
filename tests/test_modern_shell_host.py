@@ -610,6 +610,35 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertEqual(sc_bad["screensaver_mode"], "cyberdeck")
         self.assertEqual(sc_bad["screensaver_interval_s"], 5)
 
+    def test_store_catalog_parses_real_items_and_filters_by_platform_targets(self):
+        from net.sync import filter_catalog_for_board
+
+        with tempfile.TemporaryDirectory() as tmp:
+            st = ModernShellState(storage_root=tmp, dev_mode=True)
+            cat = st.get_store_catalog()
+            app_ids = {it["id"] for it in cat["items"] if it["kind"] == "app"}
+            theme_ids = {it["id"] for it in cat["items"] if it["kind"] == "theme"}
+            # uConsole CM5 / Linux sees Linux-only + universal apps, never MCU-only apps
+            self.assertIn("youtube_app", app_ids)
+            self.assertIn("web_browser", app_ids)
+            self.assertIn("quick_calc", app_ids)
+            self.assertNotIn("audio_player", app_ids)
+            self.assertNotIn("wifi_spectrum", app_ids)
+            self.assertIn("obsidian_amber", theme_ids)
+            yt = next(it for it in cat["items"] if it["id"] == "youtube_app")
+            self.assertEqual(yt["platform_badge"], "LINUX / MODERN")
+
+        # PicoCalc RP2350 MCU store strictly hides Linux/MODERN-only apps like YouTube
+        with open(os.path.join(REPO_ROOT, "store_index.json"), "r", encoding="utf-8") as f:
+            raw_idx = json.load(f)
+        mcu_items = filter_catalog_for_board(raw_idx["items"], board_id="picocalc", is_linux=False)
+        mcu_app_ids = {it["id"] for it in mcu_items if it.get("type") == "app"}
+        self.assertNotIn("youtube_app", mcu_app_ids)
+        self.assertNotIn("web_browser", mcu_app_ids)
+        self.assertIn("audio_player", mcu_app_ids)
+        self.assertIn("wifi_spectrum", mcu_app_ids)
+        self.assertIn("quick_calc", mcu_app_ids)
+
 
 if __name__ == "__main__":
     unittest.main()

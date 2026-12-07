@@ -1,86 +1,128 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "repo": "bpinh0/PinhOS",
   "branch": "main",
   "items": [
     {
       "type": "app",
-      "name": "Audio Player",
-      "filename": "audio_player.py",
+      "id": "youtube_app",
+      "name": "YouTube Deck",
+      "filename": "youtube_app.py",
       "category": "Media",
       "version": "1.0.0",
+      "targets": ["uconsole", "linux"],
       "min_sram": 24576,
-      "description": "Real-time DMA/Viper WAV audio player for SD card"
+      "description": "Watch YouTube streams & videos via mpv or Chromium (Linux / MODERN only)"
     },
     {
       "type": "app",
-      "name": "Wi-Fi Spectrum",
-      "filename": "wifi_spectrum.py",
+      "id": "web_browser",
+      "name": "Web Browser",
+      "filename": "web_browser.py",
       "category": "Network",
-      "version": "1.0.1",
-      "min_sram": 32768,
-      "description": "2.4 GHz Wi-Fi RSSI channel & signal analyzer"
+      "version": "1.0.0",
+      "targets": ["uconsole", "linux"],
+      "min_sram": 24576,
+      "description": "Wayland Chromium bookmark & URL launcher (Linux / MODERN only)"
     },
     {
       "type": "app",
+      "id": "quick_calc",
       "name": "Quick Calc",
       "filename": "quick_calc.py",
       "category": "Utility",
       "version": "1.0.0",
+      "targets": ["all"],
       "min_sram": 16384,
       "description": "Programmer & field DEC/HEX/BIN calculator"
     },
     {
       "type": "app",
+      "id": "matrix_deck",
       "name": "Matrix Deck",
       "filename": "matrix_deck.py",
       "category": "Games",
       "version": "1.1.0",
+      "targets": ["all"],
       "min_sram": 24576,
       "description": "Digital rain cyberdeck screensaver demo"
     },
     {
       "type": "app",
+      "id": "hello_world",
       "name": "Hello World",
       "filename": "hello_world.py",
       "category": "System",
       "version": "1.1.0",
+      "targets": ["all"],
       "min_sram": 16384,
       "description": "Minimal App SDK v1 starter applet"
     },
     {
+      "type": "app",
+      "id": "audio_player",
+      "name": "Audio Player",
+      "filename": "audio_player.py",
+      "category": "Media",
+      "version": "1.0.0",
+      "targets": ["picocalc", "cardputer_adv"],
+      "min_sram": 24576,
+      "description": "Real-time DMA/Viper WAV audio player for SD card (MCU)"
+    },
+    {
+      "type": "app",
+      "id": "wifi_spectrum",
+      "name": "Wi-Fi Spectrum",
+      "filename": "wifi_spectrum.py",
+      "category": "Network",
+      "version": "1.0.1",
+      "targets": ["picocalc", "cardputer_adv"],
+      "min_sram": 32768,
+      "description": "2.4 GHz Wi-Fi RSSI channel & signal analyzer (MCU)"
+    },
+    {
       "type": "theme",
+      "id": "cyber_amber",
       "name": "Cyber Amber",
       "filename": "cyber_amber.json",
       "version": "1.0",
+      "targets": ["all"],
       "description": "Classic cyberdeck amber phosphor theme"
     },
     {
       "type": "theme",
+      "id": "obsidian_amber",
       "name": "Obsidian Amber",
       "filename": "obsidian_amber.json",
       "version": "2.0",
+      "targets": ["all"],
       "description": "Theme Schema v2 bold obsidian & amber theme"
     },
     {
       "type": "theme",
+      "id": "phosphor_green",
       "name": "Phosphor Green",
       "filename": "phosphor_green.json",
       "version": "1.0",
+      "targets": ["all"],
       "description": "Retro monochrome green terminal theme"
     },
     {
       "type": "theme",
+      "id": "arctic_daylight",
       "name": "Arctic Daylight",
       "filename": "arctic_daylight.json",
       "version": "1.0",
+      "targets": ["all"],
       "description": "High-contrast daylight outdoor theme"
     },
     {
       "type": "theme",
+      "id": "synthwave_pulse",
       "name": "Synthwave Pulse",
       "filename": "synthwave_pulse.json",
       "version": "1.0",
+      "targets": ["all"],
       "description": "Neon magenta & cyan synthwave theme"
     }
   ]

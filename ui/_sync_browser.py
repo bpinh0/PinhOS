@@ -348,6 +348,9 @@ def open_sync_browser(
             items, from_cache, err = _ns.fetch_catalog(
                 k, config=cfg, root=root, rs=rs, use_cache_on_error=True
             )
+            bid = str(getattr(board, "id", "picocalc") or "picocalc").lower()
+            is_lin = bool(hasattr(board, "has_capability") and board.has_capability("is_linux_host"))
+            items = _ns.filter_catalog_for_board(items, board_id=bid, is_linux=is_lin)
             _ns.classify_catalog(items, k, root=root)
             catalog = items
             cats = extract_categories(catalog, k)

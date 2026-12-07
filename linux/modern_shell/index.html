@@ -1559,7 +1559,7 @@ async function renderStoreView() {
     </div>
     ${items.map(it => `
       <div class="list-row">
-        <div><div style="font-weight:800;font-size:13px;">${it.name} <span class="g-sub">v${it.version} &middot; ${it.category}</span></div>
+        <div><div style="font-weight:800;font-size:13px;">${it.name} <span class="g-sub">v${it.version} &middot; ${it.category}</span> ${it.platform_badge ? `<span class="badge" style="margin-left:6px;font-size:10px;">${it.platform_badge}</span>` : ""}</div>
         <div class="g-sub">${it.description || it.file}</div></div>
         <div style="display:flex;gap:6px;align-items:center;">
           <span class="badge">${it.status.toUpperCase()}</span>

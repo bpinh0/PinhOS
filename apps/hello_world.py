@@ -9,6 +9,7 @@ APP_META = {
     "entry": "main",
     "min_sram": 16384,
     "ui_modes": ["gui", "tui", "native"],
+    "targets": ["all"],
     "native_libs": []
 }
 
