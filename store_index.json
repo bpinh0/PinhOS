@@ -2,7 +2,7 @@
   "schema_version": 2,
   "repo": "bpinh0/PinhOS",
   "branch": "main",
-  "items": [
+  "modern_apps": [
     {
       "type": "app",
       "id": "youtube_app",
@@ -10,7 +10,7 @@
       "filename": "youtube_app.py",
       "category": "Media",
       "version": "1.0.0",
-      "targets": ["uconsole", "linux"],
+      "targets": ["uconsole", "linux", "modern"],
       "min_sram": 24576,
       "description": "Watch YouTube streams & videos via mpv or Chromium (Linux / MODERN only)"
     },
@@ -21,43 +21,12 @@
       "filename": "web_browser.py",
       "category": "Network",
       "version": "1.0.0",
-      "targets": ["uconsole", "linux"],
+      "targets": ["uconsole", "linux", "modern"],
       "min_sram": 24576,
       "description": "Wayland Chromium bookmark & URL launcher (Linux / MODERN only)"
-    },
-    {
-      "type": "app",
-      "id": "quick_calc",
-      "name": "Quick Calc",
-      "filename": "quick_calc.py",
-      "category": "Utility",
-      "version": "1.0.0",
-      "targets": ["all"],
-      "min_sram": 16384,
-      "description": "Programmer & field DEC/HEX/BIN calculator"
-    },
-    {
-      "type": "app",
-      "id": "matrix_deck",
-      "name": "Matrix Deck",
-      "filename": "matrix_deck.py",
-      "category": "Games",
-      "version": "1.1.0",
-      "targets": ["all"],
-      "min_sram": 24576,
-      "description": "Digital rain cyberdeck screensaver demo"
-    },
-    {
-      "type": "app",
-      "id": "hello_world",
-      "name": "Hello World",
-      "filename": "hello_world.py",
-      "category": "System",
-      "version": "1.1.0",
-      "targets": ["all"],
-      "min_sram": 16384,
-      "description": "Minimal App SDK v1 starter applet"
-    },
+    }
+  ],
+  "items": [
     {
       "type": "app",
       "id": "audio_player",
@@ -79,6 +48,39 @@
       "targets": ["picocalc", "cardputer_adv"],
       "min_sram": 32768,
       "description": "2.4 GHz Wi-Fi RSSI channel & signal analyzer (MCU)"
+    },
+    {
+      "type": "app",
+      "id": "quick_calc",
+      "name": "Quick Calc",
+      "filename": "quick_calc.py",
+      "category": "Utility",
+      "version": "1.0.0",
+      "targets": ["picocalc", "cardputer_adv"],
+      "min_sram": 16384,
+      "description": "Programmer & field DEC/HEX/BIN calculator (MCU)"
+    },
+    {
+      "type": "app",
+      "id": "matrix_deck",
+      "name": "Matrix Deck",
+      "filename": "matrix_deck.py",
+      "category": "Games",
+      "version": "1.1.0",
+      "targets": ["picocalc", "cardputer_adv"],
+      "min_sram": 24576,
+      "description": "Digital rain cyberdeck screensaver demo (MCU)"
+    },
+    {
+      "type": "app",
+      "id": "hello_world",
+      "name": "Hello World",
+      "filename": "hello_world.py",
+      "category": "System",
+      "version": "1.1.0",
+      "targets": ["picocalc", "cardputer_adv"],
+      "min_sram": 16384,
+      "description": "Minimal App SDK v1 starter applet (MCU)"
     },
     {
       "type": "theme",

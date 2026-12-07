@@ -11,7 +11,7 @@ APP_META = {
     "entry": "main",
     "min_sram": 16384,
     "min_block": 8192,
-    "targets": ["all"],
+    "targets": ["picocalc", "cardputer_adv"],
     "min_os": "1.0.0-alpha.5.0",
     "sdk_version": 1,
     "ui_modes": ["gui", "tui"],

@@ -9,7 +9,7 @@ APP_META = {
     "entry": "main",
     "min_sram": 24576,
     "ui_modes": ["gui", "tui", "native"],
-    "targets": ["all"],
+    "targets": ["picocalc", "cardputer_adv"],
     "native_libs": []
 }
 

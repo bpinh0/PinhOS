@@ -438,7 +438,7 @@ class ModernShellState:
         installed_apps = {a["id"]: a for a in _discover_apps(REPO_ROOT, self.storage_root, board_id=self.board.id, is_linux=True)}
         installed_themes = set(self.theme_mgr.list_themes())
 
-        raw_apps = list(raw.get("apps") or [])
+        raw_apps = list(raw.get("modern_apps") or []) + list(raw.get("apps") or [])
         raw_themes = list(raw.get("themes") or [])
         for it in (raw.get("items") or []):
             if not isinstance(it, dict):
@@ -446,12 +446,15 @@ class ModernShellState:
             itype = str(it.get("type") or "").strip().lower()
             fn = str(it.get("filename") or "").strip()
             if itype == "app":
-                aid = str(it.get("id") or (fn[:-3] if fn.endswith(".py") else fn)).strip()
-                if aid:
-                    ent = dict(it)
-                    ent["id"] = aid
-                    ent.setdefault("file", f"apps/{fn or (aid + '.py')}")
-                    raw_apps.append(ent)
+                # Only include apps from shared items[] if explicitly tagged for Linux/uConsole/MODERN
+                t_low = [str(x).strip().lower() for x in (it.get("targets") or [])]
+                if any(x in t_low for x in ("uconsole", "linux", "modern")):
+                    aid = str(it.get("id") or (fn[:-3] if fn.endswith(".py") else fn)).strip()
+                    if aid:
+                        ent = dict(it)
+                        ent["id"] = aid
+                        ent.setdefault("file", f"apps/{fn or (aid + '.py')}")
+                        raw_apps.append(ent)
             elif itype == "theme":
                 tid = str(it.get("id") or (fn[:-5] if fn.endswith(".json") else fn)).strip()
                 if tid:
