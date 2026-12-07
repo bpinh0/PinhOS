@@ -28,7 +28,8 @@
     --radius-tile: 15px;
     --shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
   }
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  input, textarea, select, .term-in, .cfg-in, .cmd-input, .notes-area { -webkit-user-select: text !important; user-select: text !important; }
   button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible, [tabindex]:focus-visible {
     outline: 2px solid #f59e0b; outline-offset: 2px;
     box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28);
@@ -638,11 +639,11 @@
   }
   .ss-overlay.open { display: block; }
   .ss-slide {
-    position: absolute; inset: -3%; width: 106%; height: 106%;
-    object-fit: cover; opacity: 0; transform: scale(1.0);
-    transition: opacity 1.4s ease-in-out, transform 18s linear;
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; opacity: 0;
+    transition: opacity 1.0s ease-in-out;
   }
-  .ss-slide.active { opacity: 0.88; transform: scale(1.06); }
+  .ss-slide.active { opacity: 0.88; }
   .ss-vignette {
     position: absolute; inset: 0; pointer-events: none;
     background: radial-gradient(circle at 50% 45%, rgba(9,10,13,0.18), rgba(0,0,0,0.82));
@@ -1329,8 +1330,9 @@ function renderWidgets() {
     } else if (w.type === "notes") {
       inner = `<textarea class="notes-area" id="wNotesBox" placeholder="Synced with PinhOS notes.txt..."></textarea><div class="notes-bar"><span class="g-sub" id="wNotesSt">Synced</span><button class="btn-primary" onclick="saveNotesNow()">Save</button></div>`;
     }
+    const isEdit = document.body.classList.contains("edit-mode");
     return `
-      <section class="widget-card" draggable="true" data-wid="${w.id}" style="${style}"
+      <section class="widget-card" draggable="${isEdit ? "true" : "false"}" data-wid="${w.id}" style="${style}"
         ondragstart="onDragStart(event,'${w.id}')" ondragover="onDragOver(event)"
         ondragleave="onDragLeave(event)" ondrop="onDrop(event,'${w.id}')" ondragend="onDragEnd(event)"
         ontouchstart="onWidgetTouchStart()" ontouchend="onWidgetTouchEnd()">
@@ -1408,6 +1410,7 @@ function toggleEditMode(force) {
   document.body.classList.toggle("edit-mode", on);
   const qc = document.getElementById("qcEdit"); if (qc) qc.classList.toggle("on", on);
   const eb = document.getElementById("deckEditBtn"); if (eb) eb.textContent = on ? "Done & Save" : "Edit Home";
+  renderAppDeck();
   setHomePage(currentHomePage);
 }
 async function saveAndExitEditMode() {
@@ -3209,13 +3212,14 @@ function renderAppDeck() {
   const grid = document.getElementById("appDeckGrid"); if (!grid) return;
   const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps) && sysCardCfg.pinned_apps.length)
     ? sysCardCfg.pinned_apps : ["terminal", "files", "network", "settings", "store", "browser"];
+  const isEdit = document.body.classList.contains("edit-mode");
   grid.innerHTML = pins.map(pid => {
     const meta = DECK_TILE_CATALOG[pid] || {
       label: pid.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
       sub: "Pinned App", cls: "", color: "#34d399", act: `launchUserApp('${pid}')`,
       svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>'
     };
-    return `<div class="deck-tile ${meta.cls}" role="button" tabindex="0" draggable="true" data-pin="${pid}"
+    return `<div class="deck-tile ${meta.cls}" role="button" tabindex="0" draggable="${isEdit ? "true" : "false"}" data-pin="${pid}"
       onclick="if(!document.body.classList.contains('edit-mode')){${meta.act}}"
       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${meta.act}}"
       ondragstart="deckDragId='${pid}';this.classList.add('dragging')"
