@@ -222,6 +222,7 @@ class ModernShellState:
         self.on_power_dialog_open = None
         self._pwr_monitor = None
         self._last_pwr_toggle_ts = 0.0
+        self._last_sleep_change_ts = 0.0
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
             on_short_press=self._on_power_short_press,
@@ -447,6 +448,7 @@ class ModernShellState:
             self._saved_brightness = max(10, int(base_bl))
             self.screen_dimmed = False
             self.screen_asleep = True
+            self._last_sleep_change_ts = float(self._now_fn())
             self.last_ui_bl_ts = time.monotonic()
             try:
                 self.board.set_backlight(0)
@@ -455,6 +457,7 @@ class ModernShellState:
         elif (not want) and self.screen_asleep:
             self.screen_asleep = False
             self.screen_dimmed = False
+            self._last_sleep_change_ts = float(self._now_fn())
             self.last_ui_bl_ts = time.monotonic()
             try:
                 self.board.set_backlight(self._saved_brightness)
@@ -464,7 +467,7 @@ class ModernShellState:
 
     def _on_power_short_press(self):
         now = float(self._now_fn())
-        if (now - self._last_pwr_toggle_ts) < 0.6:
+        if (now - self._last_pwr_toggle_ts) < 0.8 or (now - self._last_sleep_change_ts) < 0.8:
             return
         self._last_pwr_toggle_ts = now
         self.set_screen_sleep(not self.screen_asleep, force=True)
