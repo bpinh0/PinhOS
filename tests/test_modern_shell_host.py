@@ -903,9 +903,16 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
 
         rc_path = os.path.join(REPO_ROOT, "linux", "labwc", "rc.xml")
         ET.parse(rc_path)
-        rc_txt = open(rc_path, "r", encoding="utf-8").read()
+        with open(rc_path, "r", encoding="utf-8") as f:
+            rc_txt = f.read()
         self.assertIn("XF86ScreenSaver", rc_txt)
         self.assertIn('name="Maximize"', rc_txt)
+        mk_path = os.path.join(REPO_ROOT, "scripts", "pinhos_media_key.sh")
+        with open(mk_path, "r", encoding="utf-8") as f:
+            mk_txt = f.read()
+        self.assertTrue(mk_txt.startswith("#!/usr/bin/env bash"))
+        self.assertIn("vol_up)", mk_txt)
+        self.assertIn("lock)", mk_txt)
 
 
 if __name__ == "__main__":
