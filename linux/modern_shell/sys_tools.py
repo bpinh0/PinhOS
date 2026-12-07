@@ -1326,8 +1326,7 @@ def parse_desktop_file(path):
         return None
     if fields.get("NoDisplay", "").lower() == "true" or fields.get("Hidden", "").lower() == "true":
         return None
-    if fields.get("Terminal", "").lower() == "true":
-        return None
+    is_term = fields.get("Terminal", "").lower() == "true"
     name = fields.get("Name", "").strip()
     exec_raw = fields.get("Exec", "").strip()
     if not name or not exec_raw:
@@ -1337,16 +1336,18 @@ def parse_desktop_file(path):
         return None
     exec_clean = _DESKTOP_FIELD_CODES_RE.sub("", exec_raw).strip()
     cats = [c.strip() for c in fields.get("Categories", "").split(";") if c.strip()]
+    pkg_name = (fields.get("X-PinhOS-Pkg") or desktop_id.replace("pinhos-apt-", "", 1)).strip().lower()
     return {
-        "id": f"deb_{re.sub(r'[^a-z0-9_-]', '_', desktop_id)[:36]}",
+        "id": f"deb_{re.sub(r'[^a-z0-9_-]', '_', pkg_name)[:36]}",
         "desktop_id": desktop_id,
         "name": name[:36],
-        "desc": (fields.get("Comment") or fields.get("GenericName") or "Debian Native App")[:80],
+        "desc": (fields.get("Comment") or fields.get("GenericName") or ("Debian Terminal App" if is_term else "Debian Native App"))[:80],
         "exec": exec_clean,
+        "terminal": is_term,
         "categories": cats[:4],
         "path": path,
         "source": "debian",
-        "pkg": desktop_id,
+        "pkg": pkg_name,
     }
 
 
@@ -1442,6 +1443,65 @@ def _run_sudo_apt(apt_argv, sudo_password="", timeout=180, runner=None):
     return False, False, (err.strip() or out.strip() or "apt-get failed")[-240:]
 
 
+def ensure_apt_desktop_entry(pkg, apps_dir=None, runner=None):
+    """
+    If an APT-installed package (e.g. ministocks, htop) didn't ship a .desktop file,
+    locate its primary /usr/bin or /usr/games binary via `dpkg -L` and synthesize a
+    Freedesktop .desktop entry under ~/.local/share/applications/ so it appears in the App Drawer.
+    """
+    p = str(pkg or "").strip().lower()
+    if not _APT_PKG_RE.match(p):
+        return None
+    run = runner or _default_run
+    rc, out, _ = run(["dpkg", "-L", p], timeout=6)
+    if rc != 0 or not out:
+        return None
+    lines = [ln.strip() for ln in out.splitlines() if ln.strip()]
+    # If package already provides its own .desktop file, no need to synthesize one
+    if any(ln.endswith(".desktop") and "/applications/" in ln for ln in lines):
+        return None
+    bins = [ln for ln in lines if ln.startswith(("/usr/bin/", "/usr/games/")) and ln.count("/") == 3]
+    if not bins:
+        return None
+    # Prefer binary whose lowercase name matches package name
+    chosen = next((b for b in bins if os.path.basename(b).lower() == p), bins[0])
+    disp_name = os.path.basename(chosen)
+    if disp_name.islower():
+        disp_name = disp_name.replace("-", " ").replace("_", " ").title()
+    dst_dir = apps_dir or os.path.expanduser("~/.local/share/applications")
+    os.makedirs(dst_dir, exist_ok=True)
+    dst_path = os.path.join(dst_dir, f"pinhos-apt-{p}.desktop")
+    content = (
+        "[Desktop Entry]\n"
+        "Type=Application\n"
+        f"Name={disp_name}\n"
+        f"Comment=Debian APT package ({p})\n"
+        f"Exec={chosen}\n"
+        "Terminal=true\n"
+        "Categories=Utility;ConsoleOnly;\n"
+        f"X-PinhOS-Pkg={p}\n"
+    )
+    try:
+        with open(dst_path, "w", encoding="utf-8") as f:
+            f.write(content)
+        return dst_path
+    except Exception:
+        return None
+
+
+def remove_apt_desktop_entry(pkg, apps_dir=None):
+    p = str(pkg or "").strip().lower()
+    if not _APT_PKG_RE.match(p):
+        return
+    dst_dir = apps_dir or os.path.expanduser("~/.local/share/applications")
+    dst_path = os.path.join(dst_dir, f"pinhos-apt-{p}.desktop")
+    try:
+        if os.path.isfile(dst_path):
+            os.unlink(dst_path)
+    except Exception:
+        pass
+
+
 def apt_install_package(pkg, sudo_password="", runner=None):
     """Install a validated Debian package via parameterized apt-get (supports sudo password prompt)."""
     p = str(pkg or "").strip().lower()
@@ -1450,6 +1510,8 @@ def apt_install_package(pkg, sudo_password="", runner=None):
     ok, needs_sudo, err = _run_sudo_apt(["apt-get", "install", "-y", "--no-install-recommends", p], sudo_password=sudo_password, timeout=180, runner=runner)
     if not ok:
         return {"ok": False, "pkg": p, "needs_sudo": needs_sudo, "error": err}
+    if runner is None:
+        ensure_apt_desktop_entry(p)
     return {"ok": True, "pkg": p, "message": f"Installed {p}"}
 
 
@@ -1461,6 +1523,8 @@ def apt_remove_package(pkg, sudo_password="", runner=None):
     ok, needs_sudo, err = _run_sudo_apt(["apt-get", "remove", "-y", p], sudo_password=sudo_password, timeout=120, runner=runner)
     if not ok:
         return {"ok": False, "pkg": p, "needs_sudo": needs_sudo, "error": err}
+    if runner is None:
+        remove_apt_desktop_entry(p)
     return {"ok": True, "pkg": p, "message": f"Removed {p}"}
 
 

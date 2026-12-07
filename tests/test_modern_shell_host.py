@@ -812,6 +812,23 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             self.assertEqual(apps[0]["id"], "deb_vlc")
             self.assertEqual(apps[0]["exec"], "/usr/bin/vlc --started-from-file")
 
+            # 2b. Synthesize .desktop entry for CLI/TUI APT packages without one (e.g. ministocks -> /usr/bin/MiniStocks)
+            from linux.modern_shell.sys_tools import ensure_apt_desktop_entry, remove_apt_desktop_entry
+            dp = ensure_apt_desktop_entry(
+                "ministocks",
+                apps_dir=tmp,
+                runner=lambda argv, timeout=6: (0, "/.\n/usr\n/usr/bin\n/usr/bin/MiniStocks\n", ""),
+            )
+            self.assertIsNotNone(dp)
+            apps2 = discover_native_desktop_apps(search_dirs=[tmp])
+            ms = next((a for a in apps2 if a["id"] == "deb_ministocks"), None)
+            self.assertIsNotNone(ms)
+            self.assertEqual(ms["name"], "MiniStocks")
+            self.assertTrue(ms["terminal"])
+            self.assertEqual(ms["exec"], "/usr/bin/MiniStocks")
+            remove_apt_desktop_entry("ministocks", apps_dir=tmp)
+            self.assertFalse(os.path.isfile(dp))
+
         # 3. Debian APT search/install/remove & injection guard
         def fake_apt(argv, timeout=10):
             if argv[0] == "apt-cache":
