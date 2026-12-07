@@ -1411,18 +1411,36 @@ def apt_search_packages(query="", runner=None):
     return {"ok": True, "query": q, "featured": False, "packages": raw_items}
 
 
+def resolve_debian_pkg_for_desktop(desktop_path, fallback_pkg="", runner=None):
+    """Resolve the real Debian package owning a .desktop file (e.g. org.wireshark.Wireshark.desktop -> wireshark)."""
+    fb = str(fallback_pkg or "").strip().lower()
+    if desktop_path and os.path.isfile(desktop_path) and desktop_path.startswith("/usr/"):
+        run = runner or _default_run
+        rc, out, _ = run(["dpkg", "-S", desktop_path], timeout=3)
+        if rc == 0 and ":" in out:
+            pkg = out.split(":", 1)[0].split(",", 1)[0].strip().lower()
+            if _APT_PKG_RE.match(pkg):
+                return pkg
+    if "." in fb and not _dpkg_installed_set([fb], runner=runner):
+        tail = fb.rsplit(".", 1)[-1]
+        if _APT_PKG_RE.match(tail):
+            return tail
+    return fb
+
+
 def _run_sudo_apt(apt_argv, sudo_password="", timeout=180, runner=None):
-    """Run an apt-get command with sudo -n or sudo -S (stdin password), signaling needs_sudo cleanly."""
+    """Run a non-interactive apt-get command with sudo -n or sudo -S (stdin password), signaling needs_sudo cleanly."""
     is_root = hasattr(os, "geteuid") and os.geteuid() == 0
     pw = str(sudo_password or "")
+    base_cmd = ["env", "DEBIAN_FRONTEND=noninteractive"] + list(apt_argv)
     if is_root:
-        argv = list(apt_argv)
+        argv = base_cmd
         stdin_text = None
     elif pw:
-        argv = ["sudo", "-S", "-p", ""] + list(apt_argv)
+        argv = ["sudo", "-S", "-p", ""] + base_cmd
         stdin_text = pw + "\n"
     else:
-        argv = ["sudo", "-n"] + list(apt_argv)
+        argv = ["sudo", "-n"] + base_cmd
         stdin_text = None
 
     if runner is not None:
@@ -1518,6 +1536,8 @@ def apt_install_package(pkg, sudo_password="", runner=None):
 def apt_remove_package(pkg, sudo_password="", runner=None):
     """Remove a validated Debian package via parameterized apt-get (supports sudo password prompt)."""
     p = str(pkg or "").strip().lower()
+    if "." in p and runner is None:
+        p = resolve_debian_pkg_for_desktop("", fallback_pkg=p)
     if not _APT_PKG_RE.match(p):
         return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
     ok, needs_sudo, err = _run_sudo_apt(["apt-get", "remove", "-y", p], sudo_password=sudo_password, timeout=120, runner=runner)
@@ -1526,6 +1546,123 @@ def apt_remove_package(pkg, sudo_password="", runner=None):
     if runner is None:
         remove_apt_desktop_entry(p)
     return {"ok": True, "pkg": p, "message": f"Removed {p}"}
+
+
+def parse_apt_progress_line(line, cur_pct=5):
+    """Estimate 0..100 progress percentage and human stage label from a live apt-get output line."""
+    s = str(line or "").strip()
+    low = s.lower()
+    if not s:
+        return cur_pct, None
+    if "reading package lists" in low:
+        return max(cur_pct, 12), "Reading package lists..."
+    if "building dependency tree" in low:
+        return max(cur_pct, 20), "Resolving dependencies..."
+    if low.startswith("get:") or "fetched " in low:
+        return min(55, max(cur_pct + 4, 30)), s[:72]
+    if "preparing to unpack" in low or "unpacking " in low:
+        return min(78, max(cur_pct + 4, 58)), s[:72]
+    if "removing " in low:
+        return min(75, max(cur_pct + 6, 45)), s[:72]
+    if "setting up " in low:
+        return min(92, max(cur_pct + 3, 80)), s[:72]
+    if "processing triggers" in low:
+        return max(cur_pct, 95), "Finalizing system triggers..."
+    return cur_pct, None
+
+
+class AptJobManager:
+    """Runs one background non-interactive APT install/remove job with live progress polling."""
+
+    def __init__(self):
+        import threading
+        self._lock = threading.Lock()
+        self._state = {"running": False, "op": "", "pkg": "", "percent": 0, "stage": "", "done": False, "ok": False, "error": "", "needs_sudo": False}
+
+    def status(self):
+        with self._lock:
+            return dict(self._state)
+
+    def start(self, op, pkg, sudo_password="", desktop_path=""):
+        import threading
+        op_c = "install" if str(op).lower() == "install" else "remove"
+        p = str(pkg or "").strip().lower()
+        if op_c == "remove":
+            p = resolve_debian_pkg_for_desktop(desktop_path, fallback_pkg=p)
+        if not _APT_PKG_RE.match(p):
+            return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
+        with self._lock:
+            if self._state.get("running"):
+                return {"ok": False, "error": f"Another APT job is running ({self._state.get('pkg')})"}
+
+        # Quick upfront sudo validation (<0.3s) so password dialog pops up immediately instead of after spawning
+        is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+        pw = str(sudo_password or "")
+        if not is_root:
+            v_argv = ["sudo", "-S", "-p", "", "-v"] if pw else ["sudo", "-n", "-v"]
+            rc_v, out_v, err_v = _default_run(v_argv, timeout=5, stdin_text=(pw + "\n") if pw else None)
+            if rc_v != 0:
+                msg = "Incorrect sudo password — try again" if pw else "Administrator (sudo) password required"
+                return {"ok": False, "pkg": p, "needs_sudo": True, "error": msg}
+
+        with self._lock:
+            self._state = {
+                "running": True, "op": op_c, "pkg": p, "percent": 6,
+                "stage": f"Starting {op_c} for {p}...", "done": False, "ok": False, "error": "", "needs_sudo": False,
+            }
+
+        def _worker():
+            apt_args = ["apt-get", "install", "-y", "--no-install-recommends", p] if op_c == "install" else ["apt-get", "remove", "-y", p]
+            base_cmd = ["env", "DEBIAN_FRONTEND=noninteractive"] + apt_args
+            if is_root:
+                argv = base_cmd
+            elif pw:
+                argv = ["sudo", "-S", "-p", ""] + base_cmd
+            else:
+                argv = ["sudo", "-n"] + base_cmd
+            last_err = ""
+            try:
+                proc = subprocess.Popen(
+                    argv,
+                    stdin=subprocess.PIPE if (not is_root and pw) else subprocess.DEVNULL,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.STDOUT,
+                    text=True,
+                )
+                if not is_root and pw and proc.stdin is not None:
+                    try:
+                        proc.stdin.write(pw + "\n")
+                        proc.stdin.flush()
+                        proc.stdin.close()
+                    except Exception:
+                        pass
+                pct = 8
+                for raw_ln in (proc.stdout or []):
+                    ln = raw_ln.strip()
+                    if ln:
+                        last_err = ln
+                    pct, stage = parse_apt_progress_line(ln, cur_pct=pct)
+                    if stage:
+                        with self._lock:
+                            self._state["percent"] = pct
+                            self._state["stage"] = stage
+                rc = proc.wait(timeout=180)
+                if rc == 0:
+                    if op_c == "install":
+                        ensure_apt_desktop_entry(p)
+                    else:
+                        remove_apt_desktop_entry(p)
+                    with self._lock:
+                        self._state.update({"running": False, "done": True, "ok": True, "percent": 100, "stage": f"{'Installed' if op_c == 'install' else 'Removed'} {p}!", "error": ""})
+                else:
+                    with self._lock:
+                        self._state.update({"running": False, "done": True, "ok": False, "percent": 100, "stage": "Failed", "error": last_err[-200:] or f"apt-get {op_c} failed"})
+            except Exception as exc:
+                with self._lock:
+                    self._state.update({"running": False, "done": True, "ok": False, "percent": 100, "stage": "Error", "error": str(exc)[-200:]})
+
+        threading.Thread(target=_worker, name="pinhos-apt-job", daemon=True).start()
+        return {"ok": True, "started": True, "op": op_c, "pkg": p}
 
 
 def _dir_size_bytes(root_path, max_files=2500):

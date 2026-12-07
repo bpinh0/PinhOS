@@ -14,7 +14,7 @@
 
   <windowRules>
     <!-- Open all native / Debian / terminal / browser apps maximized (fullscreen) by default -->
-    <windowRule identifier="*" matchOnce="yes">
+    <windowRule identifier="*">
       <action name="Maximize" />
     </windowRule>
     <!-- Keep the main PinhOS MODERN WebKitGTK desktop shell borderless and undecorated -->

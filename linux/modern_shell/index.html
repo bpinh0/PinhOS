@@ -2163,6 +2163,15 @@ async function renderStoreView() {
         <button class="btn-primary" onclick="searchAptStore()">Search APT</button>
         ${aptSearchQuery ? `<button class="pill-btn" onclick="aptSearchQuery='';renderStoreView()">Featured</button>` : ""}
       </div>
+      <div id="aptProgressWrap" style="display:none;margin-bottom:10px;padding:10px 12px;border-radius:12px;background:rgba(56,189,248,0.08);border:1px solid rgba(56,189,248,0.28);">
+        <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700;margin-bottom:6px;">
+          <span id="aptProgressStage">Starting APT...</span>
+          <span id="aptProgressPct" style="color:#38bdf8;">0%</span>
+        </div>
+        <div style="height:8px;border-radius:999px;background:rgba(255,255,255,0.12);overflow:hidden;">
+          <div id="aptProgressBar" style="height:100%;width:0%;border-radius:999px;background:linear-gradient(90deg,#0ea5e9,#38bdf8);transition:width 0.25s ease;"></div>
+        </div>
+      </div>
       <div id="aptList" class="g-sub">Loading Debian packages...</div>
       <div class="g-sub" id="storeMsg"></div>`;
     const r = await fetch("/api/apt/search?q=" + encodeURIComponent(aptSearchQuery));
@@ -2246,28 +2255,69 @@ async function submitSudoDialog() {
   if (typeof cb === "function") await cb(pw);
 }
 
-async function aptPkgAction(op, pkg, sudoPassword) {
+let aptProgressTimer = null;
+function paintAptProgress(st) {
+  const wrap = document.getElementById("aptProgressWrap");
+  const bar = document.getElementById("aptProgressBar");
+  const pctEl = document.getElementById("aptProgressPct");
+  const stEl = document.getElementById("aptProgressStage");
+  if (!wrap) return;
+  if (st && (st.running || st.done)) {
+    wrap.style.display = "block";
+    const pct = Math.max(0, Math.min(100, Number(st.percent || 0)));
+    if (bar) bar.style.width = pct + "%";
+    if (pctEl) pctEl.textContent = pct + "%";
+    if (stEl) stEl.textContent = st.stage || `${st.op} ${st.pkg}...`;
+  } else {
+    wrap.style.display = "none";
+  }
+}
+function startAptProgressPoll(op, pkg) {
+  if (aptProgressTimer) { clearInterval(aptProgressTimer); aptProgressTimer = null; }
+  aptProgressTimer = setInterval(async () => {
+    const r = await fetch("/api/apt/progress").catch(() => null);
+    const st = r ? await r.json().catch(() => null) : null;
+    if (!st) return;
+    paintAptProgress(st);
+    if (!st.running && st.done) {
+      clearInterval(aptProgressTimer);
+      aptProgressTimer = null;
+      showToast(st.ok ? `${op === "install" ? "Installed" : "Removed"} ${st.pkg || pkg}` : (st.error || "APT operation failed"));
+      if (activeWin === "store") {
+        await renderStoreView();
+        const el2 = document.getElementById("storeMsg");
+        if (el2) el2.textContent = st.ok ? `${st.stage} — check App Drawer!` : (st.error || "Failed");
+      } else if (activeWin === "apps" || activeWin === "app_details") {
+        activeWin = null; openWindow("apps");
+      }
+    }
+  }, 500);
+}
+
+async function aptPkgAction(op, pkg, sudoPassword, desktopPath) {
   const el = document.getElementById("storeMsg");
-  if (el) el.textContent = `${op === "install" ? "Installing" : "Removing"} ${pkg} via APT... (please wait)`;
-  showToast(`${op === "install" ? "Installing" : "Removing"} ${pkg}...`);
+  if (el) el.textContent = `${op === "install" ? "Installing" : "Removing"} ${pkg} via APT...`;
   const payload = { pkg };
   if (sudoPassword) payload.sudo_password = sudoPassword;
+  if (desktopPath) payload.path = desktopPath;
   const r = await apiPost("/api/apt/" + op, payload);
   const d = await r.json().catch(() => ({}));
   if (!d.ok && d.needs_sudo) {
     openSudoDialog(
-      `${op === "install" ? "Install" : "Remove"} Debian package "${pkg}" via APT`,
-      (pw) => aptPkgAction(op, pkg, pw),
+      `${op === "install" ? "Install" : "Remove"} Debian package "${d.pkg || pkg}" via APT`,
+      (pw) => aptPkgAction(op, d.pkg || pkg, pw, desktopPath),
       sudoPassword ? (d.error || "Incorrect sudo password") : ""
     );
     return;
   }
-  showToast(d.ok ? `${op === "install" ? "Installed" : "Removed"} ${pkg}` : (d.error || "APT operation failed"));
-  if (activeWin === "store") {
-    await renderStoreView();
-    const el2 = document.getElementById("storeMsg");
-    if (el2) el2.textContent = d.ok ? `${d.message || op + " OK"} — check App Drawer!` : (d.error || "Failed");
+  if (!d.ok) {
+    showToast(d.error || "APT operation failed");
+    if (el) el.textContent = d.error || "APT operation failed";
+    return;
   }
+  showToast(`${op === "install" ? "Installing" : "Removing"} ${d.pkg || pkg}...`);
+  paintAptProgress({ running: true, op, pkg: d.pkg || pkg, percent: 8, stage: `Starting ${op} for ${d.pkg || pkg}...` });
+  startAptProgressPoll(op, d.pkg || pkg);
 }
 async function storeAction(op, id, kind) {
   const r = await apiPost("/api/store/" + op, { id, kind }); const d = await r.json();
@@ -4135,7 +4185,8 @@ async function removeAppFromMenu(appId) {
   const meta = APP_META_MAP[appId] || { id: appId, label: appId, source: "store" };
   if (!confirm(`Remove ${meta.label || appId}?`)) return;
   if (meta.source === "debian") {
-    await aptPkgAction("remove", meta.pkg || appId.replace(/^deb_/, ""));
+    await aptPkgAction("remove", meta.pkg || appId.replace(/^deb_/, ""), "", meta.path || "");
+    return;
   } else {
     const r = await apiPost("/api/store/remove", { id: appId, kind: "app" });
     const d = await r.json().catch(() => ({}));

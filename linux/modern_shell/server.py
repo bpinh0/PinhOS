@@ -45,6 +45,7 @@ from linux.modern_shell.layout import (
 from linux.modern_shell.diagnostics import log_event, read_recent_logs, reset_uconsole_kbd_usb
 from linux.modern_shell.weather import OpenMeteoClient
 from linux.modern_shell.sys_tools import (
+    AptJobManager,
     IoRateTracker,
     MOBILE_USER_AGENT,
     PowerButtonController,
@@ -71,6 +72,7 @@ from linux.modern_shell.sys_tools import (
     list_displays,
     open_url_safe,
     remove_ssh_key,
+    resolve_debian_pkg_for_desktop,
     set_audio_mute,
     set_audio_volume,
     set_wifi_country,
@@ -241,6 +243,7 @@ class ModernShellState:
         self.weather_client = OpenMeteoClient()
         self.io_tracker = IoRateTracker()
         self.serial_mgr = SerialConsoleManager()
+        self.apt_jobs = AptJobManager()
         self.screen_asleep = False
         self.screen_dimmed = False
         self.last_ui_bl_ts = 0.0
@@ -1197,6 +1200,7 @@ class ModernShellState:
                 p = p or da.get("pkg") or da.get("desktop_id") or ""
                 fp = fp or da.get("path") or ""
                 exec_cmd = da.get("exec") or ""
+            p = resolve_debian_pkg_for_desktop(fp, fallback_pkg=p)
         else:
             sa = next((a for a in _discover_apps(REPO_ROOT, self.storage_root) if a.get("id") == aid), None)
             if sa:
@@ -1346,6 +1350,10 @@ def make_handler(state):
             if route == "/api/apt/search":
                 q = (qs.get("q") or [""])[0]
                 self._send_json(200, apt_search_packages(q))
+                return
+
+            if route == "/api/apt/progress":
+                self._send_json(200, state.apt_jobs.status())
                 return
 
             if route == "/api/app-details":
@@ -1634,13 +1642,13 @@ def make_handler(state):
                 return
 
             if route == "/api/apt/install":
-                res = apt_install_package(body.get("pkg"), sudo_password=body.get("sudo_password", ""))
+                res = state.apt_jobs.start("install", body.get("pkg"), sudo_password=body.get("sudo_password", ""))
                 code = 200 if res.get("ok") else (401 if res.get("needs_sudo") else 400)
                 self._send_json(code, res)
                 return
 
             if route == "/api/apt/remove":
-                res = apt_remove_package(body.get("pkg"), sudo_password=body.get("sudo_password", ""))
+                res = state.apt_jobs.start("remove", body.get("pkg"), sudo_password=body.get("sudo_password", ""), desktop_path=body.get("path", ""))
                 code = 200 if res.get("ok") else (401 if res.get("needs_sudo") else 400)
                 self._send_json(code, res)
                 return
