@@ -653,7 +653,16 @@ class ModernShellState:
         user_marker = os.path.join(self.storage_root, "firstboot.pending")
         setup_done = bool(self.cfg.get("setup_complete", False))
         pending = (not setup_done) and (os.path.isfile(FIRSTBOOT_PENDING) or os.path.isfile(user_marker))
-        wx = self.get_weather(force=False)
+        wx_city = "Porto, Portugal"
+        wx_units = "C"
+        for w in self.layout.get("widgets", []):
+            if w.get("type") == "weather":
+                wcfg = w.get("config") or {}
+                rc = str(wcfg.get("city") or "").strip()
+                if rc and rc.lower() != "local":
+                    wx_city = rc
+                wx_units = str(wcfg.get("units") or "C").upper()
+                break
         return {
             "pending": pending,
             "defaults": {
@@ -662,8 +671,8 @@ class ModernShellState:
                 "username": "pinhos",
                 "ui_mode": "modern",
                 "theme": self.theme_mgr.active.id or "obsidian_amber",
-                "weather_city": wx.get("city", "Porto, Portugal"),
-                "weather_units": wx.get("units", "C"),
+                "weather_city": wx_city,
+                "weather_units": wx_units,
             },
         }
 

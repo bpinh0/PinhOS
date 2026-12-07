@@ -2862,6 +2862,11 @@ document.addEventListener("keydown", e => {
   const loginOpen = document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open");
   if (loginOpen) {
     const pwEl = document.getElementById("loginPassIn");
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) {
+      e.preventDefault();
+      spatialNav(e.key);
+      return;
+    }
     if (pwEl && document.activeElement !== pwEl && e.key && e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) {
       pwEl.focus();
     }
