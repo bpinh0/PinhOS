@@ -61,6 +61,7 @@ from linux.modern_shell.sys_tools import (
     configure_displays,
     detect_physical_keyboard,
     discover_native_desktop_apps,
+    get_app_disk_and_pkg_info,
     get_audio_volume,
     get_bluetooth_status,
     get_wifi_signal,
@@ -227,6 +228,8 @@ class ModernShellState:
         self.theme_mgr = theme_mgr or ThemeManager(themes_dir=themes_dir, config=self.cfg, board=self.board)
         self.notes_path = os.path.join(self.storage_root, "notes.txt")
         self.layout_path = os.path.join(self.storage_root, "modern_layout.json")
+        self.usage_path = os.path.join(self.storage_root, "app_usage.json")
+        self._app_usage = self._load_app_usage()
         self.layout = load_widget_layout(self.layout_path)
         self.weather_client = OpenMeteoClient()
         self.io_tracker = IoRateTracker()
@@ -1088,6 +1091,82 @@ class ModernShellState:
         except Exception as exc:
             return {"ok": False, "output": str(exc), "code": -1}
 
+    def _load_app_usage(self):
+        if os.path.isfile(self.usage_path):
+            try:
+                with open(self.usage_path, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+                if isinstance(d, dict):
+                    return d
+            except Exception:
+                pass
+        return {}
+
+    def record_app_usage(self, app_id):
+        aid = str(app_id or "").strip()[:64]
+        if not aid:
+            return
+        cur = self._app_usage.get(aid) if isinstance(self._app_usage.get(aid), dict) else {}
+        self._app_usage[aid] = {
+            "last_used": int(time.time()),
+            "launches": int(cur.get("launches", 0)) + 1,
+        }
+        try:
+            tmp = self.usage_path + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self._app_usage, f, indent=2)
+            os.replace(tmp, self.usage_path)
+        except Exception:
+            pass
+
+    def get_app_details(self, app_id, source="", pkg="", path=""):
+        aid = str(app_id or "").strip()
+        src = str(source or "").strip().lower()
+        p = str(pkg or "").strip()
+        fp = str(path or "").strip()
+        version = self.manifest.get("version", "1.1.0")
+        name = aid
+        desc = ""
+        exec_cmd = ""
+        if src == "debian" or aid.startswith("deb_"):
+            src = "debian"
+            da = next((a for a in discover_native_desktop_apps() if a["id"] == aid or a["desktop_id"] == aid), None)
+            if da:
+                name = da.get("name") or name
+                desc = da.get("desc") or ""
+                p = p or da.get("pkg") or da.get("desktop_id") or ""
+                fp = fp or da.get("path") or ""
+                exec_cmd = da.get("exec") or ""
+        else:
+            sa = next((a for a in _discover_apps(REPO_ROOT, self.storage_root) if a.get("id") == aid), None)
+            if sa:
+                src = "store"
+                name = sa.get("name") or name
+                version = sa.get("version") or version
+                desc = sa.get("description") or ""
+                fp = fp or sa.get("path") or ""
+            elif not src:
+                src = "builtin"
+        disk = get_app_disk_and_pkg_info(aid, source=src, pkg=p, path=fp)
+        usage = self._app_usage.get(aid) or {}
+        return {
+            "ok": True,
+            "id": aid,
+            "name": name,
+            "source": src,
+            "pkg": p,
+            "path": fp,
+            "exec": exec_cmd,
+            "desc": desc,
+            "version": disk.get("version") or version,
+            "section": disk.get("section") or src.title(),
+            "disk_bytes": int(disk.get("disk_bytes", 0)),
+            "data_bytes": int(disk.get("data_bytes", 0)),
+            "removable": bool(disk.get("removable", False)),
+            "last_used": usage.get("last_used"),
+            "launches": int(usage.get("launches", 0)),
+        }
+
     def launch_native(self, target, app_id=None, dry_run=False, mobile=True):
         ok, res = validate_launch_request(target, app_id=app_id, storage_root=self.storage_root, mobile=mobile)
         if not ok:
@@ -1102,6 +1181,7 @@ class ModernShellState:
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
             )
+            self.record_app_usage(app_id or target)
             return {"ok": True, "argv": res, "pid": proc.pid, "launched": True}
         except Exception as exc:
             return {"ok": False, "error": str(exc)}
@@ -1201,6 +1281,13 @@ def make_handler(state):
             if route == "/api/apt/search":
                 q = (qs.get("q") or [""])[0]
                 self._send_json(200, apt_search_packages(q))
+                return
+
+            if route == "/api/app-details":
+                aid = (qs.get("id") or [""])[0]
+                src = (qs.get("source") or [""])[0]
+                pkg = (qs.get("pkg") or [""])[0]
+                self._send_json(200, state.get_app_details(aid, source=src, pkg=pkg))
                 return
 
             if route == "/api/themes":
@@ -1475,13 +1562,20 @@ def make_handler(state):
                 return
 
             if route == "/api/apt/install":
-                res = apt_install_package(body.get("pkg"))
-                self._send_json(200 if res.get("ok") else 400, res)
+                res = apt_install_package(body.get("pkg"), sudo_password=body.get("sudo_password", ""))
+                code = 200 if res.get("ok") else (401 if res.get("needs_sudo") else 400)
+                self._send_json(code, res)
                 return
 
             if route == "/api/apt/remove":
-                res = apt_remove_package(body.get("pkg"))
-                self._send_json(200 if res.get("ok") else 400, res)
+                res = apt_remove_package(body.get("pkg"), sudo_password=body.get("sudo_password", ""))
+                code = 200 if res.get("ok") else (401 if res.get("needs_sudo") else 400)
+                self._send_json(code, res)
+                return
+
+            if route == "/api/app-usage":
+                state.record_app_usage(body.get("id"))
+                self._send_json(200, {"ok": True})
                 return
 
             if route == "/api/ssh/toggle":

@@ -137,9 +137,9 @@ class IoRateTracker:
 # ---------------------------------------------------------------------------
 # 2. Subprocess Helper
 # ---------------------------------------------------------------------------
-def _default_run(argv, timeout=15):
+def _default_run(argv, timeout=15, stdin_text=None):
     try:
-        cp = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
+        cp = subprocess.run(argv, input=stdin_text, capture_output=True, text=True, timeout=timeout)
         return cp.returncode, cp.stdout or "", cp.stderr or ""
     except FileNotFoundError:
         return 127, "", f"Command not found: {argv[0]}"
@@ -1410,29 +1410,110 @@ def apt_search_packages(query="", runner=None):
     return {"ok": True, "query": q, "featured": False, "packages": raw_items}
 
 
-def apt_install_package(pkg, runner=None):
-    """Install a validated Debian package via parameterized apt-get."""
+def _run_sudo_apt(apt_argv, sudo_password="", timeout=180, runner=None):
+    """Run an apt-get command with sudo -n or sudo -S (stdin password), signaling needs_sudo cleanly."""
+    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
+    pw = str(sudo_password or "")
+    if is_root:
+        argv = list(apt_argv)
+        stdin_text = None
+    elif pw:
+        argv = ["sudo", "-S", "-p", ""] + list(apt_argv)
+        stdin_text = pw + "\n"
+    else:
+        argv = ["sudo", "-n"] + list(apt_argv)
+        stdin_text = None
+
+    if runner is not None:
+        try:
+            rc, out, err = runner(argv, timeout=timeout, stdin_text=stdin_text)
+        except TypeError:
+            rc, out, err = runner(argv, timeout=timeout)
+    else:
+        rc, out, err = _default_run(argv, timeout=timeout, stdin_text=stdin_text)
+
+    if rc == 0:
+        return True, False, ""
+    combined = (err or "") + "\n" + (out or "")
+    low = combined.lower()
+    if any(tok in low for tok in ("password is required", "a terminal is required", "incorrect password", "sorry, try again", "authentication failure")):
+        msg = "Incorrect sudo password — try again" if pw else "Administrator (sudo) password required"
+        return False, True, msg
+    return False, False, (err.strip() or out.strip() or "apt-get failed")[-240:]
+
+
+def apt_install_package(pkg, sudo_password="", runner=None):
+    """Install a validated Debian package via parameterized apt-get (supports sudo password prompt)."""
     p = str(pkg or "").strip().lower()
     if not _APT_PKG_RE.match(p):
         return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
-    run = runner or _default_run
-    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
-    pfx = [] if is_root else ["sudo", "-n"]
-    rc, out, err = run(pfx + ["apt-get", "install", "-y", "--no-install-recommends", p], timeout=180)
-    if rc != 0:
-        return {"ok": False, "pkg": p, "error": (err.strip() or out.strip() or "apt-get install failed")[-240:]}
+    ok, needs_sudo, err = _run_sudo_apt(["apt-get", "install", "-y", "--no-install-recommends", p], sudo_password=sudo_password, timeout=180, runner=runner)
+    if not ok:
+        return {"ok": False, "pkg": p, "needs_sudo": needs_sudo, "error": err}
     return {"ok": True, "pkg": p, "message": f"Installed {p}"}
 
 
-def apt_remove_package(pkg, runner=None):
-    """Remove a validated Debian package via parameterized apt-get."""
+def apt_remove_package(pkg, sudo_password="", runner=None):
+    """Remove a validated Debian package via parameterized apt-get (supports sudo password prompt)."""
     p = str(pkg or "").strip().lower()
     if not _APT_PKG_RE.match(p):
         return {"ok": False, "error": f"Invalid Debian package name: {p!r}"}
-    run = runner or _default_run
-    is_root = hasattr(os, "geteuid") and os.geteuid() == 0
-    pfx = [] if is_root else ["sudo", "-n"]
-    rc, out, err = run(pfx + ["apt-get", "remove", "-y", p], timeout=120)
-    if rc != 0:
-        return {"ok": False, "pkg": p, "error": (err.strip() or out.strip() or "apt-get remove failed")[-240:]}
+    ok, needs_sudo, err = _run_sudo_apt(["apt-get", "remove", "-y", p], sudo_password=sudo_password, timeout=120, runner=runner)
+    if not ok:
+        return {"ok": False, "pkg": p, "needs_sudo": needs_sudo, "error": err}
     return {"ok": True, "pkg": p, "message": f"Removed {p}"}
+
+
+def _dir_size_bytes(root_path, max_files=2500):
+    total = 0
+    count = 0
+    try:
+        if os.path.isfile(root_path):
+            return os.path.getsize(root_path)
+        if not os.path.isdir(root_path):
+            return 0
+        for dirpath, _dirnames, filenames in os.walk(root_path):
+            for fn in filenames:
+                count += 1
+                if count > max_files:
+                    return total
+                try:
+                    total += os.path.getsize(os.path.join(dirpath, fn))
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return total
+
+
+def get_app_disk_and_pkg_info(app_id, source="builtin", pkg="", path="", runner=None):
+    """Return Android-style App Info metrics: version, disk_bytes, data_bytes, section, removable."""
+    src = str(source or "builtin").strip().lower()
+    aid = str(app_id or "").strip()
+    run = runner or _default_run
+    info = {
+        "version": "",
+        "disk_bytes": 0,
+        "data_bytes": 0,
+        "section": src.title(),
+        "removable": src in ("store", "debian"),
+    }
+    if src == "debian":
+        p = str(pkg or aid.replace("deb_", "", 1)).strip().lower()
+        if _APT_PKG_RE.match(p):
+            rc, out, _ = run(["dpkg-query", "-W", "-f=${Version}\t${Installed-Size}\t${Section}\n", p], timeout=4)
+            if rc == 0 and out.strip():
+                parts = out.strip().split("\t")
+                if len(parts) >= 1 and parts[0]:
+                    info["version"] = parts[0].strip()
+                if len(parts) >= 2 and parts[1].strip().isdigit():
+                    info["disk_bytes"] = int(parts[1].strip()) * 1024
+                if len(parts) >= 3 and parts[2]:
+                    info["section"] = parts[2].strip()
+    elif src == "store":
+        if path and os.path.isfile(path):
+            info["disk_bytes"] = _dir_size_bytes(path)
+        if aid == "youtube_app":
+            prof = os.path.expanduser("~/.local/share/pinhos/webapps/www.youtube.com")
+            info["data_bytes"] = _dir_size_bytes(prof)
+    return info
