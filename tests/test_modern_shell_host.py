@@ -673,6 +673,21 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         bad = configure_displays(mode="extend_right", primary="DSI-2;rm -rf /", runner=fake_runner)
         self.assertFalse(bad["ok"])
 
+    def test_osd_overlay_message_protocol(self):
+        from linux.modern_shell.osd import format_osd_payload, parse_osd_message
+
+        p_vol = format_osd_payload("volume", value=72, muted=False)
+        self.assertEqual(parse_osd_message(p_vol), {"kind": "volume", "value": 72, "muted": False})
+
+        p_mute = format_osd_payload("volume", value=140, muted=True)
+        self.assertEqual(parse_osd_message(p_mute), {"kind": "volume", "value": 100, "muted": True})
+
+        p_bl = format_osd_payload("brightness")
+        self.assertEqual(parse_osd_message(p_bl), {"kind": "brightness", "value": None, "muted": None})
+
+        self.assertIsNone(parse_osd_message(b'{"kind":"invalid"}'))
+        self.assertIsNone(parse_osd_message(b"not-json"))
+
 
 if __name__ == "__main__":
     unittest.main()
