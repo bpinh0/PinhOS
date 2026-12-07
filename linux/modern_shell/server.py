@@ -1234,9 +1234,14 @@ class ModernShellState:
         if dry_run:
             return {"ok": True, "argv": res, "launched": False}
         try:
+            env = dict(os.environ)
+            env.setdefault("QT_QPA_PLATFORM", "wayland;xcb")
+            env.setdefault("GDK_BACKEND", "wayland,x11")
+            env.setdefault("SDL_VIDEODRIVER", "wayland,x11")
             proc = subprocess.Popen(
                 res,
                 cwd=self.storage_root,
+                env=env,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
                 start_new_session=True,
