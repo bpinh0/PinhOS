@@ -47,6 +47,7 @@ from linux.modern_shell.sys_tools import (
     IoRateTracker,
     MOBILE_USER_AGENT,
     PowerButtonController,
+    PowerButtonEvdevMonitor,
     SerialConsoleManager,
     add_ssh_key,
     capture_screenshot,
@@ -218,9 +219,11 @@ class ModernShellState:
         self.session_locked = bool(self._auth_data.get("enabled") and self._auth_data.get("password_hash"))
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
         self._pre_dim_brightness = self._saved_brightness
+        self.on_power_dialog_open = None
+        self._pwr_monitor = None
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
-            on_short_press=lambda: self.set_screen_sleep(not self.screen_asleep),
+            on_short_press=lambda: self.set_screen_sleep(not self.screen_asleep, force=True),
             on_long_press=lambda: self.set_power_dialog(True),
         )
         # Auto-open COM/Serial port on boot if configured and present
@@ -457,10 +460,28 @@ class ModernShellState:
                 pass
         return {"ok": True, "screen_asleep": self.screen_asleep, "screen_dimmed": self.screen_dimmed, "brightness": 0 if self.screen_asleep else self._saved_brightness}
 
+    def start_power_monitor(self):
+        if self._pwr_monitor is None:
+            self._pwr_monitor = PowerButtonEvdevMonitor(self.power_btn)
+        return self._pwr_monitor.start()
+
+    def stop_power_monitor(self):
+        if self._pwr_monitor is not None:
+            try:
+                self._pwr_monitor.stop()
+            except Exception:
+                pass
+            self._pwr_monitor = None
+
     def set_power_dialog(self, is_open):
         self.power_dialog_open = bool(is_open)
         if self.power_dialog_open and self.screen_asleep:
             self.set_screen_sleep(False)
+        if self.power_dialog_open and callable(self.on_power_dialog_open):
+            try:
+                self.on_power_dialog_open()
+            except Exception:
+                pass
         return {"ok": True, "power_dialog_open": self.power_dialog_open}
 
     def handle_power_action(self, action, confirmed=False):

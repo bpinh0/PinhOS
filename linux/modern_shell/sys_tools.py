@@ -586,6 +586,142 @@ class PowerButtonController:
         return "short_press"
 
 
+_POWER_DEV_HINTS = ("axp20x-pek", "pwr_button", "power button", "pmic_pwrkey")
+_EVDEV_EVENT_STRUCT = struct.Struct("llHHi")
+_EV_KEY = 1
+_KEY_POWER = 116
+
+
+def find_power_button_devices(sys_input_root="/sys/class/input", dev_input_root="/dev/input"):
+    """
+    Scan /sys/class/input/event*/device/name for physical power button evdev nodes
+    (e.g. uConsole CM5 AXP228 `axp20x-pek` and CM5 `pwr_button`).
+    Returns sorted list of /dev/input/eventN paths.
+    """
+    found = []
+    if not os.path.isdir(sys_input_root):
+        return found
+    for name_path in sorted(glob.glob(os.path.join(sys_input_root, "event*", "device", "name"))):
+        try:
+            with open(name_path, "r", encoding="utf-8", errors="ignore") as f:
+                nm = f.read().strip().lower()
+        except Exception:
+            continue
+        if any(h in nm for h in _POWER_DEV_HINTS):
+            ev_name = os.path.basename(os.path.dirname(os.path.dirname(name_path)))
+            dev_path = os.path.join(dev_input_root, ev_name)
+            if dev_path not in found:
+                found.append(dev_path)
+    return found
+
+
+def parse_evdev_power_event(raw_bytes):
+    """
+    Decode raw Linux input_event bytes for EV_KEY / KEY_POWER (116).
+    Returns 'down', 'up', or None.
+    """
+    if not raw_bytes or len(raw_bytes) < _EVDEV_EVENT_STRUCT.size:
+        return None
+    try:
+        _sec, _usec, ev_type, ev_code, ev_val = _EVDEV_EVENT_STRUCT.unpack_from(raw_bytes, 0)
+    except Exception:
+        return None
+    if ev_type == _EV_KEY and ev_code == _KEY_POWER:
+        if ev_val == 1:
+            return "down"
+        if ev_val == 0:
+            return "up"
+    return None
+
+
+class PowerButtonEvdevMonitor:
+    """
+    Zero-dependency background Linux evdev listener for physical power button presses
+    (axp20x-pek / pwr_button on uConsole CM5). Uses select() for 0% idle CPU and fires
+    long-press at controller.long_press_s even when the PMIC doesn't emit key-repeat.
+    """
+
+    def __init__(self, controller, device_paths=None):
+        self.controller = controller
+        self.device_paths = list(device_paths) if device_paths is not None else None
+        self._stop_ev = None
+        self._thread = None
+        self._fds = []
+
+    def start(self):
+        import threading
+        if self._thread is not None and self._thread.is_alive():
+            return True
+        paths = self.device_paths if self.device_paths is not None else find_power_button_devices()
+        fds = []
+        o_nonblock = getattr(os, "O_NONBLOCK", 0)
+        for p in paths:
+            try:
+                fd = os.open(p, os.O_RDONLY | o_nonblock)
+                fds.append(fd)
+            except Exception:
+                pass
+        if not fds:
+            return False
+        self._fds = fds
+        self._stop_ev = threading.Event()
+        self._thread = threading.Thread(target=self._run, name="pinhos-pwr-evdev", daemon=True)
+        self._thread.start()
+        return True
+
+    def stop(self):
+        if self._stop_ev is not None:
+            self._stop_ev.set()
+        if self._thread is not None:
+            try:
+                self._thread.join(timeout=1.5)
+            except Exception:
+                pass
+            self._thread = None
+        for fd in self._fds:
+            try:
+                os.close(fd)
+            except Exception:
+                pass
+        self._fds = []
+
+    def _run(self):
+        import select
+        sz = _EVDEV_EVENT_STRUCT.size
+        last_down_ts = 0.0
+        last_up_ts = 0.0
+        while self._stop_ev is not None and not self._stop_ev.is_set() and self._fds:
+            held = self.controller._down_ts is not None
+            timeout = 0.08 if held else 0.8
+            try:
+                rlist, _, _ = select.select(self._fds, [], [], timeout)
+            except Exception:
+                break
+            now = time.monotonic()
+            for fd in rlist:
+                try:
+                    buf = os.read(fd, sz * 16)
+                except BlockingIOError:
+                    continue
+                except Exception:
+                    continue
+                off = 0
+                while off + sz <= len(buf):
+                    act = parse_evdev_power_event(buf[off:off + sz])
+                    off += sz
+                    if act == "down":
+                        if (now - last_down_ts) > 0.12:
+                            last_down_ts = now
+                            self.controller.handle_key_down()
+                    elif act == "up":
+                        if (now - last_up_ts) > 0.12:
+                            last_up_ts = now
+                            self.controller.handle_key_up()
+            # Poll held button so long-press fires smoothly at 0.8s even without PMIC key repeat
+            if self.controller._down_ts is not None:
+                self.controller.handle_key_down()
+
+
 # ---------------------------------------------------------------------------
 # 8. app_template.py Sideloading Linter, targets Gating & ctx.open_url
 # ---------------------------------------------------------------------------

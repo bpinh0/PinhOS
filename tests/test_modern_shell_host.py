@@ -736,6 +736,44 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             self.assertEqual(b.get_backlight(), 80)
             b.deinit()
 
+    def test_power_button_evdev_discovery_and_event_parsing(self):
+        import struct
+        from boards.uconsole import UConsoleBoard
+        from linux.modern_shell.server import ModernShellState
+        from linux.modern_shell.sys_tools import find_power_button_devices, parse_evdev_power_event
+
+        ev_down = struct.pack("llHHi", 1, 0, 1, 116, 1)
+        ev_up = struct.pack("llHHi", 1, 200, 1, 116, 0)
+        ev_other = struct.pack("llHHi", 1, 300, 1, 30, 1)
+        self.assertEqual(parse_evdev_power_event(ev_down), "down")
+        self.assertEqual(parse_evdev_power_event(ev_up), "up")
+        self.assertIsNone(parse_evdev_power_event(ev_other))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for ev, name in (("event4", "pwr_button"), ("event9", "axp20x-pek"), ("event1", "ClockworkPI Keyboard")):
+                d = os.path.join(tmp, ev, "device")
+                os.makedirs(d, exist_ok=True)
+                with open(os.path.join(d, "name"), "w", encoding="utf-8") as f:
+                    f.write(name + "\n")
+            devs = find_power_button_devices(sys_input_root=tmp, dev_input_root="/dev/input")
+            self.assertEqual(len(devs), 2)
+            self.assertTrue(any(p.endswith("event4") for p in devs))
+            self.assertTrue(any(p.endswith("event9") for p in devs))
+
+            # Physical short press must force screen sleep even when keep_awake is True
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            st.manual_keep_awake = True
+            opened = []
+            st.on_power_dialog_open = lambda: opened.append(True)
+            st.power_btn.on_short_press()
+            self.assertTrue(st.screen_asleep)
+            st.power_btn.on_long_press()
+            self.assertTrue(st.power_dialog_open)
+            self.assertFalse(st.screen_asleep)
+            self.assertEqual(opened, [True])
+            b.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()
