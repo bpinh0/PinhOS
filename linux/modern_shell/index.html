@@ -1935,6 +1935,9 @@ function paintTelemetry(t) {
   if (t.power_dialog_open && !document.getElementById("pwrBackdrop").classList.contains("open")) {
     openPowerDialog(true);
   }
+  if (t.session_locked && document.getElementById("loginOverlay") && !document.getElementById("loginOverlay").classList.contains("open")) {
+    openLoginScreen({ username: "pinhos", hostname: t.hostname || "pinhos-uconsole" });
+  }
   const scEl = document.getElementById("sleepCurtain");
   if (scEl) scEl.classList.toggle("open", !!t.screen_asleep);
 }
@@ -2848,6 +2851,18 @@ async function renderSettingsView() {
           <button class="mini-btn danger" style="padding:6px 12px;border-radius:999px;" onclick="powerActionNow('shutdown')">Shutdown</button>
         </div>
         <div class="g-sub" id="modeStatus"></div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">System Logs &amp; Self-Healing Watchdog</div>
+        <div class="list-row">
+          <span>Watchdog Status</span>
+          <span class="badge" id="wdStatusBadge">${(lastTelem && lastTelem.watchdog && lastTelem.watchdog.healthy === false) ? "RECOVERING" : "HEALTHY"} &middot; Recoveries: ${(lastTelem && lastTelem.watchdog && lastTelem.watchdog.soft_recoveries) || 0}</span>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+          <button class="btn-primary" onclick="loadSystemLogsNow()">Load / Refresh Logs</button>
+          <span class="g-sub" id="sysLogPath">PINHOS_ROOT/logs/pinhos_modern.log</span>
+        </div>
+        <pre class="term-out" id="sysLogOut" style="max-height:220px;font-size:11px;">Click "Load / Refresh Logs" to inspect recent shell, WebKit &amp; watchdog events.</pre>
       </div>`;
   }
 
@@ -3505,6 +3520,8 @@ document.addEventListener("keydown", e => {
   }
   const cmdOpen = document.getElementById("cmdBackdrop").classList.contains("open");
   if ((e.ctrlKey && e.key.toLowerCase() === "k") || (e.metaKey && e.code === "Space")) { e.preventDefault(); cmdOpen ? closeCommandBar() : openCommandBar(); return; }
+  if (e.key === "XF86ScreenSaver" || e.key === "ScreenSaver" || (e.metaKey && e.key.toLowerCase() === "l")) { e.preventDefault(); lockScreenNow(); return; }
+  if (e.key === "ContextMenu" || e.key === "XF86Terminal") { e.preventDefault(); openWindow("terminal"); return; }
   if (e.ctrlKey && e.key.toLowerCase() === "q") { e.preventDefault(); toggleQuickDrawer(); return; }
   if (e.key === "PrintScreen" || (e.ctrlKey && e.shiftKey && e.key.toLowerCase() === "s")) { e.preventDefault(); takeScreenshotNow(); return; }
   if (cmdOpen) {
@@ -4140,6 +4157,51 @@ async function applyDisplayLayoutNow() {
   if (msg) msg.textContent = d.ok ? `Display layout applied: ${mode}` : (d.error || "Display layout failed");
   showToast(d.ok ? `Displays: ${mode.replace("_", " ")}` : (d.error || "Failed"));
 }
+
+async function loadSystemLogsNow() {
+  const out = document.getElementById("sysLogOut");
+  const pEl = document.getElementById("sysLogPath");
+  if (out) out.textContent = "Loading logs...";
+  const r = await fetch("/api/logs?lines=120").catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (pEl && d.path) pEl.textContent = d.path;
+  if (out) out.textContent = (d.lines && d.lines.length) ? d.lines.join("\n") : "(Log file is empty)";
+  if (out) out.scrollTop = out.scrollHeight;
+}
+
+/* Forward uncaught UI JS errors & promise rejections to persistent backend log */
+window.addEventListener("error", ev => {
+  try {
+    apiPost("/api/logs/client", {
+      component: "js",
+      level: "ERROR",
+      message: `${ev.message || "Error"} (${ev.filename || ""}:${ev.lineno || 0})`,
+    }).catch(() => {});
+  } catch (e) {}
+});
+window.addEventListener("unhandledrejection", ev => {
+  try {
+    apiPost("/api/logs/client", {
+      component: "js",
+      level: "ERROR",
+      message: `UnhandledRejection: ${String(ev.reason || "")}`,
+    }).catch(() => {});
+  } catch (e) {}
+});
+
+/* Detect standalone Meta/Super tap (uConsole Fn+Alt CMD key) to open Terminal */
+let _metaOnlyDown = false;
+window.addEventListener("keydown", e => {
+  if (e.key === "Meta" || e.key === "OS") { if (!e.repeat) _metaOnlyDown = true; }
+  else { _metaOnlyDown = false; }
+}, true);
+window.addEventListener("keyup", e => {
+  if ((e.key === "Meta" || e.key === "OS") && _metaOnlyDown) {
+    _metaOnlyDown = false;
+    const loginOpen = !!(document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open"));
+    if (!loginOpen) openWindow("terminal");
+  }
+}, true);
 
 /* Reliable Capture-Phase Escape Key Handler (WebKitGTK + Desktop) */
 window.addEventListener("keydown", (e) => {

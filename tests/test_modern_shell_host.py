@@ -863,6 +863,50 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
             self.assertIsNotNone(det["last_used"])
             b.deinit()
 
+    def test_diagnostics_rotating_logs_watchdog_and_labwc_shortcuts(self):
+        import xml.etree.ElementTree as ET
+        from linux.modern_shell.diagnostics import ShellWatchdog, log_event, read_recent_logs
+        from linux.modern_shell.osd import parse_osd_message
+
+        self.assertEqual(parse_osd_message(b'{"kind":"lock"}'), {"kind": "lock", "value": None, "muted": None})
+
+        with tempfile.TemporaryDirectory() as tmp:
+            log_event("test", "hello watchdog", level="INFO", storage_root=tmp)
+            log_event("js", "sample error", level="ERROR", storage_root=tmp)
+            res = read_recent_logs(storage_root=tmp, lines=20)
+            self.assertTrue(res["ok"])
+            self.assertTrue(any("hello watchdog" in ln for ln in res["lines"]))
+            self.assertTrue(any("sample error" in ln for ln in res["lines"]))
+
+            t_now = [100.0]
+            events = []
+            asleep = [False]
+            wd = ShellWatchdog(
+                soft_timeout_s=25.0,
+                hard_timeout_s=55.0,
+                on_soft_recover=lambda: events.append("soft"),
+                on_hard_recover=lambda: events.append("hard"),
+                is_paused_fn=lambda: asleep[0],
+                now_fn=lambda: t_now[0],
+                storage_root=tmp,
+            )
+            self.assertEqual(wd.check_once(), "ok")
+            t_now[0] = 126.0
+            self.assertEqual(wd.check_once(), "soft_recover")
+            t_now[0] = 156.0
+            self.assertEqual(wd.check_once(), "hard_recover")
+            self.assertEqual(events, ["soft", "hard"])
+            wd.beat()
+            asleep[0] = True
+            t_now[0] = 300.0
+            self.assertEqual(wd.check_once(), "paused")
+
+        rc_path = os.path.join(REPO_ROOT, "linux", "labwc", "rc.xml")
+        ET.parse(rc_path)
+        rc_txt = open(rc_path, "r", encoding="utf-8").read()
+        self.assertIn("XF86ScreenSaver", rc_txt)
+        self.assertIn('name="Maximize"', rc_txt)
+
 
 if __name__ == "__main__":
     unittest.main()
