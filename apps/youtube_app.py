@@ -17,6 +17,7 @@ APP_META = {
     "needs_radio": True,
     "ui_modes": ["gui", "tui", "native"],
     "targets": ["uconsole", "linux"],
+    "mobile_view": True,
     "native_libs": [],
 }
 

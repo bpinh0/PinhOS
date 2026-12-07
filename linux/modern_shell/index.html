@@ -637,6 +637,48 @@
   .ss-clock { font-size: 56px; font-weight: 800; letter-spacing: 2px; color: #f4f5f7; line-height: 1; }
   .ss-meta { display: flex; align-items: center; gap: 12px; font-size: 14px; color: #ffb020; font-weight: 600; }
   .ss-hint { font-size: 11px; color: #939db0; margin-top: 2px; }
+
+  /* Android-Style Pill Toggle Switch */
+  .pinhos-toggle-row { display: inline-flex; align-items: center; gap: 10px; font-size: 13px; cursor: pointer; user-select: none; }
+  .pinhos-switch { position: relative; display: inline-block; width: 44px; height: 24px; flex-shrink: 0; }
+  .pinhos-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .pinhos-slider {
+    position: absolute; inset: 0; border-radius: 999px; cursor: pointer;
+    background: rgba(255, 255, 255, 0.14); border: 1px solid rgba(255, 255, 255, 0.14);
+    transition: background 0.2s, border-color 0.2s;
+  }
+  .pinhos-slider::before {
+    content: ""; position: absolute; left: 3px; top: 2px; width: 18px; height: 18px;
+    border-radius: 50%; background: #cbd5e1; transition: transform 0.2s, background 0.2s;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  }
+  .pinhos-switch input:checked + .pinhos-slider { background: rgba(245, 158, 11, 0.34); border-color: #f59e0b; }
+  .pinhos-switch input:checked + .pinhos-slider::before { transform: translateX(19px); background: #ffb020; }
+
+  /* Android-Style Widget Resize Handle & Pinnable App Deck */
+  .widget-card { position: relative; }
+  .w-resize-handle {
+    display: none; position: absolute; right: 6px; bottom: 6px; width: 22px; height: 22px;
+    border-radius: 6px; cursor: nwse-resize; z-index: 6;
+    background: rgba(245, 158, 11, 0.22); border: 1px solid rgba(245, 158, 11, 0.6);
+    color: #ffb020; font-size: 12px; align-items: center; justify-content: center;
+  }
+  body.edit-mode .w-resize-handle { display: inline-flex; }
+  body.edit-mode .deck-tile { outline: 1.5px dashed rgba(245, 158, 11, 0.55); cursor: grab; }
+  .deck-tile { position: relative; }
+  .deck-unpin-btn {
+    display: none; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px;
+    border-radius: 50%; border: 1px solid rgba(239,68,68,0.6); background: rgba(239,68,68,0.22);
+    color: #fca5a5; font-size: 13px; font-weight: 800; align-items: center; justify-content: center; cursor: pointer; z-index: 4;
+  }
+  body.edit-mode .deck-unpin-btn { display: inline-flex; }
+  .drawer-tile { position: relative; }
+  .drawer-pin-btn {
+    position: absolute; top: 6px; right: 6px; padding: 2px 7px; border-radius: 999px;
+    font-size: 10px; font-weight: 700; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(10,12,16,0.78); color: #94a3b8; cursor: pointer;
+  }
+  .drawer-pin-btn.pinned { border-color: rgba(245,158,11,0.65); color: #ffb020; background: rgba(245,158,11,0.18); }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -803,13 +845,16 @@
         </div>
       </div>
 
-      <!-- Right Column: App Deck (2-Column Bento Tiles) -->
+      <!-- Right Column: App Deck (2-Column Bento Tiles, Pinnable & Draggable like Android) -->
       <div class="deck-col">
         <div class="deck-sec-hdr">
           <span class="deck-sec-title">App Deck</span>
-          <button class="pill-btn" onclick="openWindow('apps')" style="padding:4px 11px;font-size:11px;">All Apps &rarr;</button>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button class="pill-btn" id="deckEditBtn" onclick="toggleEditMode()" style="padding:4px 10px;font-size:11px;">Edit Home</button>
+            <button class="pill-btn" onclick="openWindow('apps')" style="padding:4px 11px;font-size:11px;">All Apps &rarr;</button>
+          </div>
         </div>
-        <div class="app-deck-grid">
+        <div class="app-deck-grid" id="appDeckGrid">
           <button class="deck-tile tile-term" onclick="openWindow('terminal')">
             <div class="tile-row">
               <svg class="tile-ico" style="color:#d1d5db;" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
@@ -1021,20 +1066,20 @@ let cachedApps = [];
 let notesText = "";
 let activeWin = null;
 let activeCfgTab = "network";
-let storeFilter = "all";
+let storeFilter = "app";
 let curFileDir = "";
 let dragSrcId = null;
 let cmdItems = [];
 let cmdSel = 0;
 
 const WEATHER_SVGS = {
-  sun: '<svg class="ico-lg" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>',
-  cloud_sun: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M12 2v2"/><path d="M4.93 4.93l1.41 1.41"/><path d="M20 12h2"/><path d="M17.66 6.34l1.41-1.41"/><path d="M16 12a4 4 0 0 0-7.46-2"/><path d="M17 20H7a4 4 0 0 1-.5-7.97A5.5 5.5 0 0 1 17.5 13a3.5 3.5 0 0 1-.5 7z"/></svg>',
-  cloud: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M18 10h-1.26A8 8 0 1 0 9 20h9a5 5 0 0 0 0-10z"/></svg>',
-  rain: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M16 13V5a4 4 0 0 0-7.8-1.2A4 4 0 0 0 5 11a3 3 0 0 0 3 3h8a3 3 0 0 0 0-6z"/><line x1="8" y1="17" x2="8" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/><line x1="16" y1="17" x2="16" y2="21"/></svg>',
-  storm: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>',
-  snow: '<svg class="ico-lg" viewBox="0 0 24 24"><path d="M20 17.58A5 5 0 0 0 18 8h-1.26A8 8 0 1 0 4 16.25"/><line x1="8" y1="16" x2="8.01" y2="16"/><line x1="12" y1="18" x2="12.01" y2="18"/><line x1="16" y1="16" x2="16.01" y2="16"/></svg>',
-  fog: '<svg class="ico-lg" viewBox="0 0 24 24"><line x1="3" y1="10" x2="21" y2="10"/><line x1="5" y1="14" x2="19" y2="14"/><line x1="7" y1="18" x2="17" y2="18"/></svg>',
+  sun: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4.5" fill="rgba(251,191,36,0.32)" stroke="#fbbf24"/><line x1="12" y1="2" x2="12" y2="4.5"/><line x1="12" y1="19.5" x2="12" y2="22"/><line x1="4.9" y1="4.9" x2="6.7" y2="6.7"/><line x1="17.3" y1="17.3" x2="19.1" y2="19.1"/><line x1="2" y1="12" x2="4.5" y2="12"/><line x1="19.5" y1="12" x2="22" y2="12"/><line x1="4.9" y1="19.1" x2="6.7" y2="17.3"/><line x1="17.3" y1="6.7" x2="19.1" y2="4.9"/></svg>',
+  cloud_sun: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><circle cx="9.5" cy="9.5" r="3.5" fill="rgba(251,191,36,0.34)" stroke="#fbbf24" stroke-width="1.8"/><line x1="9.5" y1="3" x2="9.5" y2="4.5" stroke="#fbbf24" stroke-width="1.8"/><line x1="3.5" y1="9.5" x2="5" y2="9.5" stroke="#fbbf24" stroke-width="1.8"/><line x1="5.2" y1="5.2" x2="6.3" y2="6.3" stroke="#fbbf24" stroke-width="1.8"/><path d="M9 19h9a3.5 3.5 0 0 0 .4-6.98A4.8 4.8 0 0 0 9.4 11.4 3.4 3.4 0 0 0 9 19z" fill="rgba(203,213,225,0.22)" stroke="#cbd5e1" stroke-width="1.9"/></svg>',
+  cloud: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none"><path d="M7.5 18.5h10a4 4 0 0 0 .5-7.97A5.5 5.5 0 0 0 7.3 9.2 4.2 4.2 0 0 0 7.5 18.5z" fill="rgba(203,213,225,0.22)" stroke="#cbd5e1" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  rain: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h10.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.1 7.2 3.8 3.8 0 0 0 7 15z" fill="rgba(148,163,184,0.22)" stroke="#cbd5e1" stroke-width="1.8"/><line x1="8.5" y1="17.5" x2="7.5" y2="21" stroke="#38bdf8" stroke-width="2"/><line x1="12.5" y1="17.5" x2="11.5" y2="21" stroke="#38bdf8" stroke-width="2"/><line x1="16.5" y1="17.5" x2="15.5" y2="21" stroke="#38bdf8" stroke-width="2"/></svg>',
+  storm: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 14.5h10.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.1 6.7 3.8 3.8 0 0 0 7 14.5z" fill="rgba(148,163,184,0.22)" stroke="#cbd5e1" stroke-width="1.8"/><polyline points="13 12 9.5 17 13 17 11 22" stroke="#f59e0b" stroke-width="2"/></svg>',
+  snow: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M7 15h10.5a3.5 3.5 0 0 0 .4-6.98A5 5 0 0 0 8.1 7.2 3.8 3.8 0 0 0 7 15z" fill="rgba(224,242,254,0.2)" stroke="#e0f2fe" stroke-width="1.8"/><circle cx="8.5" cy="18.5" r="1" fill="#e0f2fe"/><circle cx="12" cy="20" r="1" fill="#e0f2fe"/><circle cx="15.5" cy="18.5" r="1" fill="#e0f2fe"/></svg>',
+  fog: '<svg class="ico-lg" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"><line x1="4" y1="9" x2="20" y2="9"/><line x1="6" y1="13.5" x2="18" y2="13.5"/><line x1="8" y1="18" x2="16" y2="18"/></svg>',
 };
 
 function apiPost(url, payload) {
@@ -1146,7 +1191,7 @@ async function loadLayout() {
   const r = await fetch("/api/layout"); const d = await r.json();
   layout = d.layout || layout; allWallpapers = d.wallpapers || allWallpapers;
   if (layout.system_card) applyAppearanceTokens(layout.system_card);
-  applyWallpaper(layout.wallpaper); renderWidgets();
+  applyWallpaper(layout.wallpaper); renderAppDeck(); renderWidgets();
 }
 async function persistLayout() {
   const r = await apiPost("/api/layout", { layout }); const d = await r.json();
@@ -1210,6 +1255,7 @@ function renderWidgets() {
             <button class="mini-btn danger" onclick="removeWidget('${w.id}')">&times;</button>
           </div>
         </div>${inner}
+        <div class="w-resize-handle" title="Drag to resize widget" onpointerdown="startWidgetResize(event,'${w.id}')">&#8690;</div>
       </section>`;
   }).join("");
   const nb = document.getElementById("wNotesBox"); if (nb) nb.value = notesText;
@@ -1480,17 +1526,17 @@ async function openWindow(kind) {
     title.textContent = "App Drawer";
     const r = await fetch("/api/apps"); const d = await r.json(); cachedApps = d.apps || [];
     const builtIns = [
-      { label: "Terminal", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
-      { label: "Files", color: "#ffb020", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
-      { label: "Network", color: "#38bdf8", hl: false, act: "activeCfgTab=\'network\';openWindow(\'settings\')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
-      { label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'appearance\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
-      { label: "COM / Serial", color: "#fbbf24", hl: false, act: "activeCfgTab=\'serial\';openWindow(\'settings\')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
-      { label: "SSH Access", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
-      { label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
-      { label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
-      { label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
-      { label: "Web Browser", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
-      { label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+      { id: "terminal", label: "Terminal", color: "#d1d5db", hl: false, act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
+      { id: "files", label: "Files", color: "#ffb020", hl: true, act: "openWindow('files')", svg: '<path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>' },
+      { id: "network", label: "Network", color: "#38bdf8", hl: false, act: "activeCfgTab=\'network\';openWindow(\'settings\')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+      { id: "settings", label: "Settings", color: "#94a3b8", hl: false, act: "activeCfgTab=\'appearance\';openWindow(\'settings\')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+      { id: "serial", label: "COM / Serial", color: "#fbbf24", hl: false, act: "activeCfgTab=\'serial\';openWindow(\'settings\')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
+      { id: "ssh", label: "SSH Access", color: "#a78bfa", hl: false, act: "activeCfgTab=\'ssh\';openWindow(\'settings\')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+      { id: "store", label: "App Store", color: "#60a5fa", hl: false, act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+      { id: "ota", label: "OTA Update", color: "#2dd4bf", hl: false, act: "activeCfgTab=\'system\';openWindow(\'settings\')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
+      { id: "weather", label: "Weather", color: "#f59e0b", hl: false, act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>' },
+      { id: "browser", label: "Web Browser", color: "#38bdf8", hl: false, act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+      { id: "widgets", label: "Widgets", color: "#c084fc", hl: false, act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
     ];
     const userTiles = cachedApps
       .filter(a => a.id !== "web_browser" && a.compatible !== false)
@@ -1498,14 +1544,16 @@ async function openWindow(kind) {
         const aid = String(a.id || "").replace(/'/g, "");
         if (aid === "youtube_app") {
           return {
+            id: aid,
             label: a.name || "YouTube",
             color: "#ef4444",
             hl: false,
-            act: "closeWindow();launchBrowserUrl('https://www.youtube.com/')",
+            act: "closeWindow();launchBrowserUrl('https://www.youtube.com/', true)",
             svg: '<polygon points="5 3 19 12 5 21 5 3"/>',
           };
         }
         return {
+          id: aid,
           label: a.name || a.id,
           color: "#34d399",
           hl: false,
@@ -1513,13 +1561,17 @@ async function openWindow(kind) {
           svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>',
         };
       });
+    const pinnedSet = new Set((sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"]);
     const allTiles = builtIns.concat(userTiles);
-    body.innerHTML = `<div class="drawer-grid">${allTiles.map(it => `
-      <button class="drawer-tile ${it.hl ? "highlight" : ""}" onclick="${it.act}">
+    body.innerHTML = `<div class="drawer-grid">${allTiles.map(it => {
+      const isPin = pinnedSet.has(it.id);
+      return `<div class="drawer-tile ${it.hl ? "highlight" : ""}" role="button" tabindex="0" onclick="${it.act}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${it.act}}">
+        <button type="button" class="drawer-pin-btn ${isPin?"pinned":""}" title="${isPin?"Remove from Home":"Pin to Home Desktop"}" onclick="event.stopPropagation();togglePinApp('${it.id}')">${isPin?"&#9733; Home":"+ Home"}</button>
         <svg viewBox="0 0 24 24" fill="none" stroke="${it.color}" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${it.svg}</svg>
         <span>${it.label}</span>
-      </button>`).join("")}</div>`;
-    const firstTile = body.querySelector("button"); if (firstTile) firstTile.focus();
+      </div>`;
+    }).join("")}</div>`;
+    const firstTile = body.querySelector(".drawer-tile"); if (firstTile) firstTile.focus();
   } else if (kind === "store") {
     title.textContent = "PinhOS Open-Source App & Theme Store";
     await renderStoreView();
@@ -1554,7 +1606,7 @@ async function renderStoreView() {
   const items = (d.items || []).filter(it => storeFilter === "all" || it.kind === storeFilter);
   body.innerHTML = `
     <div class="cfg-tabs">
-      ${[["all","All"],["app","Apps"],["theme","Themes"]].map(([k,l]) => `<button class="cfg-tab ${storeFilter===k?'active':''}" onclick="storeFilter='${k}';renderStoreView()">${l}</button>`).join("")}
+      ${[["app","Apps"],["theme","Themes"],["all","All"]].map(([k,l]) => `<button class="cfg-tab ${storeFilter===k?'active':''}" onclick="storeFilter='${k}';renderStoreView()">${l}</button>`).join("")}
       <span class="g-sub" style="margin-left:auto;align-self:center;">Source: ${d.source || "GitHub"} (Free / Open Source)</span>
     </div>
     ${items.map(it => `
@@ -1594,7 +1646,13 @@ function renderBrowserWindow() {
         <button class="btn-primary" onclick="launchBrowserUrl()">Open</button>
         <button class="pill-btn" onclick="launchFullBrowser()">Open Chromium</button>
       </div>
-      <div class="g-sub" id="brMsg">Launches in native Wayland Chromium (or mpv for YouTube watch/shorts URLs).</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+        <label class="pinhos-toggle-row">
+          <span class="pinhos-switch"><input type="checkbox" id="brMobileCb" ${sysCardCfg.browser_mobile_default!==false?"checked":""} onchange="saveBrowserMobilePref(this.checked)" /><span class="pinhos-slider"></span></span>
+          <span>Mobile View (Android UA — best for 5&quot; cyberdeck display)</span>
+        </label>
+        <span class="g-sub" id="brMsg">Launches Chromium maximized (or mpv for YouTube videos).</span>
+      </div>
     </div>
     <div class="cfg-card">
       <div class="cfg-card-title">Quick Bookmarks</div>
@@ -1609,12 +1667,19 @@ function renderBrowserWindow() {
   const inp = document.getElementById("brUrlIn"); if (inp) inp.focus();
 }
 
-async function launchFullBrowser() {
+async function saveBrowserMobilePref(val) {
+  const r = await apiPost("/api/system-card", { browser_mobile_default: !!val }); const d = await r.json();
+  if (d.ok && d.system_card) applyAppearanceTokens(d.system_card);
+  showToast(val ? "Browser: Mobile View (default)" : "Browser: Desktop View");
+}
+
+async function launchFullBrowser(mobileOverride) {
+  const mob = typeof mobileOverride === "boolean" ? mobileOverride : (sysCardCfg.browser_mobile_default !== false);
   closeWindow();
-  const r = await apiPost("/api/launch", { target: "browser" });
+  const r = await apiPost("/api/launch", { target: "browser", mobile: mob });
   const d = await r.json();
   if (d.ok) {
-    showToast("Launched Web Browser");
+    showToast(mob ? "Launched Chromium (Mobile View)" : "Launched Chromium (Desktop View)");
   } else {
     showToast(d.error || "Install Chromium: sudo apt install -y chromium");
     openWindow("browser");
@@ -1629,7 +1694,7 @@ async function launchUserApp(appId) {
   showToast(d.ok ? `Launched ${appId}` : (d.error || `Failed to launch ${appId}`));
 }
 
-async function launchBrowserUrl(preset) {
+async function launchBrowserUrl(preset, mobileOverride) {
   let raw = (preset || (document.getElementById("brUrlIn") || {}).value || "").trim();
   if (!raw) return;
   let url = raw;
@@ -1640,9 +1705,10 @@ async function launchBrowserUrl(preset) {
       url = "https://duckduckgo.com/?q=" + encodeURIComponent(raw);
     }
   }
+  const mob = typeof mobileOverride === "boolean" ? mobileOverride : (sysCardCfg.browser_mobile_default !== false);
   const msg = document.getElementById("brMsg");
   if (msg) msg.textContent = "Launching " + url + "...";
-  const r = await apiPost("/api/open-url", { url });
+  const r = await apiPost("/api/open-url", { url, mobile: mob });
   const d = await r.json();
   if (msg) msg.textContent = d.ok ? ("Opened: " + url) : (d.error || "Launch failed");
   showToast(d.ok ? "Opened in browser" : (d.error || "Launch failed"));
@@ -1729,7 +1795,7 @@ async function renderSysCardConfig() {
         ${[["cpu","CPU Load (%)","#f59e0b"],["memory","Memory Usage (%)","#2dd4bf"],["disk_io","Disk I/O (MB/s)","#38bdf8"],["net_io","Network I/O (KB/s)","#a78bfa"]].map(([k,lbl,col]) => `
           <label class="list-row click" style="cursor:pointer;">
             <span style="display:flex;align-items:center;gap:8px;"><span class="spark-dot" style="background:${col}"></span>${lbl}</span>
-            <input type="checkbox" class="sc-metric-cb" value="${k}" ${m.includes(k)?"checked":""} />
+            <span class="pinhos-switch"><input type="checkbox" class="sc-metric-cb" value="${k}" ${m.includes(k)?"checked":""} /><span class="pinhos-slider"></span></span>
           </label>`).join("")}
       </div>
     </div>
@@ -1884,9 +1950,9 @@ async function renderSettingsView() {
           <button class="btn-primary" onclick="openSerialNow()">Open Port</button>
           <button class="pill-btn" onclick="closeSerialNow()">Close</button>
           <button class="pill-btn" onclick="renderSettingsView()">Rescan Ports</button>
-          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;margin-left:6px;">
-            <input type="checkbox" id="comBootCb" ${sysCardCfg.com_auto_boot?"checked":""} onchange="saveSerialBootCfg()" />
-            Enable on Boot
+          <label class="pinhos-toggle-row" style="margin-left:6px;font-size:12px;color:var(--muted);">
+            <span class="pinhos-switch"><input type="checkbox" id="comBootCb" ${sysCardCfg.com_auto_boot?"checked":""} onchange="saveSerialBootCfg()" /><span class="pinhos-slider"></span></span>
+            <span>Enable on Boot</span>
           </label>
           <span class="badge" style="margin-left:auto;align-self:center;">${cd.connected ? "CONNECTED: " + cd.port : "DISCONNECTED"}</span>
         </div>
@@ -1932,7 +1998,10 @@ async function renderSettingsView() {
         </div>
       </div>`;
   } else if (activeCfgTab === "appearance") {
-    const tr = await fetch("/api/themes"); const td = await tr.json();
+    const [tr, dr] = await Promise.all([fetch("/api/themes"), fetch("/api/displays")]);
+    const td = await tr.json();
+    const dd = await dr.json();
+    const outs = dd.outputs || [];
     const curBl = (lastTelem && lastTelem.backlight_pct) || 80;
     const curSleep = Number(sysCardCfg.sleep_timeout_s ?? 300);
     pane = `
@@ -1995,13 +2064,13 @@ async function renderSettingsView() {
           </select>
         </div>
         <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;">
-          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;">
-            <input type="checkbox" id="ssShowClockCb" ${sysCardCfg.screensaver_show_clock!==false?"checked":""} onchange="saveScreensaverCfg()" />
-            Show Clock &amp; Weather Overlay
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="ssShowClockCb" ${sysCardCfg.screensaver_show_clock!==false?"checked":""} onchange="saveScreensaverCfg()" /><span class="pinhos-slider"></span></span>
+            <span>Show Clock &amp; Weather Overlay</span>
           </label>
-          <label style="display:flex;align-items:center;gap:7px;font-size:13px;cursor:pointer;">
-            <input type="checkbox" id="ssLockAfterCb" ${sysCardCfg.screensaver_lock_after?"checked":""} onchange="saveScreensaverCfg()" />
-            Lock Screen After Screensaver
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="ssLockAfterCb" ${sysCardCfg.screensaver_lock_after?"checked":""} onchange="saveScreensaverCfg()" /><span class="pinhos-slider"></span></span>
+            <span>Lock Screen After Screensaver</span>
           </label>
           <button class="btn-primary" style="margin-left:auto;" onclick="closeWindow();startScreensaver(true)">Preview Now</button>
         </div>
@@ -2010,6 +2079,22 @@ async function renderSettingsView() {
           <textarea class="cfg-in" id="ssCustomUrlsIn" rows="2" placeholder="https://images.unsplash.com/...">${(sysCardCfg.screensaver_custom_urls||[]).join("\n")}</textarea>
           <button class="pill-btn" onclick="saveScreensaverCfg()">Save URLs</button>
         </div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Multi-Display &amp; External Monitor (Wayland / wlr-randr)</div>
+        ${outs.map(o => `<div class="list-row"><span><strong>${o.name}</strong> <span class="g-sub">${o.description||""}</span></span><span class="badge">${o.enabled ? (o.width + "x" + o.height + " @" + o.scale + "x") : "OFF"}</span></div>`).join("")}
+        <div class="term-in-row" style="flex-wrap:wrap;">
+          <select class="cfg-in" id="dispModeSel" style="min-width:190px;">
+            <option value="extend_right">Extend Right (Multi-Display)</option>
+            <option value="extend_left">Extend Left</option>
+            <option value="extend_above">Extend Above</option>
+            <option value="mirror">Mirror Displays</option>
+            <option value="primary_only">Built-in Screen Only</option>
+            <option value="external_only">External Monitor Only</option>
+          </select>
+          <button class="btn-primary" onclick="applyDisplayLayoutNow()">Apply Layout</button>
+        </div>
+        <div class="g-sub" id="dispMsg">${outs.length > 1 ? outs.length + " displays detected — ready for multi-display desktop." : "Connect HDMI / USB-C monitor to extend or mirror your Obsidian Deck."}</div>
       </div>
       <div class="cfg-card">
         <div class="cfg-card-title">Theme &amp; Surface Contrast</div>
@@ -2926,8 +3011,9 @@ function renderFbStep() {
         <label class="fb-field">Username<input class="cfg-in" id="fbUser" value="${fbData.username}"></label>
         <label class="fb-field">Optional Login Password<input class="cfg-in" id="fbPass" type="password" value="${fbData.password}" placeholder="Leave blank for auto-login"></label>
       </div>
-      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;">
-        <input type="checkbox" id="fbAuth" ${fbData.auth_enabled?'checked':''}> Require PinhOS login prompt on boot
+      <label class="pinhos-toggle-row">
+        <span class="pinhos-switch"><input type="checkbox" id="fbAuth" ${fbData.auth_enabled?'checked':''}><span class="pinhos-slider"></span></span>
+        <span>Require PinhOS login prompt on boot</span>
       </label>`;
   } else if (fbStep === 1) {
     body.innerHTML = `
@@ -2986,6 +3072,118 @@ async function fbNav(delta) {
   }
   fbStep = Math.max(0, Math.min(3, fbStep + delta));
   renderFbStep();
+}
+
+/* Android-Style Pinnable & Draggable App Deck + Corner Widget Resize + Multi-Display */
+const DECK_TILE_CATALOG = {
+  terminal: { label: "Terminal", sub: "pinhos@uconsole:~$", cls: "tile-term", color: "#d1d5db", act: "openWindow('terminal')", svg: '<polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/>' },
+  files: { label: "Files", sub: "Browse PINHOS_ROOT", cls: "tile-files", color: "#ffb020", act: "openWindow('files')", svg: '<path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8l-2-2z"/>' },
+  settings: { label: "Settings", sub: "System, Wi-Fi & COM", cls: "", color: "#94a3b8", act: "activeCfgTab='appearance';openWindow('settings')", svg: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>' },
+  network: { label: "Network", sub: "Wi-Fi & Interfaces", cls: "", color: "#38bdf8", act: "activeCfgTab='network';openWindow('settings')", svg: '<path d="M5 12.55a11 11 0 0 1 14.08 0"/><path d="M1.42 9a16 16 0 0 1 21.16 0"/><path d="M8.53 16.11a6 6 0 0 1 6.95 0"/><line x1="12" y1="20" x2="12.01" y2="20"/>' },
+  store: { label: "App Store", sub: "Apps & Themes", cls: "", color: "#60a5fa", act: "openWindow('store')", svg: '<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/>' },
+  browser: { label: "Web Browser", sub: "Chromium Launcher", cls: "", color: "#38bdf8", act: "openWindow('browser')", svg: '<circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/>' },
+  ota: { label: "OTA Update", sub: "PinhOS & Security", cls: "", color: "#2dd4bf", act: "activeCfgTab='system';openWindow('settings')", svg: '<polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/>' },
+  weather: { label: "Weather", sub: "5-Day Forecast", cls: "", color: "#f59e0b", act: "openWindow('weather')", svg: '<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>' },
+  serial: { label: "COM / Serial", sub: "UART Console", cls: "", color: "#fbbf24", act: "activeCfgTab='serial';openWindow('settings')", svg: '<rect x="2" y="7" width="20" height="10" rx="2"/><circle cx="7" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="17" cy="12" r="1"/>' },
+  ssh: { label: "SSH Access", sub: "Remote Keys", cls: "", color: "#a78bfa", act: "activeCfgTab='ssh';openWindow('settings')", svg: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>' },
+  widgets: { label: "Widgets", sub: "Canvas Manager", cls: "", color: "#c084fc", act: "openWindow('widgets')", svg: '<rect x="3" y="3" width="18" height="8" rx="2"/><rect x="3" y="14" width="8" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>' },
+  youtube_app: { label: "YouTube Deck", sub: "Mobile / mpv", cls: "", color: "#ef4444", act: "launchBrowserUrl('https://www.youtube.com/', true)", svg: '<polygon points="5 3 19 12 5 21 5 3"/>' },
+};
+let deckDragId = null;
+
+function renderAppDeck() {
+  const grid = document.getElementById("appDeckGrid"); if (!grid) return;
+  const pins = (sysCardCfg && Array.isArray(sysCardCfg.pinned_apps) && sysCardCfg.pinned_apps.length)
+    ? sysCardCfg.pinned_apps : ["terminal", "files", "network", "settings", "store", "browser"];
+  grid.innerHTML = pins.map(pid => {
+    const meta = DECK_TILE_CATALOG[pid] || {
+      label: pid.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase()),
+      sub: "Pinned App", cls: "", color: "#34d399", act: `launchUserApp('${pid}')`,
+      svg: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9z"/>'
+    };
+    return `<div class="deck-tile ${meta.cls}" role="button" tabindex="0" draggable="true" data-pin="${pid}"
+      onclick="if(!document.body.classList.contains('edit-mode')){${meta.act}}"
+      onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${meta.act}}"
+      ondragstart="deckDragId='${pid}';this.classList.add('dragging')"
+      ondragover="event.preventDefault();this.classList.add('drop-target')"
+      ondragleave="this.classList.remove('drop-target')"
+      ondragend="this.classList.remove('dragging');deckDragId=null"
+      ondrop="event.preventDefault();this.classList.remove('drop-target');reorderPinnedDeck(deckDragId,'${pid}')">
+      <button type="button" class="deck-unpin-btn" title="Unpin from Home" onclick="event.stopPropagation();togglePinApp('${pid}')">&times;</button>
+      <div class="tile-row">
+        <svg class="tile-ico" style="color:${meta.color};" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${meta.svg}</svg>
+        <div>
+          <div class="tile-name">${meta.label}</div>
+          <div class="tile-sub">${meta.sub}</div>
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+}
+
+async function togglePinApp(pid) {
+  const cur = Array.from((sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"]);
+  const idx = cur.indexOf(pid);
+  if (idx >= 0) {
+    if (cur.length <= 1) { showToast("Keep at least 1 pinned app on Home"); return; }
+    cur.splice(idx, 1);
+  } else {
+    cur.push(pid);
+  }
+  const r = await apiPost("/api/system-card", { pinned_apps: cur }); const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    renderAppDeck();
+    if (activeWin === "apps") { activeWin = null; openWindow("apps"); }
+    showToast(idx >= 0 ? `Removed ${pid} from Home` : `Pinned ${pid} to Home Desktop`);
+  }
+}
+
+async function reorderPinnedDeck(srcId, dstId) {
+  if (!srcId || !dstId || srcId === dstId) return;
+  const cur = Array.from((sysCardCfg && Array.isArray(sysCardCfg.pinned_apps)) ? sysCardCfg.pinned_apps : ["terminal","files","network","settings","store","browser"]);
+  const si = cur.indexOf(srcId), di = cur.indexOf(dstId);
+  if (si < 0 || di < 0) return;
+  const [moved] = cur.splice(si, 1);
+  cur.splice(di, 0, moved);
+  const r = await apiPost("/api/system-card", { pinned_apps: cur }); const d = await r.json();
+  if (d.ok && d.system_card) { applyAppearanceTokens(d.system_card); renderAppDeck(); }
+}
+
+function startWidgetResize(ev, wid) {
+  ev.preventDefault(); ev.stopPropagation();
+  const w = (layout.widgets || []).find(x => x.id === wid);
+  const card = document.querySelector(`.widget-card[data-wid="${wid}"]`);
+  const grid = document.getElementById("widgetGrid");
+  if (!w || !card || !grid) return;
+  const startX = ev.clientX, startY = ev.clientY;
+  const origW = Number(w.w || 4), origH = Number(w.h || 2);
+  const colPx = Math.max(60, grid.clientWidth / 12);
+  const rowPx = 86;
+  const onMove = (me) => {
+    const dw = Math.round((me.clientX - startX) / colPx);
+    const dh = Math.round((me.clientY - startY) / rowPx);
+    w.w = Math.max(2, Math.min(12, origW + dw));
+    w.h = Math.max(2, Math.min(6, origH + dh));
+    card.style.gridColumn = `span ${w.w}`;
+    card.style.gridRow = `span ${w.h}`;
+  };
+  const onUp = () => {
+    window.removeEventListener("pointermove", onMove);
+    window.removeEventListener("pointerup", onUp);
+    persistLayout();
+    showToast(`Resized widget (${w.w}x${w.h})`);
+  };
+  window.addEventListener("pointermove", onMove);
+  window.addEventListener("pointerup", onUp);
+}
+
+async function applyDisplayLayoutNow() {
+  const mode = (document.getElementById("dispModeSel") || {}).value || "extend_right";
+  const r = await apiPost("/api/displays", { mode }); const d = await r.json();
+  const msg = document.getElementById("dispMsg");
+  if (msg) msg.textContent = d.ok ? `Display layout applied: ${mode}` : (d.error || "Display layout failed");
+  showToast(d.ok ? `Displays: ${mode.replace("_", " ")}` : (d.error || "Failed"));
 }
 
 setInterval(updateClock, 1000);

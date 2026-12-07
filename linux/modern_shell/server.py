@@ -45,12 +45,15 @@ from linux.modern_shell.layout import (
 from linux.modern_shell.weather import OpenMeteoClient
 from linux.modern_shell.sys_tools import (
     IoRateTracker,
+    MOBILE_USER_AGENT,
     PowerButtonController,
     SerialConsoleManager,
     add_ssh_key,
     capture_screenshot,
+    configure_displays,
     detect_physical_keyboard,
     lint_sideloaded_app,
+    list_displays,
     open_url_safe,
     remove_ssh_key,
     set_wifi_country,
@@ -123,7 +126,7 @@ LAUNCH_ALLOWLIST = {
 _FORBIDDEN_ARG_CHARS = set(";|&$`><\n\r")
 
 
-def validate_launch_request(target, app_id=None, storage_root=None, which_fn=None):
+def validate_launch_request(target, app_id=None, storage_root=None, which_fn=None, mobile=True):
     """
     Validate a POST /api/launch request against LAUNCH_ALLOWLIST.
     Returns (ok, argv_or_error_msg). Never invokes a shell.
@@ -161,7 +164,10 @@ def validate_launch_request(target, app_id=None, storage_root=None, which_fn=Non
             if t == "files" and storage_root:
                 return True, [exe, str(storage_root)]
             if t == "browser" and bin_name in ("chromium", "chromium-browser", "google-chrome"):
-                return True, [exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
+                argv = [exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
+                if mobile:
+                    argv.append(f"--user-agent={MOBILE_USER_AGENT}")
+                return True, argv
             return True, [exe]
     return False, f"No allowed binary installed for '{t}' ({', '.join(LAUNCH_ALLOWLIST[t])})"
 
@@ -913,8 +919,8 @@ class ModernShellState:
         except Exception as exc:
             return {"ok": False, "output": str(exc), "code": -1}
 
-    def launch_native(self, target, app_id=None, dry_run=False):
-        ok, res = validate_launch_request(target, app_id=app_id, storage_root=self.storage_root)
+    def launch_native(self, target, app_id=None, dry_run=False, mobile=True):
+        ok, res = validate_launch_request(target, app_id=app_id, storage_root=self.storage_root, mobile=mobile)
         if not ok:
             return {"ok": False, "error": res}
         if dry_run:
@@ -1095,6 +1101,10 @@ def make_handler(state):
                 self._send_json(200, state.get_auth_status())
                 return
 
+            if route == "/api/displays":
+                self._send_json(200, list_displays())
+                return
+
             self._send_json(404, {"error": "Not found"})
 
         def do_POST(self):
@@ -1159,10 +1169,14 @@ def make_handler(state):
                 return
 
             if route == "/api/launch":
+                sc_now = state.layout.get("system_card") or {}
+                default_mob = bool(sc_now.get("browser_mobile_default", True))
+                mob = bool(body.get("mobile")) if "mobile" in body else default_mob
                 res = state.launch_native(
                     body.get("target"),
                     app_id=body.get("app_id"),
                     dry_run=bool(body.get("dry_run", False)),
+                    mobile=mob,
                 )
                 self._send_json(200 if res.get("ok") else 403, res)
                 return
@@ -1274,7 +1288,20 @@ def make_handler(state):
                 return
 
             if route == "/api/open-url":
-                res = open_url_safe(body.get("url"))
+                sc_now = state.layout.get("system_card") or {}
+                default_mob = bool(sc_now.get("browser_mobile_default", True))
+                mob = bool(body.get("mobile")) if "mobile" in body else default_mob
+                res = open_url_safe(body.get("url"), mobile=mob)
+                self._send_json(200 if res.get("ok") else 400, res)
+                return
+
+            if route == "/api/displays":
+                res = configure_displays(
+                    mode=body.get("mode", "extend_right"),
+                    primary=body.get("primary", "DSI-2"),
+                    secondary=body.get("secondary", ""),
+                    scale=body.get("scale", 1.0),
+                )
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 

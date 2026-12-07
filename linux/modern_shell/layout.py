@@ -53,11 +53,15 @@ VALID_WEATHER_MODES = ("compact", "tomorrow", "5day", "hidden")
 VALID_OSK_MODES = ("auto", "on", "off")
 VALID_SCREENSAVER_MODES = ("cyberdeck", "clock", "matrix", "black")
 
+DEFAULT_PINNED_APPS = ["terminal", "files", "network", "settings", "store", "browser"]
+
 DEFAULT_SYSTEM_CARD = {
     "metrics": ["cpu", "memory", "disk_io", "net_io"],
     "primary_ring": "free_ram",
     "weather_mode": "5day",
     "osk_mode": "auto",
+    "pinned_apps": list(DEFAULT_PINNED_APPS),
+    "browser_mobile_default": True,
     "poll_ms": 2000,
     "glass_opacity": 0.92,
     "ui_scale": 1.0,
@@ -90,6 +94,7 @@ def validate_system_card(raw):
     """Validate and clamp System Card & appearance config persisted in modern_layout.json."""
     out = dict(DEFAULT_SYSTEM_CARD)
     out["metrics"] = list(DEFAULT_SYSTEM_CARD["metrics"])
+    out["pinned_apps"] = list(DEFAULT_PINNED_APPS)
     out["screensaver_custom_urls"] = []
     if not isinstance(raw, dict):
         return out
@@ -111,6 +116,17 @@ def validate_system_card(raw):
     om = str(raw.get("osk_mode", out["osk_mode"])).strip().lower()
     if om in VALID_OSK_MODES:
         out["osk_mode"] = om
+    if "browser_mobile_default" in raw:
+        out["browser_mobile_default"] = bool(raw.get("browser_mobile_default"))
+    raw_pins = raw.get("pinned_apps")
+    if isinstance(raw_pins, list):
+        clean_p = []
+        for pid in raw_pins[:16]:
+            sp = str(pid or "").strip().lower()
+            if sp and len(sp) <= 48 and sp not in clean_p and all(c.isalnum() or c in "_-" for c in sp):
+                clean_p.append(sp)
+        if clean_p:
+            out["pinned_apps"] = clean_p
     try:
         out["poll_ms"] = max(500, min(10000, int(raw.get("poll_ms", out["poll_ms"]))))
     except Exception:

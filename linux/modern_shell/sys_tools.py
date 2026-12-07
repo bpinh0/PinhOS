@@ -659,11 +659,17 @@ def lint_sideloaded_app(file_path, board_id="uconsole", is_linux=True):
     }
 
 
-def validate_open_url(url, which_fn=None):
+MOBILE_USER_AGENT = (
+    "Mozilla/5.0 (Linux; Android 14; PinhOS Cyberdeck) "
+    "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36"
+)
+
+
+def validate_open_url(url, which_fn=None, mobile=True):
     """
     Validate an https:// URL for ctx.open_url() and return (ok, argv_or_error).
     Uses `mpv --ytdl=yes` for YouTube watch/shorts URLs when installed, else
-    allowlisted browser (`chromium --app=...` / `firefox` / `gio open` / `xdg-open`).
+    allowlisted browser (`chromium` maximized, mobile UA by default unless mobile=False).
     Never invokes a shell.
     """
     raw = str(url or "").strip()
@@ -687,7 +693,11 @@ def validate_open_url(url, which_fn=None):
     for browser in ("chromium", "chromium-browser", "google-chrome"):
         b_exe = finder(browser)
         if b_exe:
-            return True, [b_exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", raw]
+            argv = [b_exe, "--start-maximized", "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode"]
+            if mobile:
+                argv.append(f"--user-agent={MOBILE_USER_AGENT}")
+            argv.append(raw)
+            return True, argv
     for opener in ("firefox", "gio", "xdg-open"):
         o_exe = finder(opener)
         if o_exe:
@@ -697,15 +707,15 @@ def validate_open_url(url, which_fn=None):
     return False, "No allowed media player or browser installed (install mpv or chromium)"
 
 
-def open_url_safe(url, which_fn=None, popen_fn=None):
+def open_url_safe(url, which_fn=None, popen_fn=None, mobile=True):
     """Execute validated ctx.open_url() cleanly without shell=True."""
-    ok, res = validate_open_url(url, which_fn=which_fn)
+    ok, res = validate_open_url(url, which_fn=which_fn, mobile=mobile)
     if not ok:
         return {"ok": False, "error": res}
     spawner = popen_fn or subprocess.Popen
     try:
         spawner(res, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True, "argv": res}
+        return {"ok": True, "argv": res, "mobile": bool(mobile)}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
 
@@ -745,3 +755,93 @@ def detect_physical_keyboard(sys_input_root="/sys/class/input", dev_by_id_root="
     if not found_sys and not os.path.isdir(dev_by_id_root):
         return {"has_keyboard": True, "devices": ["host-keyboard"]}
     return {"has_keyboard": len(devices) > 0, "devices": devices}
+
+
+# ---------------------------------------------------------------------------
+# 10. Multi-Display Layout Manager (wlr-randr for labwc Wayland)
+# ---------------------------------------------------------------------------
+_DISP_NAME_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
+VALID_DISPLAY_MODES = ("extend_right", "extend_left", "extend_above", "mirror", "primary_only", "external_only")
+
+
+def list_displays(runner=None):
+    """Query Wayland outputs via `wlr-randr --json` with safe fallback on dev hosts."""
+    import json as _json
+    run = runner or _default_run
+    rc, out, _err = run(["wlr-randr", "--json"], timeout=6)
+    if rc == 0 and out.strip():
+        try:
+            raw = _json.loads(out)
+            if isinstance(raw, list):
+                outputs = []
+                for o in raw:
+                    if not isinstance(o, dict) or not o.get("name"):
+                        continue
+                    cur_mode = next((m for m in (o.get("modes") or []) if m.get("current")), None)
+                    w = int(cur_mode.get("width", 1280)) if cur_mode else 1280
+                    h = int(cur_mode.get("height", 720)) if cur_mode else 720
+                    pos = o.get("position") or {}
+                    outputs.append({
+                        "name": str(o["name"]),
+                        "description": str(o.get("description") or o["name"]),
+                        "enabled": bool(o.get("enabled", True)),
+                        "width": w,
+                        "height": h,
+                        "x": int(pos.get("x", 0)),
+                        "y": int(pos.get("y", 0)),
+                        "scale": float(o.get("scale", 1.0) or 1.0),
+                    })
+                return {"ok": True, "outputs": outputs, "multi": len(outputs) > 1}
+        except Exception:
+            pass
+    return {
+        "ok": True,
+        "simulated": True,
+        "multi": False,
+        "outputs": [
+            {"name": "DSI-2", "description": "uConsole Built-in Panel", "enabled": True, "width": 1280, "height": 720, "x": 0, "y": 0, "scale": 1.0}
+        ],
+    }
+
+
+def configure_displays(mode="extend_right", primary="DSI-2", secondary="", scale=1.0, runner=None):
+    """Apply multi-display Wayland layout via parameterized `wlr-randr` (never shell=True)."""
+    m = str(mode or "extend_right").strip().lower()
+    if m not in VALID_DISPLAY_MODES:
+        return {"ok": False, "error": f"Invalid display mode: {m!r}"}
+    p_name = str(primary or "DSI-2").strip()
+    s_name = str(secondary or "").strip()
+    if not _DISP_NAME_RE.match(p_name) or (s_name and not _DISP_NAME_RE.match(s_name)):
+        return {"ok": False, "error": "Invalid display output name"}
+    sc = round(max(0.75, min(2.0, float(scale or 1.0))), 2)
+    run = runner or _default_run
+    info = list_displays(runner=run)
+    outs = info.get("outputs") or []
+    p_out = next((o for o in outs if o["name"] == p_name), outs[0] if outs else {"name": p_name, "width": 1280, "height": 720})
+    s_out = next((o for o in outs if o["name"] == s_name), None) if s_name else next((o for o in outs if o["name"] != p_out["name"]), None)
+
+    argv = ["wlr-randr", "--output", p_out["name"]]
+    if m == "external_only" and s_out:
+        argv += ["--off", "--output", s_out["name"], "--on", "--pos", "0,0", "--scale", str(sc)]
+    elif m == "primary_only":
+        argv += ["--on", "--pos", "0,0", "--scale", str(sc)]
+        if s_out:
+            argv += ["--output", s_out["name"], "--off"]
+    elif s_out:
+        pw, ph = int(p_out.get("width", 1280)), int(p_out.get("height", 720))
+        sw, sh = int(s_out.get("width", 1920)), int(s_out.get("height", 1080))
+        if m == "extend_right":
+            argv += ["--on", "--pos", "0,0", "--scale", str(sc), "--output", s_out["name"], "--on", "--pos", f"{pw},0", "--scale", "1.0"]
+        elif m == "extend_left":
+            argv += ["--on", "--pos", f"{sw},0", "--scale", str(sc), "--output", s_out["name"], "--on", "--pos", "0,0", "--scale", "1.0"]
+        elif m == "extend_above":
+            argv += ["--on", "--pos", f"0,{sh}", "--scale", str(sc), "--output", s_out["name"], "--on", "--pos", "0,0", "--scale", "1.0"]
+        else:  # mirror
+            argv += ["--on", "--pos", "0,0", "--scale", str(sc), "--output", s_out["name"], "--on", "--pos", "0,0", "--scale", str(sc)]
+    else:
+        argv += ["--on", "--pos", "0,0", "--scale", str(sc)]
+
+    rc, out, err = run(argv, timeout=8)
+    if rc != 0:
+        return {"ok": False, "error": (err.strip() or out.strip() or "wlr-randr unavailable")[-200:], "argv": argv}
+    return {"ok": True, "mode": m, "argv": argv, "outputs": list_displays(runner=run).get("outputs", [])}
