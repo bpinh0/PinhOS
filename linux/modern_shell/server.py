@@ -145,11 +145,14 @@ def validate_launch_request(target, app_id=None, storage_root=None, which_fn=Non
                 break
         if app_path is None:
             return False, f"Applet not found: {aid}"
-        for runtime in LAUNCH_ALLOWLIST["applet"]:
-            exe = finder(runtime)
-            if exe:
-                return True, [exe, app_path]
-        return False, "No Python/MicroPython runtime found"
+        runner_script = os.path.join(SHELL_DIR, "run_applet.py")
+        py_exe = finder("python3") or sys.executable
+        if not py_exe:
+            return False, "No Python runtime found"
+        foot_exe = finder("foot")
+        if foot_exe:
+            return True, [foot_exe, "-T", f"PinhOS · {aid}", py_exe, runner_script, app_path]
+        return True, [py_exe, runner_script, app_path]
 
     for bin_name in LAUNCH_ALLOWLIST[t]:
         exe = finder(bin_name)
