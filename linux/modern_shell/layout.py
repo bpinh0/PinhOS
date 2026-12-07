@@ -51,6 +51,7 @@ VALID_SYSTEM_METRICS = ("cpu", "memory", "disk_io", "net_io")
 VALID_PRIMARY_RINGS = ("free_ram", "cpu_load", "io_throughput")
 VALID_WEATHER_MODES = ("compact", "tomorrow", "5day", "hidden")
 VALID_OSK_MODES = ("auto", "on", "off")
+VALID_SCREENSAVER_MODES = ("cyberdeck", "clock", "matrix", "black")
 
 DEFAULT_SYSTEM_CARD = {
     "metrics": ["cpu", "memory", "disk_io", "net_io"],
@@ -63,6 +64,12 @@ DEFAULT_SYSTEM_CARD = {
     "clock_24h": True,
     "timezone": "UTC",
     "sleep_timeout_s": 300,
+    "screensaver_mode": "cyberdeck",
+    "screensaver_timeout_s": 180,
+    "screensaver_interval_s": 20,
+    "screensaver_lock_after": False,
+    "screensaver_show_clock": True,
+    "screensaver_custom_urls": [],
     "com_auto_boot": False,
     "com_boot_port": "",
     "com_boot_baud": 115200,
@@ -83,6 +90,7 @@ def validate_system_card(raw):
     """Validate and clamp System Card & appearance config persisted in modern_layout.json."""
     out = dict(DEFAULT_SYSTEM_CARD)
     out["metrics"] = list(DEFAULT_SYSTEM_CARD["metrics"])
+    out["screensaver_custom_urls"] = []
     if not isinstance(raw, dict):
         return out
     raw_m = raw.get("metrics")
@@ -125,6 +133,31 @@ def validate_system_card(raw):
         out["sleep_timeout_s"] = 0 if st <= 0 else max(30, min(3600, st))
     except Exception:
         pass
+    sm = str(raw.get("screensaver_mode", out["screensaver_mode"]) or "cyberdeck").strip().lower()
+    if sm in VALID_SCREENSAVER_MODES:
+        out["screensaver_mode"] = sm
+    try:
+        sst = int(raw.get("screensaver_timeout_s", out["screensaver_timeout_s"]))
+        out["screensaver_timeout_s"] = 0 if sst <= 0 else max(30, min(3600, sst))
+    except Exception:
+        pass
+    try:
+        ssi = int(raw.get("screensaver_interval_s", out["screensaver_interval_s"]))
+        out["screensaver_interval_s"] = max(5, min(300, ssi))
+    except Exception:
+        pass
+    if "screensaver_lock_after" in raw:
+        out["screensaver_lock_after"] = bool(raw.get("screensaver_lock_after"))
+    if "screensaver_show_clock" in raw:
+        out["screensaver_show_clock"] = bool(raw.get("screensaver_show_clock"))
+    raw_urls = raw.get("screensaver_custom_urls")
+    if isinstance(raw_urls, list):
+        clean_u = []
+        for u in raw_urls[:12]:
+            su = str(u or "").strip()
+            if su.startswith("https://") and len(su) <= 512 and " " not in su:
+                clean_u.append(su)
+        out["screensaver_custom_urls"] = clean_u
     if "com_auto_boot" in raw:
         out["com_auto_boot"] = bool(raw.get("com_auto_boot"))
     bp = str(raw.get("com_boot_port", out["com_boot_port"]) or "").strip()[:64]
