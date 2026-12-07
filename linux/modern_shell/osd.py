@@ -414,7 +414,7 @@ class ModernOsdOverlay:
                     from linux.modern_shell.sys_tools import get_audio_volume
                     info = get_audio_volume()
                     if value is None:
-                        value = int(info.get("percent", 0))
+                        value = int(info.get("volume", info.get("percent", 0)))
                     if muted is None:
                         muted = bool(info.get("muted", False))
                 except Exception:

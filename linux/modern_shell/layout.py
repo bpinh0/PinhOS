@@ -55,6 +55,16 @@ VALID_SCREENSAVER_MODES = ("cyberdeck", "clock", "matrix", "black")
 
 DEFAULT_PINNED_APPS = ["terminal", "files", "network", "settings", "store", "browser"]
 
+DEFAULT_STATUS_BAR_ICONS = {
+    "wifi": True,
+    "bluetooth": True,
+    "battery": True,
+    "battery_pct": True,
+    "volume": False,
+    "cpu": False,
+    "clock": True,
+}
+
 DEFAULT_SYSTEM_CARD = {
     "metrics": ["cpu", "memory", "disk_io", "net_io"],
     "primary_ring": "free_ram",
@@ -67,7 +77,10 @@ DEFAULT_SYSTEM_CARD = {
     "ui_scale": 1.0,
     "clock_24h": True,
     "timezone": "UTC",
+    "auto_dim_enabled": False,
+    "dim_timeout_s": 60,
     "sleep_timeout_s": 300,
+    "status_bar_icons": dict(DEFAULT_STATUS_BAR_ICONS),
     "screensaver_mode": "cyberdeck",
     "screensaver_timeout_s": 180,
     "screensaver_interval_s": 20,
@@ -96,6 +109,7 @@ def validate_system_card(raw):
     out["metrics"] = list(DEFAULT_SYSTEM_CARD["metrics"])
     out["pinned_apps"] = list(DEFAULT_PINNED_APPS)
     out["screensaver_custom_urls"] = []
+    out["status_bar_icons"] = dict(DEFAULT_STATUS_BAR_ICONS)
     if not isinstance(raw, dict):
         return out
     raw_m = raw.get("metrics")
@@ -144,11 +158,25 @@ def validate_system_card(raw):
     tz = str(raw.get("timezone", out["timezone"]) or "UTC").strip()[:48]
     if tz:
         out["timezone"] = tz
+    if "auto_dim_enabled" in raw:
+        out["auto_dim_enabled"] = bool(raw.get("auto_dim_enabled"))
+    try:
+        dt = int(raw.get("dim_timeout_s", out["dim_timeout_s"]))
+        out["dim_timeout_s"] = 0 if dt <= 0 else max(15, min(1800, dt))
+    except Exception:
+        pass
     try:
         st = int(raw.get("sleep_timeout_s", out["sleep_timeout_s"]))
         out["sleep_timeout_s"] = 0 if st <= 0 else max(30, min(3600, st))
     except Exception:
         pass
+    raw_sbi = raw.get("status_bar_icons")
+    if isinstance(raw_sbi, dict):
+        sbi = dict(DEFAULT_STATUS_BAR_ICONS)
+        for k in DEFAULT_STATUS_BAR_ICONS:
+            if k in raw_sbi:
+                sbi[k] = bool(raw_sbi[k])
+        out["status_bar_icons"] = sbi
     sm = str(raw.get("screensaver_mode", out["screensaver_mode"]) or "cyberdeck").strip().lower()
     if sm in VALID_SCREENSAVER_MODES:
         out["screensaver_mode"] = sm

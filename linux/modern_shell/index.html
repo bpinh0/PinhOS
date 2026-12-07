@@ -703,6 +703,12 @@
     background: rgba(10,12,16,0.78); color: #94a3b8; cursor: pointer;
   }
   .drawer-pin-btn.pinned { border-color: rgba(245,158,11,0.65); color: #ffb020; background: rgba(245,158,11,0.18); }
+  .sb-cluster { display: inline-flex; align-items: center; gap: 7px; }
+  .sb-ico { display: inline-flex; align-items: center; gap: 3px; line-height: 1; }
+  .sb-ico svg { width: 15px; height: 15px; display: block; }
+  .sb-bat svg { width: 22px; height: 13px; }
+  .sb-cpu { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .sb-bt { color: #38bdf8; }
 </style>
 </head>
 <body class="wp-obsidian_deck">
@@ -726,11 +732,19 @@
       <button class="pill-btn" id="pwrTopBtn" onclick="openPowerDialog()" title="Power Menu (Hold Power Button)">
         <svg class="ico" style="width:14px;height:14px;color:#f59e0b;" viewBox="0 0 24 24"><path d="M18.36 6.64a9 9 0 1 1-12.73 0"/><line x1="12" y1="2" x2="12" y2="12"/></svg>
       </button>
-      <button class="pill-btn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q or swipe down)">
-        <span class="dot" id="netDot"></span>
-        <span id="batLabel">100%</span>
-        <span>&middot;</span>
-        <span id="clockSmall">--:--</span>
+      <button class="pill-btn" id="sbQuickBtn" onclick="toggleQuickDrawer()" title="Pull-Down Quick Controls (Ctrl+Q or swipe down)">
+        <span class="sb-cluster">
+          <span class="sb-ico sb-wifi" id="sbWifi" title="Wi-Fi Signal"></span>
+          <span class="sb-ico sb-bt" id="sbBt" style="display:none;" title="Bluetooth Enabled">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><polyline points="6.5 6.5 17.5 17.5 12 23 12 1 17.5 6.5 6.5 17.5"/></svg>
+          </span>
+          <span class="sb-ico" id="sbVol" style="display:none;" title="Audio Volume"></span>
+          <span class="sb-cpu" id="sbCpu" style="display:none;" title="CPU & Temperature"></span>
+          <span class="sb-ico sb-bat" id="sbBat" title="Battery"></span>
+          <span id="batLabel">100%</span>
+          <span id="sbSep">&middot;</span>
+          <span id="clockSmall">--:--</span>
+        </span>
         <svg class="ico" style="width:13px;height:13px;" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"/></svg>
       </button>
     </div>
@@ -1461,12 +1475,104 @@ function updateClock() {
   if (lc) lc.textContent = hm;
   if (cd) cd.textContent = d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
 }
+function renderStatusBar(t) {
+  const sbi = Object.assign({ wifi: true, bluetooth: true, battery: true, battery_pct: true, volume: false, cpu: false, clock: true }, (sysCardCfg && sysCardCfg.status_bar_icons) || {});
+  const qc = (t && t.quick_controls) || {};
+  const bat = (t && t.battery) || {};
+  const bp = Math.max(0, Math.min(100, Number(bat.percent ?? 100)));
+  const chg = !!bat.charging;
+
+  // 1. Android-style 4-bar Wi-Fi signal strength meter
+  const wEl = document.getElementById("sbWifi");
+  if (wEl) {
+    wEl.style.display = sbi.wifi ? "inline-flex" : "none";
+    if (sbi.wifi) {
+      const ws = (t && t.wifi_signal) || {};
+      const connected = !!qc.wifi && (ws.connected || (t && t.ip && t.ip !== "127.0.0.1" && t.ip !== "Offline"));
+      const sig = typeof ws.signal === "number" ? ws.signal : (connected ? 75 : 0);
+      const bars = connected ? (typeof ws.bars === "number" && ws.bars > 0 ? ws.bars : 3) : 0;
+      const c1 = bars >= 1 ? "#38bdf8" : "rgba(255,255,255,0.20)";
+      const c2 = bars >= 2 ? "#38bdf8" : "rgba(255,255,255,0.20)";
+      const c3 = bars >= 3 ? "#38bdf8" : "rgba(255,255,255,0.20)";
+      const c4 = bars >= 4 ? "#38bdf8" : "rgba(255,255,255,0.20)";
+      wEl.title = connected ? `Wi-Fi: ${ws.ssid || t.ip || "Connected"} (${sig}%)` : "Wi-Fi: Disconnected";
+      wEl.innerHTML = connected
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">` +
+          `<circle cx="12" cy="19.5" r="1.4" fill="${c1}" stroke="none"/>` +
+          `<path d="M8.5 16.2a5 5 0 0 1 7 0" stroke="${c2}"/>` +
+          `<path d="M5.2 12.6a9.6 9.6 0 0 1 13.6 0" stroke="${c3}"/>` +
+          `<path d="M2 9a14.2 14.2 0 0 1 20 0" stroke="${c4}"/>` +
+          `</svg>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="rgba(255,255,255,0.35)" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">` +
+          `<path d="M5.2 12.6a9.6 9.6 0 0 1 13.6 0"/><path d="M8.5 16.2a5 5 0 0 1 7 0"/><line x1="2" y1="2" x2="22" y2="22" stroke="#f87171"/>` +
+          `</svg>`;
+    }
+  }
+
+  // 2. Bluetooth icon (shown when enabled)
+  const btEl = document.getElementById("sbBt");
+  if (btEl) {
+    const btOn = !!((t && t.bluetooth && t.bluetooth.enabled) || qc.ble);
+    btEl.style.display = (sbi.bluetooth && btOn) ? "inline-flex" : "none";
+  }
+
+  // 3. Optional Volume / Mute icon
+  const vEl = document.getElementById("sbVol");
+  if (vEl) {
+    vEl.style.display = sbi.volume ? "inline-flex" : "none";
+    if (sbi.volume) {
+      const muted = !!qc.muted || Number(qc.volume ?? 75) === 0;
+      vEl.title = muted ? "Audio Muted" : `Volume: ${qc.volume ?? 75}%`;
+      vEl.innerHTML = muted
+        ? `<svg viewBox="0 0 24 24" fill="none" stroke="#f87171" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>`
+        : `<svg viewBox="0 0 24 24" fill="none" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>`;
+    }
+  }
+
+  // 4. Optional CPU & Temp pill
+  const cEl = document.getElementById("sbCpu");
+  if (cEl) {
+    cEl.style.display = sbi.cpu ? "inline" : "none";
+    if (sbi.cpu) cEl.textContent = `${t.cpu_pct || 0}% ${Math.round(t.cpu_temp_c || 0)}°`;
+  }
+
+  // 5. Android-style horizontal Battery icon + dynamic fill + charging bolt
+  const bEl = document.getElementById("sbBat");
+  if (bEl) {
+    bEl.style.display = sbi.battery ? "inline-flex" : "none";
+    if (sbi.battery) {
+      const fillW = Math.max(1, Math.round((bp / 100) * 15));
+      const fillCol = chg ? "#22c55e" : (bp <= 15 ? "#ef4444" : (bp <= 30 ? "#f59e0b" : "#34d399"));
+      bEl.title = `Battery: ${bp}%${chg ? " (Charging)" : ""}`;
+      bEl.innerHTML =
+        `<svg viewBox="0 0 26 14" fill="none">` +
+        `<rect x="1" y="1.5" width="20" height="11" rx="2.5" stroke="rgba(255,255,255,0.65)" stroke-width="1.5"/>` +
+        `<rect x="22" y="4.5" width="2.5" height="5" rx="1" fill="rgba(255,255,255,0.55)"/>` +
+        `<rect x="3.5" y="4" width="${fillW}" height="6" rx="1" fill="${fillCol}"/>` +
+        (chg ? `<path d="M12.2 2.2L8.8 7.4h2.5l-.8 4.4 3.7-5.4h-2.5z" fill="#fef08a" stroke="#0f172a" stroke-width="0.6"/>` : ``) +
+        `</svg>`;
+    }
+  }
+
+  // 6. Battery Percentage & Clock visibility
+  const bpEl = document.getElementById("batLabel");
+  if (bpEl) {
+    bpEl.style.display = sbi.battery_pct ? "inline" : "none";
+    bpEl.textContent = `${bp}%`;
+  }
+  const clkEl = document.getElementById("clockSmall");
+  if (clkEl) clkEl.style.display = sbi.clock ? "inline" : "none";
+  const sepEl = document.getElementById("sbSep");
+  if (sepEl) sepEl.style.display = (sbi.clock && (sbi.battery || sbi.battery_pct || sbi.wifi || sbi.bluetooth)) ? "inline" : "none";
+}
+
 function paintTelemetry(t) {
   document.getElementById("uiModeBadge").textContent = "v" + (t.version || "1.1.0");
   document.getElementById("qcHostMeta").textContent = `${t.host_os} · v${t.version}`;
   if (t.theme && t.theme.accent) document.documentElement.style.setProperty("--accent", t.theme.accent);
+  if (t.system_card) sysCardCfg = Object.assign({}, sysCardCfg, t.system_card);
   const bat = t.battery || {}, bp = bat.percent ?? 100;
-  document.getElementById("batLabel").textContent = `${bp}%${bat.charging?'+':''}`;
+  renderStatusBar(t);
   const qc = t.quick_controls || {};
   document.getElementById("qcWifi").classList.toggle("on", !!qc.wifi);
   document.getElementById("qcIpSub").textContent = qc.wifi ? (t.ip || "Connected") : "Off";
@@ -2123,23 +2229,42 @@ async function renderSettingsView() {
     const outs = dd.outputs || [];
     const curBl = (lastTelem && lastTelem.backlight_pct) || 80;
     const curSleep = Number(sysCardCfg.sleep_timeout_s ?? 300);
+    const curDimOn = !!sysCardCfg.auto_dim_enabled;
+    const curDimSec = Number(sysCardCfg.dim_timeout_s ?? 60);
+    const sbi = Object.assign({ wifi: true, bluetooth: true, battery: true, battery_pct: true, volume: false, cpu: false, clock: true }, sysCardCfg.status_bar_icons || {});
     pane = `
       <div class="cfg-card">
-        <div class="cfg-card-title">Display, Screen Sleep &amp; Power Button</div>
+        <div class="cfg-card-title">Display, Auto-Dimmer &amp; Screen Off</div>
         <div class="slider-row">
           <label><span>Screen Brightness</span><span id="dispBlVal">${curBl}%</span></label>
           <input type="range" min="10" max="100" value="${curBl}" oninput="document.getElementById('dispBlVal').textContent=this.value+'%';setBrightness(this.value)" />
         </div>
-        <div class="term-in-row" style="align-items:center;">
-          <span style="font-size:13px;min-width:140px;">Screen Sleep Timer</span>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;min-width:140px;">Auto-Dim to 10%</span>
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="autoDimCb" ${curDimOn?"checked":""} onchange="saveAutoDimCfg()" /><span class="pinhos-slider"></span></span>
+            <span>Dim backlight to 10% after</span>
+          </label>
+          <select class="cfg-in" id="dimTimerSel" style="max-width:130px;" onchange="saveAutoDimCfg()">
+            <option value="30" ${curDimSec===30?"selected":""}>30 sec</option>
+            <option value="60" ${curDimSec===60?"selected":""}>1 minute</option>
+            <option value="120" ${curDimSec===120?"selected":""}>2 minutes</option>
+            <option value="300" ${curDimSec===300?"selected":""}>5 minutes</option>
+          </select>
+        </div>
+        <div class="term-in-row" style="align-items:center;flex-wrap:wrap;">
+          <span style="font-size:13px;min-width:140px;">Screen Off Timeout</span>
           <select class="cfg-in" id="sleepTimerSel" onchange="saveSleepTimer(this.value)">
             <option value="60" ${curSleep===60?"selected":""}>1 minute</option>
+            <option value="120" ${curSleep===120?"selected":""}>2 minutes</option>
             <option value="180" ${curSleep===180?"selected":""}>3 minutes</option>
             <option value="300" ${curSleep===300?"selected":""}>5 minutes</option>
             <option value="600" ${curSleep===600?"selected":""}>10 minutes</option>
+            <option value="900" ${curSleep===900?"selected":""}>15 minutes</option>
+            <option value="1800" ${curSleep===1800?"selected":""}>30 minutes</option>
             <option value="0" ${curSleep===0?"selected":""}>Never</option>
           </select>
-          <button class="pill-btn" onclick="closeWindow();setScreenSleep(true)">Sleep Now</button>
+          <button class="pill-btn" onclick="closeWindow();setScreenSleep(true,true)">Screen Off Now</button>
           <button class="pill-btn" onclick="closeWindow();openPowerDialog()">Power Menu</button>
         </div>
         <div class="term-in-row" style="align-items:center;">
@@ -2155,10 +2280,22 @@ async function renderSettingsView() {
           <span style="font-size:13px;min-width:140px;">Keep Awake</span>
           <label class="pinhos-toggle-row">
             <span class="pinhos-switch"><input type="checkbox" id="keepAwakeCb" ${(lastTelem && lastTelem.keep_awake)?"checked":""} onchange="toggleKeepAwake(this.checked)" /><span class="pinhos-slider"></span></span>
-            <span>Prevent screensaver &amp; screen sleep (auto-enabled during YouTube / media apps)</span>
+            <span>Prevent auto-dim, screensaver &amp; screen off (auto-enabled during YouTube / media apps)</span>
           </label>
         </div>
-        <div class="g-sub">Power button: short press toggles screen sleep/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
+        <div class="g-sub">Power button: short press toggles screen off/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
+      </div>
+      <div class="cfg-card">
+        <div class="cfg-card-title">Status Bar Icons (Android Style)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;">
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.wifi?"checked":""} onchange="saveStatusBarIcon('wifi',this.checked)" /><span class="pinhos-slider"></span></span><span>Wi-Fi Signal Meter</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.bluetooth?"checked":""} onchange="saveStatusBarIcon('bluetooth',this.checked)" /><span class="pinhos-slider"></span></span><span>Bluetooth (when enabled)</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.battery?"checked":""} onchange="saveStatusBarIcon('battery',this.checked)" /><span class="pinhos-slider"></span></span><span>Battery Icon</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.battery_pct?"checked":""} onchange="saveStatusBarIcon('battery_pct',this.checked)" /><span class="pinhos-slider"></span></span><span>Battery Percentage</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.volume?"checked":""} onchange="saveStatusBarIcon('volume',this.checked)" /><span class="pinhos-slider"></span></span><span>Volume / Mute Icon</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.cpu?"checked":""} onchange="saveStatusBarIcon('cpu',this.checked)" /><span class="pinhos-slider"></span></span><span>CPU &amp; Temp Readout</span></label>
+          <label class="pinhos-toggle-row"><span class="pinhos-switch"><input type="checkbox" ${sbi.clock?"checked":""} onchange="saveStatusBarIcon('clock',this.checked)" /><span class="pinhos-slider"></span></span><span>Clock</span></label>
+        </div>
       </div>
       <div class="cfg-card">
         <div class="cfg-card-title">Cyberdeck Screensaver &amp; Lock</div>
@@ -2426,8 +2563,38 @@ async function saveSleepTimer(val) {
   const d = await r.json();
   if (d.ok && d.system_card) {
     applyAppearanceTokens(d.system_card);
-    showToast(sleep_timeout_s ? `Screen sleep: ${Math.round(sleep_timeout_s/60)} min` : "Screen sleep: Never");
+    showToast(sleep_timeout_s ? `Screen off: ${Math.round(sleep_timeout_s/60)} min` : "Screen off: Never");
   }
+}
+async function saveAutoDimCfg() {
+  const auto_dim_enabled = !!((document.getElementById("autoDimCb") || {}).checked);
+  const dim_timeout_s = Number((document.getElementById("dimTimerSel") || {}).value || 60);
+  const r = await apiPost("/api/system-card", { auto_dim_enabled, dim_timeout_s });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    applyAppearanceTokens(d.system_card);
+    if (!auto_dim_enabled && screenDimmed) setScreenDim(false);
+    showToast(auto_dim_enabled ? `Auto-dim to 10%: ${dim_timeout_s >= 60 ? Math.round(dim_timeout_s/60) + " min" : dim_timeout_s + "s"}` : "Auto-dim disabled");
+  }
+}
+async function saveStatusBarIcon(key, enabled) {
+  const cur = Object.assign({ wifi: true, bluetooth: true, battery: true, battery_pct: true, volume: false, cpu: false, clock: true }, (sysCardCfg && sysCardCfg.status_bar_icons) || {});
+  cur[key] = !!enabled;
+  const r = await apiPost("/api/system-card", { status_bar_icons: cur });
+  const d = await r.json();
+  if (d.ok && d.system_card) {
+    sysCardCfg = Object.assign({}, sysCardCfg, d.system_card);
+    if (lastTelem) renderStatusBar(lastTelem);
+  }
+}
+let screenDimmed = false;
+async function setScreenDim(dimmed) {
+  const want = !!dimmed;
+  if (want === screenDimmed) return;
+  screenDimmed = want;
+  const r = await apiPost("/api/system/sleep", { dimmed: want }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (typeof d.screen_dimmed === "boolean") screenDimmed = d.screen_dimmed;
 }
 function openPowerDialog(fromServer) {
   const el = document.getElementById("pwrBackdrop");
@@ -2636,6 +2803,7 @@ function stopScreensaver(fromWake) {
 ["mousemove", "pointerdown", "keydown"].forEach(ev => {
   window.addEventListener(ev, () => {
     lastActivityTs = Date.now();
+    if (screenDimmed) setScreenDim(false);
     if (ssActive && ev !== "mousemove") stopScreensaver(true);
     const scEl = document.getElementById("sleepCurtain");
     if (scEl && scEl.classList.contains("open") && ev !== "mousemove") setScreenSleep(false);
@@ -2644,12 +2812,18 @@ function stopScreensaver(fromWake) {
 setInterval(() => {
   if (lastTelem && lastTelem.sleep_inhibited) {
     lastActivityTs = Date.now();
+    if (screenDimmed) setScreenDim(false);
     return;
   }
   const loginOpen = !!(document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open"));
   const scEl = document.getElementById("sleepCurtain");
   const sleepOpen = !!(scEl && scEl.classList.contains("open"));
   const idleMs = Date.now() - lastActivityTs;
+  const dimOn = !!(sysCardCfg && sysCardCfg.auto_dim_enabled);
+  const dimLim = Number((sysCardCfg && sysCardCfg.dim_timeout_s) || 0);
+  if (dimOn && dimLim > 0 && !screenDimmed && !sleepOpen && !ssActive && idleMs >= dimLim * 1000) {
+    setScreenDim(true);
+  }
   const ssLim = Number((sysCardCfg && sysCardCfg.screensaver_timeout_s) || 0);
   if (ssLim > 0 && !ssActive && !sleepOpen && !loginOpen && idleMs >= ssLim * 1000) {
     startScreensaver(false);
@@ -2658,6 +2832,7 @@ setInterval(() => {
   if (lim > 0 && scEl && !sleepOpen) {
     if (idleMs >= lim * 1000) {
       if (ssActive) stopScreensaver(false);
+      screenDimmed = false;
       setScreenSleep(true);
     }
   }
