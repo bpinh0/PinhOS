@@ -688,6 +688,54 @@ class TestModernSystemToolsAndSettings(unittest.TestCase):
         self.assertIsNone(parse_osd_message(b'{"kind":"invalid"}'))
         self.assertIsNone(parse_osd_message(b"not-json"))
 
+    def test_auto_dim_screen_off_wifi_signal_and_status_bar_icons(self):
+        from boards.uconsole import UConsoleBoard
+        from linux.modern_shell.layout import validate_system_card
+        from linux.modern_shell.server import ModernShellState
+        from linux.modern_shell.sys_tools import parse_proc_net_wireless, signal_pct_to_bars
+
+        sc = validate_system_card({
+            "auto_dim_enabled": True,
+            "dim_timeout_s": 45,
+            "sleep_timeout_s": 600,
+            "status_bar_icons": {"wifi": True, "bluetooth": False, "cpu": True, "bogus": True},
+        })
+        self.assertTrue(sc["auto_dim_enabled"])
+        self.assertEqual(sc["dim_timeout_s"], 45)
+        self.assertEqual(sc["sleep_timeout_s"], 600)
+        self.assertFalse(sc["status_bar_icons"]["bluetooth"])
+        self.assertTrue(sc["status_bar_icons"]["cpu"])
+        self.assertNotIn("bogus", sc["status_bar_icons"])
+
+        sample_wireless = (
+            "Inter-| sta-|   Quality        |   Discarded packets               | Missed | WE\n"
+            " face | tus | link level noise |  nwid  crypt   frag  retry   misc | beacon | 22\n"
+            " wlan0: 0000   56.  -54.  -256        0      0      0      0      0        0\n"
+        )
+        ws = parse_proc_net_wireless(sample_wireless)
+        self.assertEqual(ws["iface"], "wlan0")
+        self.assertEqual(ws["signal"], 80)
+        self.assertEqual(ws["bars"], 4)
+        self.assertEqual(signal_pct_to_bars(0), 0)
+        self.assertEqual(signal_pct_to_bars(35), 2)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            b = UConsoleBoard({"virtual_only": True, "storage_root": tmp})
+            st = ModernShellState(board=b, storage_root=tmp)
+            b.set_backlight(80)
+            st.set_screen_dim(True)
+            self.assertTrue(st.screen_dimmed)
+            self.assertEqual(b.get_backlight(), 10)
+            # Going from dimmed -> screen off -> wake must restore 80%, not 10%
+            st.set_screen_sleep(True)
+            self.assertTrue(st.screen_asleep)
+            self.assertFalse(st.screen_dimmed)
+            self.assertEqual(b.get_backlight(), 0)
+            st.set_screen_sleep(False)
+            self.assertFalse(st.screen_asleep)
+            self.assertEqual(b.get_backlight(), 80)
+            b.deinit()
+
 
 if __name__ == "__main__":
     unittest.main()

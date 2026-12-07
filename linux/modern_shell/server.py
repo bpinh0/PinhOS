@@ -53,6 +53,8 @@ from linux.modern_shell.sys_tools import (
     configure_displays,
     detect_physical_keyboard,
     get_audio_volume,
+    get_bluetooth_status,
+    get_wifi_signal,
     lint_sideloaded_app,
     list_displays,
     open_url_safe,
@@ -200,6 +202,11 @@ class ModernShellState:
         self.io_tracker = IoRateTracker()
         self.serial_mgr = SerialConsoleManager()
         self.screen_asleep = False
+        self.screen_dimmed = False
+        self.last_ui_bl_ts = 0.0
+        self._radio_cache_ts = 0.0
+        self._wifi_sig_cache = {"connected": False, "signal": 0, "bars": 0, "dbm": None, "iface": "", "ssid": ""}
+        self._bt_cache = {"available": False, "enabled": False, "connected": False}
         self.power_dialog_open = False
         self.manual_keep_awake = False
         self._sleep_inhibit_procs = []
@@ -210,6 +217,7 @@ class ModernShellState:
         self._auth_data = self._load_auth()
         self.session_locked = bool(self._auth_data.get("enabled") and self._auth_data.get("password_hash"))
         self._saved_brightness = int(self.cfg.get("lcd_brightness", 80))
+        self._pre_dim_brightness = self._saved_brightness
         self.power_btn = PowerButtonController(
             long_press_s=0.8,
             on_short_press=lambda: self.set_screen_sleep(not self.screen_asleep),
@@ -265,6 +273,19 @@ class ModernShellState:
         if aud.get("ok"):
             self.quick_state["volume"] = int(aud["volume"])
             self.quick_state["muted"] = bool(aud["muted"])
+        now_mono = time.monotonic()
+        if (now_mono - self._radio_cache_ts) >= 5.0:
+            self._radio_cache_ts = now_mono
+            try:
+                self._wifi_sig_cache = get_wifi_signal()
+            except Exception:
+                pass
+            try:
+                self._bt_cache = get_bluetooth_status(fallback_enabled=bool(self.quick_state.get("ble", False)))
+                if self._bt_cache.get("available"):
+                    self.quick_state["ble"] = bool(self._bt_cache.get("enabled"))
+            except Exception:
+                pass
         return {
             "board": self.board.id,
             "board_name": self.board.name,
@@ -306,9 +327,12 @@ class ModernShellState:
             "wallpaper": self.layout.get("wallpaper", "obsidian_deck"),
             "system_card": self.layout.get("system_card", validate_system_card(None)),
             "screen_asleep": bool(self.screen_asleep),
+            "screen_dimmed": bool(self.screen_dimmed),
             "sleep_inhibited": bool(self.is_sleep_inhibited()),
             "keep_awake": bool(self.manual_keep_awake),
             "power_dialog_open": bool(self.power_dialog_open),
+            "wifi_signal": dict(self._wifi_sig_cache),
+            "bluetooth": dict(self._bt_cache),
             "has_physical_keyboard": bool(detect_physical_keyboard().get("has_keyboard", True)),
             "ota_channel": str(self.cfg.get("ota_channel", "stable") or "stable").lower(),
         }
@@ -386,12 +410,37 @@ class ModernShellState:
         if proc is not None:
             self._sleep_inhibit_procs.append(proc)
 
+    def set_screen_dim(self, dimmed):
+        want = bool(dimmed)
+        if want and (self.screen_asleep or self.is_sleep_inhibited()):
+            return {"ok": True, "screen_dimmed": self.screen_dimmed, "brightness": self.board.get_backlight()}
+        if want and not self.screen_dimmed:
+            cur = max(10, int(self.board.get_backlight() or self.quick_state.get("brightness", 80)))
+            self._pre_dim_brightness = cur
+            self.screen_dimmed = True
+            self.last_ui_bl_ts = time.monotonic()
+            try:
+                self.board.set_backlight(10)
+            except Exception:
+                pass
+        elif (not want) and self.screen_dimmed:
+            self.screen_dimmed = False
+            restore = max(10, int(self._pre_dim_brightness or self.quick_state.get("brightness", 80)))
+            self.last_ui_bl_ts = time.monotonic()
+            try:
+                self.board.set_backlight(restore)
+            except Exception:
+                pass
+        return {"ok": True, "screen_dimmed": self.screen_dimmed, "brightness": 10 if self.screen_dimmed else self._pre_dim_brightness}
+
     def set_screen_sleep(self, asleep, force=False):
         want = bool(asleep)
         if want and (not force) and self.is_sleep_inhibited():
             return {"ok": True, "screen_asleep": False, "inhibited": True, "brightness": self._saved_brightness}
         if want and not self.screen_asleep:
-            self._saved_brightness = max(10, int(self.quick_state.get("brightness", 80)))
+            base_bl = self._pre_dim_brightness if self.screen_dimmed else int(self.board.get_backlight() or self.quick_state.get("brightness", 80))
+            self._saved_brightness = max(10, int(base_bl))
+            self.screen_dimmed = False
             self.screen_asleep = True
             self.last_ui_bl_ts = time.monotonic()
             try:
@@ -400,12 +449,13 @@ class ModernShellState:
                 pass
         elif (not want) and self.screen_asleep:
             self.screen_asleep = False
+            self.screen_dimmed = False
             self.last_ui_bl_ts = time.monotonic()
             try:
                 self.board.set_backlight(self._saved_brightness)
             except Exception:
                 pass
-        return {"ok": True, "screen_asleep": self.screen_asleep, "brightness": 0 if self.screen_asleep else self._saved_brightness}
+        return {"ok": True, "screen_asleep": self.screen_asleep, "screen_dimmed": self.screen_dimmed, "brightness": 0 if self.screen_asleep else self._saved_brightness}
 
     def set_power_dialog(self, is_open):
         self.power_dialog_open = bool(is_open)
@@ -1370,6 +1420,10 @@ def make_handler(state):
                 if "keep_awake" in body:
                     state.manual_keep_awake = bool(body.get("keep_awake"))
                     self._send_json(200, {"ok": True, "keep_awake": state.manual_keep_awake, "sleep_inhibited": state.is_sleep_inhibited()})
+                    return
+                if "dimmed" in body:
+                    res = state.set_screen_dim(bool(body.get("dimmed")))
+                    self._send_json(200, res)
                     return
                 res = state.set_screen_sleep(bool(body.get("asleep", True)), force=bool(body.get("force", False)))
                 self._send_json(200, res)

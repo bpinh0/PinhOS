@@ -935,3 +935,114 @@ def set_audio_mute(muted, runner=None):
     if rc == 0:
         return {"ok": True, "muted": m, "backend": "amixer"}
     return {"ok": False, "muted": m, "backend": "software"}
+
+
+# ---------------------------------------------------------------------------
+# 12. Live Wi-Fi Signal Meter & Bluetooth Status (Android-Style Status Bar)
+# ---------------------------------------------------------------------------
+def signal_pct_to_bars(pct):
+    """Map Wi-Fi signal percentage (0..100) to Android-style 0..4 signal bars."""
+    p = max(0, min(100, int(pct)))
+    if p <= 0:
+        return 0
+    if p < 25:
+        return 1
+    if p < 50:
+        return 2
+    if p < 75:
+        return 3
+    return 4
+
+
+def parse_proc_net_wireless(text):
+    """
+    Parse /proc/net/wireless for active Wi-Fi link quality / RSSI.
+    Returns {"iface": str, "signal": int(0..100), "dbm": int|None, "bars": int(0..4)} or None.
+    """
+    for line in str(text or "").splitlines():
+        if ":" not in line:
+            continue
+        iface, rest = line.split(":", 1)
+        iface = iface.strip()
+        if not iface or iface.lower().startswith("inter"):
+            continue
+        parts = rest.split()
+        if len(parts) < 3:
+            continue
+        try:
+            link = float(parts[1].rstrip("."))
+            level = float(parts[2].rstrip("."))
+        except Exception:
+            continue
+        dbm = int(round(level)) if level < 0 else None
+        if 0 < link <= 70:
+            pct = int(round((link / 70.0) * 100.0))
+        elif 70 < link <= 100:
+            pct = int(round(link))
+        elif dbm is not None:
+            pct = max(0, min(100, int(round((dbm + 95) * 2.0))))
+        else:
+            pct = 0
+        pct = max(0, min(100, pct))
+        return {"iface": iface, "signal": pct, "dbm": dbm, "bars": signal_pct_to_bars(pct)}
+    return None
+
+
+def get_wifi_signal(proc_wireless_path="/proc/net/wireless", runner=None):
+    """Read live Wi-Fi connection + 0..100 signal strength + 0..4 bars (fast /proc first, nmcli fallback)."""
+    parsed = None
+    try:
+        if os.path.isfile(proc_wireless_path):
+            with open(proc_wireless_path, "r", encoding="utf-8", errors="ignore") as f:
+                parsed = parse_proc_net_wireless(f.read())
+    except Exception:
+        parsed = None
+
+    if parsed is not None:
+        return {
+            "connected": parsed["signal"] > 0,
+            "signal": parsed["signal"],
+            "bars": parsed["bars"],
+            "dbm": parsed["dbm"],
+            "iface": parsed["iface"],
+            "ssid": "",
+        }
+
+    run = runner or _default_run
+    rc, out, _ = run(["nmcli", "-t", "-f", "ACTIVE,SSID,SIGNAL", "dev", "wifi"], timeout=3)
+    if rc == 0 and out.strip():
+        for line in out.splitlines():
+            parts = line.split(":")
+            if len(parts) >= 3 and parts[0].strip().lower() == "yes":
+                try:
+                    sig = max(0, min(100, int(parts[2].strip())))
+                except Exception:
+                    sig = 0
+                return {
+                    "connected": True,
+                    "signal": sig,
+                    "bars": signal_pct_to_bars(sig),
+                    "dbm": None,
+                    "iface": "wlan0",
+                    "ssid": parts[1].strip(),
+                }
+    return {"connected": False, "signal": 0, "bars": 0, "dbm": None, "iface": "", "ssid": ""}
+
+
+def get_bluetooth_status(sys_bt_root="/sys/class/bluetooth", fallback_enabled=False, runner=None):
+    """Detect whether a Bluetooth adapter exists and is powered on."""
+    available = False
+    try:
+        if os.path.isdir(sys_bt_root):
+            available = len(os.listdir(sys_bt_root)) > 0
+    except Exception:
+        available = False
+    if not available:
+        return {"available": False, "enabled": bool(fallback_enabled), "connected": False}
+
+    run = runner or _default_run
+    rc, out, _ = run(["bluetoothctl", "show"], timeout=2)
+    if rc == 0 and out:
+        powered = "powered: yes" in out.lower()
+        return {"available": True, "enabled": powered, "connected": False}
+    return {"available": True, "enabled": bool(fallback_enabled), "connected": False}
