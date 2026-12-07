@@ -159,6 +159,8 @@ cp "${REPO_ROOT}/version.json" "${WORK_MNT}/usr/local/share/pinhos/version.json"
 # System configs & systemd units in /etc
 cp "${REPO_ROOT}/linux/etc/pinhos.conf" "${WORK_MNT}/etc/pinhos/pinhos.conf"
 cp "${REPO_ROOT}/linux/etc/ota.conf" "${WORK_MNT}/etc/pinhos/ota.conf"
+mkdir -p "${WORK_MNT}/etc/chromium/policies/managed"
+cp "${REPO_ROOT}/linux/etc/chromium-pinhos-policy.json" "${WORK_MNT}/etc/chromium/policies/managed/pinhos_theme.json"
 cp "${REPO_ROOT}/linux/systemd/pinhos.logrotate" "${WORK_MNT}/etc/logrotate.d/pinhos"
 cp "${REPO_ROOT}/linux/systemd/pinhos-firstboot.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/systemd/system/"

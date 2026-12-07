@@ -687,7 +687,7 @@ def validate_open_url(url, which_fn=None):
     for browser in ("chromium", "chromium-browser", "google-chrome"):
         b_exe = finder(browser)
         if b_exe:
-            return True, [b_exe, "--ozone-platform-hint=auto", f"--app={raw}"]
+            return True, [b_exe, "--ozone-platform-hint=auto", "--force-dark-mode", "--enable-features=WebUIDarkMode", raw]
     for opener in ("firefox", "gio", "xdg-open"):
         o_exe = finder(opener)
         if o_exe:
