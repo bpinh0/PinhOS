@@ -698,6 +698,10 @@ def validate_open_url(url, which_fn=None, mobile=True, app_mode=False):
                 argv = [
                     b_exe,
                     "--start-fullscreen",
+                    "--window-size=1280,720",
+                    "--window-position=0,0",
+                    "--force-device-scale-factor=1.5",
+                    "--hide-scrollbars",
                     f"--app={raw}",
                     "--ozone-platform-hint=auto",
                     "--force-dark-mode",
