@@ -1,0 +1,14 @@
+[Unit]
+Description=PinhOS First-Boot uConsole STM32 Keyboard Firmware Updater
+ConditionPathExists=!/var/lib/pinhos/state/kbd-fw.flashed
+After=local-fs.target systemd-udevd.service
+Before=pinhos-uconsole-modern.service pinhos-uconsole.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pinhos/scripts/uconsole_kbd_fw_update.sh
+TimeoutStartSec=45
+RemainAfterExit=no
+
+[Install]
+WantedBy=multi-user.target

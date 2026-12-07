@@ -167,6 +167,7 @@ cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-modern.service" "${WORK_MNT}/etc/
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-fallback.service" "${WORK_MNT}/etc/systemd/system/"
 cp "${REPO_ROOT}/linux/systemd/pinhos-plymouth-init.service" "${WORK_MNT}/etc/systemd/system/"
+cp "${REPO_ROOT}/linux/systemd/pinhos-uconsole-kbd-fw.service" "${WORK_MNT}/etc/systemd/system/"
 chmod 0644 "${WORK_MNT}"/etc/systemd/system/pinhos-*.service
 # Install PinhOS Plymouth boot splash theme (Issue #134)
 mkdir -p "${WORK_MNT}/usr/share/plymouth/themes/pinhos"
@@ -209,6 +210,12 @@ chmod 0755 \
     "${WORK_MNT}"/opt/pinhos/scripts/*.py \
     "${WORK_MNT}/opt/pinhos/linux/labwc/autostart"
 
+# Pre-cache official ClockworkPi uConsole STM32 keyboard firmware for offline first-boot flash
+mkdir -p "${WORK_MNT}/opt/pinhos/firmware"
+curl -fsSL --connect-timeout 15 --max-time 45 \
+    -o "${WORK_MNT}/opt/pinhos/firmware/uconsole_keyboard_flash.tar.gz" \
+    "https://github.com/clockworkpi/uConsole/raw/master/Bin/uconsole_keyboard_flash.tar.gz" 2>/dev/null || true
+
 # Create first-boot & native Plymouth initramfs pending markers
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${WORK_MNT}/var/lib/pinhos/state/firstboot.pending"
 date -u +"%Y-%m-%dT%H:%M:%SZ" > "${WORK_MNT}/var/lib/pinhos/state/plymouth-init.pending"
@@ -229,7 +236,7 @@ fi
 
 apt-get update
 apt-get install --no-install-recommends -y \
-    labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils pipewire pipewire-audio wireplumber git curl python3 logrotate
+    labwc wlr-randr grim plymouth plymouth-themes python3-gi python3-serial gir1.2-webkit2-4.1 foot micropython alsa-utils pipewire pipewire-audio wireplumber dfu-util git curl python3 logrotate
 apt-get install --no-install-recommends -y gir1.2-gtklayershell-0.1 2>/dev/null || true
 apt-get install --no-install-recommends -y chromium mpv yt-dlp 2>/dev/null || apt-get install --no-install-recommends -y chromium-browser mpv 2>/dev/null || true
 apt-get clean
@@ -270,6 +277,7 @@ systemctl enable getty@tty2.service 2>/dev/null || true
 systemctl disable pinhos-firstboot.service 2>/dev/null || true
 systemctl enable pinhos-uconsole-modern.service
 systemctl enable pinhos-plymouth-init.service
+systemctl enable pinhos-uconsole-kbd-fw.service
 
 # Set default PinhOS Plymouth theme (initramfs rebuilt natively on first ARM64 boot by pinhos-plymouth-init.service)
 if command -v plymouth-set-default-theme >/dev/null 2>&1; then
