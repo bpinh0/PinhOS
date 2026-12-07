@@ -2136,6 +2136,13 @@ async function renderSettingsView() {
           </select>
           <button class="pill-btn" onclick="oskToggle()">Test Keyboard</button>
         </div>
+        <div class="term-in-row" style="align-items:center;">
+          <span style="font-size:13px;min-width:140px;">Keep Awake</span>
+          <label class="pinhos-toggle-row">
+            <span class="pinhos-switch"><input type="checkbox" id="keepAwakeCb" ${(lastTelem && lastTelem.keep_awake)?"checked":""} onchange="toggleKeepAwake(this.checked)" /><span class="pinhos-slider"></span></span>
+            <span>Prevent screensaver &amp; screen sleep (auto-enabled during YouTube / media apps)</span>
+          </label>
+        </div>
         <div class="g-sub">Power button: short press toggles screen sleep/wake &middot; press &amp; hold opens the Power Menu dialog.</div>
       </div>
       <div class="cfg-card">
@@ -2419,11 +2426,18 @@ function closePowerDialog() {
   if (el) el.classList.remove("open");
   apiPost("/api/power/dialog", { open: false }).catch(() => {});
 }
-async function setScreenSleep(asleep) {
+async function toggleKeepAwake(enabled) {
+  const r = await apiPost("/api/system/sleep", { keep_awake: !!enabled }); const d = await r.json();
+  if (lastTelem) { lastTelem.keep_awake = !!d.keep_awake; lastTelem.sleep_inhibited = !!d.sleep_inhibited; }
+  showToast(enabled ? "Keep Awake enabled (sleep & screensaver paused)" : "Keep Awake disabled");
+}
+async function setScreenSleep(asleep, force) {
   const scEl = document.getElementById("sleepCurtain");
-  if (scEl) scEl.classList.toggle("open", !!asleep);
   if (!asleep) lastActivityTs = Date.now();
-  await apiPost("/api/system/sleep", { asleep: !!asleep }).catch(() => {});
+  const r = await apiPost("/api/system/sleep", { asleep: !!asleep, force: !!force }).catch(() => null);
+  const d = r ? await r.json().catch(() => ({})) : {};
+  if (asleep && d && d.inhibited) return;
+  if (scEl) scEl.classList.toggle("open", !!asleep);
 }
 async function powerActionNow(action, skipConfirm) {
   if (!skipConfirm && !confirm(`Confirm system ${action.toUpperCase()}?`)) return;
@@ -2613,6 +2627,10 @@ function stopScreensaver(fromWake) {
   }, { passive: true });
 });
 setInterval(() => {
+  if (lastTelem && lastTelem.sleep_inhibited) {
+    lastActivityTs = Date.now();
+    return;
+  }
   const loginOpen = !!(document.getElementById("loginOverlay") && document.getElementById("loginOverlay").classList.contains("open"));
   const scEl = document.getElementById("sleepCurtain");
   const sleepOpen = !!(scEl && scEl.classList.contains("open"));

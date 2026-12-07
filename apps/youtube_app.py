@@ -19,6 +19,7 @@ APP_META = {
     "targets": ["uconsole", "linux"],
     "mobile_view": True,
     "webapp_fullscreen": True,
+    "prevent_sleep": True,
     "native_libs": [],
 }
 

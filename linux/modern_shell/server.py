@@ -198,6 +198,8 @@ class ModernShellState:
         self.serial_mgr = SerialConsoleManager()
         self.screen_asleep = False
         self.power_dialog_open = False
+        self.manual_keep_awake = False
+        self._sleep_inhibit_procs = []
         self.auth_path = os.path.join(self.storage_root, "auth.json")
         self._now_fn = time.monotonic
         self._auth_fail_count = 0
@@ -291,6 +293,8 @@ class ModernShellState:
             "wallpaper": self.layout.get("wallpaper", "obsidian_deck"),
             "system_card": self.layout.get("system_card", validate_system_card(None)),
             "screen_asleep": bool(self.screen_asleep),
+            "sleep_inhibited": bool(self.is_sleep_inhibited()),
+            "keep_awake": bool(self.manual_keep_awake),
             "power_dialog_open": bool(self.power_dialog_open),
             "has_physical_keyboard": bool(detect_physical_keyboard().get("has_keyboard", True)),
             "ota_channel": str(self.cfg.get("ota_channel", "stable") or "stable").lower(),
@@ -354,8 +358,25 @@ class ModernShellState:
     def take_screenshot(self):
         return capture_screenshot(repo_root=REPO_ROOT)
 
-    def set_screen_sleep(self, asleep):
+    def is_sleep_inhibited(self):
+        alive = []
+        for p in self._sleep_inhibit_procs:
+            try:
+                if p is not None and p.poll() is None:
+                    alive.append(p)
+            except Exception:
+                pass
+        self._sleep_inhibit_procs = alive
+        return bool(self.manual_keep_awake or len(alive) > 0)
+
+    def register_sleep_inhibitor(self, proc):
+        if proc is not None:
+            self._sleep_inhibit_procs.append(proc)
+
+    def set_screen_sleep(self, asleep, force=False):
         want = bool(asleep)
+        if want and (not force) and self.is_sleep_inhibited():
+            return {"ok": True, "screen_asleep": False, "inhibited": True, "brightness": self._saved_brightness}
         if want and not self.screen_asleep:
             self._saved_brightness = max(10, int(self.quick_state.get("brightness", 80)))
             self.screen_asleep = True
@@ -363,22 +384,12 @@ class ModernShellState:
                 self.board.set_backlight(0)
             except Exception:
                 pass
-            if shutil.which("wlr-randr"):
-                try:
-                    subprocess.Popen(["wlr-randr", "--output", "DSI-2", "--off"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                except Exception:
-                    pass
         elif (not want) and self.screen_asleep:
             self.screen_asleep = False
             try:
                 self.board.set_backlight(self._saved_brightness)
             except Exception:
                 pass
-            if shutil.which("wlr-randr"):
-                try:
-                    subprocess.Popen(["wlr-randr", "--output", "DSI-2", "--on"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-                except Exception:
-                    pass
         return {"ok": True, "screen_asleep": self.screen_asleep, "brightness": 0 if self.screen_asleep else self._saved_brightness}
 
     def set_power_dialog(self, is_open):
@@ -1301,7 +1312,12 @@ def make_handler(state):
                 default_mob = bool(sc_now.get("browser_mobile_default", True))
                 mob = bool(body.get("mobile")) if "mobile" in body else default_mob
                 app_mode = bool(body.get("app_mode", False))
+                prevent_sleep = bool(body.get("prevent_sleep", app_mode))
                 res = open_url_safe(body.get("url"), mobile=mob, app_mode=app_mode)
+                proc = res.pop("_proc", None)
+                if res.get("ok") and prevent_sleep and proc is not None:
+                    state.register_sleep_inhibitor(proc)
+                res["prevent_sleep"] = bool(prevent_sleep)
                 self._send_json(200 if res.get("ok") else 400, res)
                 return
 
@@ -1326,7 +1342,11 @@ def make_handler(state):
                 return
 
             if route == "/api/system/sleep":
-                res = state.set_screen_sleep(bool(body.get("asleep", True)))
+                if "keep_awake" in body:
+                    state.manual_keep_awake = bool(body.get("keep_awake"))
+                    self._send_json(200, {"ok": True, "keep_awake": state.manual_keep_awake, "sleep_inhibited": state.is_sleep_inhibited()})
+                    return
+                res = state.set_screen_sleep(bool(body.get("asleep", True)), force=bool(body.get("force", False)))
                 self._send_json(200, res)
                 return
 
