@@ -149,10 +149,11 @@ def _load_gtk_webkit():
 class ModernWebKitHost:
     """Frameless, kiosk-hardened WebKitGTK native desktop host for PinhOS MODERN."""
 
-    def __init__(self, port=0, dev_mode=False, windowed=False, width=1280, height=720, storage_root=None):
+    def __init__(self, port=0, dev_mode=False, windowed=False, width=1280, height=720, storage_root=None, use_layer_shell=False):
         self.requested_port = int(port)
         self.dev_mode = bool(dev_mode)
         self.windowed = bool(windowed or dev_mode)
+        self.use_layer_shell = bool(use_layer_shell)
         self.width = int(width)
         self.height = int(height)
         self.storage_root = storage_root
@@ -211,7 +212,7 @@ class ModernWebKitHost:
         win.override_background_color(Gtk.StateFlags.NORMAL, dark_bg)
         win.set_decorated(False)
 
-        if GtkLayerShell is not None and not self.windowed:
+        if self.use_layer_shell and GtkLayerShell is not None and not self.windowed:
             GtkLayerShell.init_for_window(win)
             GtkLayerShell.set_layer(win, GtkLayerShell.Layer.BOTTOM)
             GtkLayerShell.set_namespace(win, "pinhos-modern-shell")
@@ -222,7 +223,7 @@ class ModernWebKitHost:
                 GtkLayerShell.Edge.RIGHT,
             ):
                 GtkLayerShell.set_anchor(win, edge, True)
-            GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.ON_DEMAND)
+            GtkLayerShell.set_keyboard_mode(win, GtkLayerShell.KeyboardMode.EXCLUSIVE)
         elif not self.windowed:
             win.fullscreen()
 
