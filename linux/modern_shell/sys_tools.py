@@ -698,6 +698,10 @@ def validate_open_url(url, which_fn=None, mobile=True, app_mode=False):
                 argv = [
                     b_exe,
                     "--start-fullscreen",
+                    "--window-size=1280,720",
+                    "--window-position=0,0",
+                    "--force-device-scale-factor=1.5",
+                    "--hide-scrollbars",
                     f"--app={raw}",
                     "--ozone-platform-hint=auto",
                     "--force-dark-mode",
@@ -730,8 +734,8 @@ def open_url_safe(url, which_fn=None, popen_fn=None, mobile=True, app_mode=False
         return {"ok": False, "error": res}
     spawner = popen_fn or subprocess.Popen
     try:
-        spawner(res, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        return {"ok": True, "argv": res, "mobile": bool(mobile), "app_mode": bool(app_mode)}
+        proc = spawner(res, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        return {"ok": True, "argv": res, "mobile": bool(mobile), "app_mode": bool(app_mode), "_proc": proc}
     except Exception as exc:
         return {"ok": False, "error": str(exc)}
 

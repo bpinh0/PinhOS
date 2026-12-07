@@ -1,0 +1,14 @@
+/* PinhOS Fullscreen WebApp Polish: hide scrollbars & enforce dark backdrop */
+html, body, * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+html, body {
+  background-color: #090a0d !important;
+  overscroll-behavior: none !important;
+}
