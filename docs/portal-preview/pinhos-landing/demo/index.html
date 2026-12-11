@@ -860,9 +860,9 @@
       <div class="device-pill">
         <span id="top-dev-dot" class="dot-live"></span>
         <select id="top-dev-select" class="dev-select" aria-label="Active Device">
-          <option value="dev1">PicoCalc RP2350 (320×320) · Online</option>
-          <option value="dev2">Cardputer-Adv (240×135) · Online</option>
-          <option value="dev3">PinhDeck P4 (320×320 + CAN) · Online</option>
+          <option value="dev1">RP2350 Handheld (320×320) · Online</option>
+          <option value="dev2">ESP32-S3 Compact (240×135) · Online</option>
+          <option value="dev3">ESP32-P4 + CAN Node (320×320) · Online</option>
         </select>
       </div>
       <div class="account-pill">
@@ -878,7 +878,7 @@
     <div class="landing-wrap">
       <section class="hero-block">
         <div>
-          <div class="eyebrow"><b>v1.3.0 Architecture</b> · RP2350, Cardputer-Adv &amp; PinhDeck P4</div>
+          <div class="eyebrow"><b>PinhOS v1.0.0</b> · RP2350, ESP32-S3, ESP32-P4 &amp; CM5</div>
           <h1 class="hero-title">Pocket-scale hardware intelligence, desktop-grade cloud workspace.</h1>
           <p class="hero-sub">
             Whether your handheld has a 320×320 screen or a tiny 240×135 display, dock into <strong>PinhOS Desktop Mode (DeX)</strong> on any browser—expanding your pocket node into a multi-window workstation over <code>wss://relay.pinhos.cloud/ws</code>.
@@ -886,7 +886,7 @@
           <div class="hero-cta-row">
             <button class="btn btn-primary" onclick="goTab('dex')">Launch Desktop Mode (DeX)</button>
             <button class="btn" onclick="goTab('studio')">Open Cloud Studio</button>
-            <button class="btn" onclick="notify('Downloading pinhos-picocalc-pico2w-1.0.2.uf2 (2.3 MB)...', 'ok')">Download UF2 v1.0.2</button>
+            <button class="btn" onclick="notify('Downloading pinhos-rp2350-v1.0.0.uf2 (2.3 MB)...', 'ok')">Download UF2 v1.0.0</button>
           </div>
         </div>
 
@@ -947,7 +947,7 @@
           <div class="bento-card">
             <span class="bento-num">01 / DESKTOP MODE (DeX)</span>
             <h3>Multi-Window Browser Workspace</h3>
-            <p>Small screens like Cardputer-Adv (240×135) or PicoCalc (320×320) become effortless to work on: open full-size editors, BusyBox shell terminals, file trees, and live hardware mirrors side by side on your monitor.</p>
+            <p>Small screens like ESP32-S3 compact nodes (240×135) or RP2350 handhelds (320×320) become effortless to work on: open full-size editors, BusyBox shell terminals, file trees, and live hardware mirrors side by side on your monitor.</p>
           </div>
           <div class="bento-card">
             <span class="bento-num">02 / ZERO MCU COMPOSITING</span>
@@ -970,7 +970,7 @@
             <div>
               <div class="tier-name"><span>Community / Open Core</span><span class="mono-id">OPEN SOURCE</span></div>
               <div class="tier-price">Free <span>/ forever</span></div>
-              <p class="tier-desc">Everything required to run PinhOS locally on PicoCalc, Cardputer-Adv, or custom builds.</p>
+              <p class="tier-desc">Everything required to run PinhOS v1.0.0 locally on RP2350, ESP32, CM5, or custom hardware builds.</p>
               <ul class="tier-list">
                 <li>Complete PinhOS Core OS, Dual-UI Engine &amp; 5 JSON Themes</li>
                 <li>BusyBox CLI, File Commander, Text Editor &amp; UART1 Console</li>
@@ -1121,7 +1121,7 @@
       <div class="dex-banner">
         <div class="dex-banner-left">
           <span class="dex-mode-pill">● DeX DESKTOP SESSION ACTIVE</span>
-          <span id="dex-hw-summary" class="dex-hw-tag">Docked: PicoCalc RP2350 (Native 320×320 → Expanded 1920×1080 Workspace)</span>
+          <span id="dex-hw-summary" class="dex-hw-tag">Docked: RP2350 Handheld (Native 320×320 → Expanded 1920×1080 Workspace)</span>
           <span class="dex-hw-tag">MCU Overhead: 2 KB Scratch · Zero Video Streaming</span>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
@@ -1164,7 +1164,7 @@
             </div>
           </div>
           <div class="dex-win-body">
-            <div id="dex-shell-out" class="dex-shell-out">PinhOS v1.0.0-alpha.5.2.0 (RP2350 @ 240MHz) — DeX Remote Shell
+            <div id="dex-shell-out" class="dex-shell-out">PinhOS v1.0.0 (RP2350 @ 240MHz) — DeX Remote Shell
 Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
 </div>
             <form id="dex-shell-form" class="dex-shell-input-row">
@@ -1250,7 +1250,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
         </div>
         <div class="dex-dock-status">
           <span style="color:var(--emerald);">● wss://relay.pinhos.cloud/ws</span>
-          <span id="dex-dock-dev">PicoCalc RP2350 (320×320)</span>
+          <span id="dex-dock-dev">RP2350 Handheld (320×320)</span>
           <span id="dex-clock">15:27</span>
         </div>
       </div>
@@ -1287,7 +1287,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
             </thead>
             <tbody>
               <tr>
-                <td><strong>PicoCalc RP2350</strong><div style="font-size:11.5px;color:var(--subtle);">Primary Field Unit · 192.168.1.93</div></td>
+                <td><strong>RP2350 Handheld</strong><div style="font-size:11.5px;color:var(--subtle);">Primary Field Unit · 192.168.1.93</div></td>
                 <td class="mono-id">320×320 IPS</td>
                 <td class="mono-id">E66368254F3B2829</td>
                 <td><span class="status-badge on">● Online · 18ms</span></td>
@@ -1299,7 +1299,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
                 </td>
               </tr>
               <tr>
-                <td><strong>M5Stack Cardputer-Adv</strong><div style="font-size:11.5px;color:var(--subtle);">Compact Pocket Node · Cap LoRa-1262</div></td>
+                <td><strong>ESP32-S3 Compact</strong><div style="font-size:11.5px;color:var(--subtle);">Compact Pocket Node · LoRa SX1262</div></td>
                 <td class="mono-id" style="color:var(--amber);">240×135 TFT</td>
                 <td class="mono-id">C40819F2B731A055</td>
                 <td><span class="status-badge on">● Online · 21ms</span></td>
@@ -1311,7 +1311,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
                 </td>
               </tr>
               <tr>
-                <td><strong>PinhDeck P4 Rev 1.0</strong><div style="font-size:11.5px;color:var(--subtle);">ESP32-P4 + C6 · M.2 NVMe + PinhCAN</div></td>
+                <td><strong>ESP32-P4 + CAN Node</strong><div style="font-size:11.5px;color:var(--subtle);">ESP32-P4 + C6 · M.2 NVMe + TWAI CAN</div></td>
                 <td class="mono-id">320×320 IPS</td>
                 <td class="mono-id">P4D88201E94C7710</td>
                 <td><span class="status-badge on">● Online · 14ms</span></td>
@@ -1405,28 +1405,28 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
 (() => {
   const DEVICES = {
     dev1: {
-      name: "PicoCalc RP2350",
+      name: "RP2350 Handheld",
       resLabel: "320×320 IPS",
       w: 320, h: 320,
       sram: "334 / 520 KB",
       bus: "I2C 0x1F · UART1 · SPI0",
-      summary: "Docked: PicoCalc RP2350 (Native 320×320 → Expanded Desktop Workspace)"
+      summary: "Docked: RP2350 Handheld (Native 320×320 → Expanded Desktop Workspace)"
     },
     dev2: {
-      name: "Cardputer-Adv",
+      name: "ESP32-S3 Compact",
       resLabel: "240×135 TFT",
       w: 240, h: 135,
       sram: "298 / 520 KB",
-      bus: "TCA8418 · LoRa-1262 · Qwiic",
-      summary: "Docked: M5Stack Cardputer-Adv (Tiny 240×135 Screen → Full Desktop Workspace)"
+      bus: "TCA8418 · LoRa SX1262 · Qwiic",
+      summary: "Docked: ESP32-S3 Compact (240×135 Screen → Full Desktop Workspace)"
     },
     dev3: {
-      name: "PinhDeck P4 Rev 1.0",
+      name: "ESP32-P4 + CAN Node",
       resLabel: "320×320 + CAN",
       w: 320, h: 320,
       sram: "32 MB PSRAM",
       bus: "TWAI CAN · 2×10 GPIO · M.2 NVMe",
-      summary: "Docked: PinhDeck P4 (ESP32-P4 + Top-Edge PinhCAN Cartridge)"
+      summary: "Docked: ESP32-P4 Node (320×320 IPS + TWAI CAN Expansion)"
     }
   };
 
@@ -1437,7 +1437,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
 APP_META = {
     "id": "hello_world",
     "name": "Hello PinhOS",
-    "version": "1.3.0",
+    "version": "1.0.0",
     "category": "System",
     "entry": "main",
     "min_sram": 16384,
@@ -1534,7 +1534,7 @@ def tcp_probe(host, port, timeout_s=0.6):
     "config.json": {
       size: "584 B",
       code: `{
-  "board": "picocalc",
+  "board": "rp2350",
   "ui_mode": "gui",
   "boot_screen": "desktop",
   "theme": "obsidian_amber",
@@ -1675,7 +1675,7 @@ def tcp_probe(host, port, timeout_s=0.6):
     gutter.scrollTop = codeInput.scrollTop;
   });
 
-  // --- Handheld Canvas Renderer (adapts to 320x320 PicoCalc or 240x135 Cardputer-Adv) ---
+  // --- Handheld Canvas Renderer (adapts to 320x320 RP2350/ESP32-P4 or 240x135 ESP32-S3) ---
   const canvas = document.getElementById("pico-canvas");
   const ctx = canvas.getContext("2d");
   const dexCanvas = document.getElementById("dex-mini-canvas");
@@ -1697,12 +1697,12 @@ def tcp_probe(host, port, timeout_s=0.6):
     targetCtx.font = "bold 9.5px 'JetBrains Mono', monospace";
     targetCtx.textBaseline = "middle";
     targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-    targetCtx.fillText(W < 280 ? "PinhOS Adv" : "PinhOS v1.0.2", 8, 9);
+    targetCtx.fillText(W < 280 ? "PinhOS ESP32" : "PinhOS v1.0.0", 8, 9);
     targetCtx.fillText("WSS", W - 56, 9);
     targetCtx.fillText("98%", W - 26, 9);
 
     if (W < 280) {
-      // Compact 240x135 landscape layout (Cardputer-Adv)
+      // Compact 240x135 landscape layout (ESP32-S3)
       targetCtx.fillStyle = cardBg;
       targetCtx.fillRect(6, 24, W - 12, 84);
       targetCtx.strokeStyle = t.border;
@@ -1723,7 +1723,7 @@ def tcp_probe(host, port, timeout_s=0.6):
       return;
     }
 
-    // Standard 320x320 layout (PicoCalc / PinhDeck P4)
+    // Standard 320x320 layout (RP2350 / ESP32-P4)
     const chips = ["1:TOOL", "2:FILE", "3:APPS", "4:SYS", "5:CFG", "6:NET"];
     chips.forEach((c, i) => {
       const x = 5 + i * 52;
@@ -1770,7 +1770,7 @@ def tcp_probe(host, port, timeout_s=0.6):
 
     const lines = [
       "   /\\    PinhOS",
-      "  /  \\   v1.0.2",
+      "  /  \\   v1.0.0",
       " / /\\ \\  ------",
       "/_/||\\_\\ XIP",
       "   ||    334KB",
@@ -2167,7 +2167,7 @@ def tcp_probe(host, port, timeout_s=0.6):
   // Boot Init
   loadFile("apps/hello_world.py");
   applyActiveDevice("dev1");
-  appendWss("RX ←", JSON.stringify({ ev: "hello", unique_id: "E66368254F3B2829", fw: "1.0.2", os: "v1.0.0-alpha.5.2.0" }));
+  appendWss("RX ←", JSON.stringify({ ev: "hello", unique_id: "E66368254F3B2829", fw: "1.0.0", os: "v1.0.0" }));
   appendWss("TX →", JSON.stringify({ id: 19, op: "status" }));
   appendWss("RX ←", JSON.stringify({ id: 19, ok: true, d: { sram_free: 342016, largest_block: 98304, wdt_ms: 8000 } }));
 

@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PinhOS — Embedded Operating System &amp; Cloud Studio for RP2350</title>
-  <meta name="description" content="Deterministic MicroPython OS, hardware-isolated sandbox, and zero-port-forward Cloud WSS IDE for RP2350 / Pico 2 W handhelds and custom hardware." />
+  <title>PinhOS v1.0.0 — Embedded Operating System &amp; Cloud Studio</title>
+  <meta name="description" content="Deterministic handheld OS, hardware-isolated sandbox, CM5 Modern UI, and zero-port-forward Cloud WSS IDE for RP2350, ESP32, and CM5 hardware." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23F59E0B'/%3E%3Cpath d='M14 5L8.5 12.5H11.5L7.5 18.5H12.5V23H15.5V18.5H20.5L16.5 12.5H19.5L14 5Z' fill='%23090A0D'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -284,6 +284,82 @@
       color: var(--muted);
     }
 
+    .showcase {
+      margin-top: 56px;
+      text-align: left;
+    }
+
+    .showcase-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 16px;
+    }
+
+    .showcase-title {
+      font-size: 18px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+    }
+
+    .showcase-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .showcase-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .shot-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.18s ease, transform 0.18s ease;
+    }
+
+    .shot-card:hover {
+      border-color: rgba(245, 158, 11, 0.35);
+      transform: translateY(-2px);
+    }
+
+    .shot-card img {
+      width: 100%;
+      aspect-ratio: 16 / 9;
+      object-fit: cover;
+      display: block;
+      background: #050608;
+    }
+
+    .shot-caption {
+      padding: 12px 14px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .shot-caption strong {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .shot-caption span {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--muted);
+    }
+
     footer {
       max-width: 1040px;
       width: 100%;
@@ -312,6 +388,7 @@
 
     @media (max-width: 720px) {
       .grid { grid-template-columns: 1fr; }
+      .showcase-grid { grid-template-columns: 1fr; }
       .notify-form { flex-direction: column; }
     }
   </style>
@@ -330,17 +407,17 @@
     <div class="header-actions">
       <div class="status-pill">
         <span class="dot"></span>
-        <span>FIRMWARE v1.0.0-alpha.4.4 • CLOUD PORTAL IN DEV</span>
+        <span>PINHOS v1.0.0 • CLOUD PORTAL IN DEV</span>
       </div>
       <a class="demo-nav-btn" href="./demo/">Live Demo &rarr;</a>
     </div>
   </header>
 
   <main>
-    <div class="eyebrow">RP2350 HANDHELD OS &amp; CLOUD RELAY</div>
+    <div class="eyebrow">RP2350 &middot; ESP32 &middot; CM5 HANDHELD OS &amp; CLOUD RELAY</div>
     <h1>Precision embedded OS.<br><span>Cloud-native</span> field workflow.</h1>
     <p class="lead">
-      PinhOS turns RP2350 &amp; Pico 2 W handhelds—and upcoming purpose-built hardware—into resilient, sandboxed MicroPython workstations paired with a zero-port-forward WSS Cloud Studio.
+      PinhOS turns RP2350, ESP32, and CM5 handhelds—and custom embedded hardware—into resilient, sandboxed workstations paired with a zero-port-forward WSS Cloud Studio.
     </p>
 
     <div class="hero-demo-row">
@@ -355,13 +432,13 @@
       <input type="email" name="email" id="emailInput" placeholder="you@domain.com" required />
       <button type="submit">Notify at Launch</button>
     </form>
-    <div class="form-note" id="formNote">Launching alongside PinhOS v1.3.0 Cloud Relay &amp; Studio.</div>
+    <div class="form-note" id="formNote">PinhOS v1.0.0 is out now &bull; Cloud Relay &amp; Studio rolling out next.</div>
 
     <div class="grid">
       <div class="card">
         <div class="card-tag">01 // RUNTIME &amp; HAL</div>
-        <h3>Modular RP2350 Core</h3>
-        <p>Hardware-watchdog protected runtime with frozen XIP bytecode, clean board abstraction for Pico 2 W &amp; future custom hardware, and atomic SD storage.</p>
+        <h3>Modular Multi-Target Core</h3>
+        <p>Hardware-watchdog protected runtime with frozen XIP bytecode, clean board abstraction across RP2350, ESP32, and CM5 Linux targets, and atomic SD storage.</p>
       </div>
       <div class="card">
         <div class="card-tag">02 // CLOUD WSS</div>
@@ -374,6 +451,29 @@
         <p>Edit scripts, capture live display frames, and deploy signed SHA-256 firmware and custom themes straight from your browser.</p>
       </div>
     </div>
+
+    <section class="showcase" aria-label="CM5 Modern UI Screenshots">
+      <div class="showcase-head">
+        <h2 class="showcase-title">CM5 Modern UI</h2>
+        <span class="showcase-tag">ARM64 LINUX // WAYLAND &amp; WEBKITGTK</span>
+      </div>
+      <div class="showcase-grid">
+        <figure class="shot-card">
+          <img src="./assets/cm5-modern-desktop.jpg" alt="PinhOS CM5 Modern UI showing System Card telemetry and App Deck" loading="lazy" />
+          <figcaption class="shot-caption">
+            <strong>System Card &amp; App Deck</strong>
+            <span>CM5 Modern</span>
+          </figcaption>
+        </figure>
+        <figure class="shot-card">
+          <img src="./assets/cm5-modern-drawer.jpg" alt="PinhOS CM5 Modern UI desktop close-up and App Drawer grid" loading="lazy" />
+          <figcaption class="shot-caption">
+            <strong>Desktop &amp; App Drawer</strong>
+            <span>CM5 Modern</span>
+          </figcaption>
+        </figure>
+      </div>
+    </section>
   </main>
 
   <footer>
@@ -413,7 +513,7 @@
 
         if (res.ok && data.success) {
           note.style.color = '#10B981';
-          note.textContent = 'Registered ' + email + ' — watch github.com/bpinh0/PinhOS for v1.3.0 release notes.';
+          note.textContent = 'Registered ' + email + ' — watch github.com/bpinh0/PinhOS for Cloud Studio release notes.';
           this.reset();
         } else {
           note.style.color = '#EF4444';
