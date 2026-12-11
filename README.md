@@ -1,15 +1,11 @@
 # PinhOS
 
 [![Release](https://img.shields.io/badge/release-v1.0.0-F59E0B?style=flat-square)](https://github.com/bpinh0/PinhOS/releases/tag/v1.0.0)
-[![RP2350](https://img.shields.io/badge/RP2350-320x320-10B981?style=flat-square)](#quick-start-rp2350-handheld)
-[![ESP32-S3](https://img.shields.io/badge/ESP32--S3-240x135-00E5FF?style=flat-square)](#quick-start-esp32-s3-handheld)
-[![MicroPython](https://img.shields.io/badge/MicroPython-v1.25.0-3B82F6?style=flat-square)](https://micropython.org/)
+[![PinhOS Lite](https://img.shields.io/badge/PinhOS%20Lite-RP2350%20%7C%20ESP32-10B981?style=flat-square)](#two-tier-device-architecture)
+[![PinhOS Pro](https://img.shields.io/badge/PinhOS%20Pro-ARM64%20CM4%2FCM5-3B82F6?style=flat-square)](#two-tier-device-architecture)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6B7280?style=flat-square)](LICENSE)
 
-**A modular, dual-UI MicroPython operating system for RP2350 and ESP32-S3 handhelds (with CM5 Linux support in development).**
-
-> **Now Available: `PinhOS v1.0.0` GA** (`RP2350 UF2` · `ESP32-S3 .bin`) — **Phases 1–6.5 Complete**
-> Core OS packages (`_pinhos_main`, `boards/`, `core/`, `ui/`, `net/`, `web/`) run **frozen directly from Flash** across both MCU targets (**`~330 KB+` free SRAM / `96 KB` contiguous block on RP2350**), featuring a responsive **Dual-UI (GUI & TUI)** engine, **Dedicated GitHub Sync & Package Browser** for Apps & Themes (`F1`–`F5` / `Fn+1`–`Fn+5`), **BLE 5.2 HID Host** (BTstack SMP pairing/bonding), **Zero-PC Blank-SD Network Installer** (SoftAP + QR), **HTTPS + SHA-256 Atomic GitHub OTA**, **Hardened LAN WebPortal Browser IDE**, **BusyBox Field Toolkit**, and **1.00× DMA/Viper WAV Audio**.
+**A unified two-tier embedded operating system (`PinhOS Lite` + `PinhOS Pro`) and out-of-band remote troubleshooting ecosystem built on a decoupled Control Plane (`portal.pinhos.cloud`) and outbound-only Relay Data Plane (`wss://relay.pinhos.cloud`).**
 
 | Desktop Home | App Drawer | Settings & Menus | System Telemetry |
 | :---: | :---: | :---: | :---: |
@@ -19,139 +15,106 @@
 
 ---
 
-## Supported Hardware
+## Two-Tier Device Architecture
 
-| Target | Silicon & Wireless | Display | Input & Storage | Firmware Pipeline |
-| :--- | :--- | :--- | :--- | :--- |
-| **RP2350 handheld** | RP2350A (Pico 2 W reference module, 520 KB SRAM, CYW43439 Wi-Fi 4 + BLE 5.2) | `320×320` SPI IPS LCD (`GS4_HMSB` 16-color LUT) | I2C QWERTY + Battery Southbridge · SPI microSD | `firmware/build_uf2.sh` |
-| **ESP32-S3 handheld** | ESP32-S3 (8 MB Flash, Wi-Fi 4 + BLE 5.0) | `240×135` ST7789V2 SPI IPS LCD (Responsive Compact UI) | TCA8418 I2C Keyboard (`Fn+1..5` → `F1..F5`, `Fn+BS` → `ESC`) · SPI2 microSD | `firmware/build_esp32s3.sh` |
-| **CM5 (In development)** | Raspberry Pi Compute Module 5 (ARM64 Linux) | `1280×720` IPS (Wayland / WebKitGTK) | Linux evdev + microSD/eMMC | Linux image builder (`main` branch) |
+PinhOS shares one **`Obsidian Amber`** design-token system, declarative widget layout schema (`JSON`), and `APP_META` / `targets` app contract across two hardware tiers:
 
----
-
-## Key Features
-
-* **Responsive Dual-UI & Theme Schema v2 (`ui/`, `themes/`):** Live `[F3]`/`[TAB]` switching between an Android-style Desktop Home (live CPU %, SRAM %, `BLK` contiguous heap, quick-category strip, persistent Quick Notes) / 3×2 GUI Mosaic and high-density TUI mode — dynamically scaled via `viewport_metrics()` and `dialog_bounds()` for both `320×320` and `240×135`. Includes 5 hot-swappable JSON themes (`[F2]`, featuring **Obsidian Amber**), selectable `570 B` `6×8` bitmap fonts, `/` whole-tree menu search, `Ctrl+S` Quick Settings overlay, Auto-Dim, and `[CTRL+P]` BMP screenshots.
-* **Dedicated GitHub Sync & Package Browser (`ui/_sync_browser.py`, `net/sync.py`):** Selecting **Sync Apps** or **Sync Themes** opens an interactive catalog browser with `[INST]` / `[UPD]` / `[AVAIL]` status badges, offline cached catalog fallback, and full `F1`–`F5` (`Fn+1`–`Fn+5` on ESP32-S3 compact keyboards) controls: **`F1`** Atomic Install/Update (`.tmp` → `os.rename()` + strict `APP_META`/Theme validation), **`F2`** Safe Remove (with active-theme fallback to `cyber_amber`), **`F3`** Clamped Metadata Details Dialog, **`F4`** Dynamic `APP_META["category"]` Filter Dialog, and **`F5`** Live Re-Sync with WDT feeding and `unload_module()` teardown.
-* **Bluetooth 5.2 HID Host (`net/ble.py`, `boards/hid.py`, `ui/_ble_menu.py`):** BTstack SMP Just-Works pairing & bonding, Boot/Report Protocol keyboard, mouse, and barcode scanner multiplexer routed through `board.push_event()`, atomic `<= 1 KB` `/sd/pinhos/ble.json`, Wi-Fi+BLE scan coexistence, `BLE` StatusBar badge, and lazy `NET → Bluetooth >` UI (`F1`–`F5`).
-* **Frozen-Core Kernel, Watchdog & App SDK v1 (`core/`, `main.py`, `firmware/`):** Core OS packages frozen directly into Flash, 3-Strike Boot Guard + `last_crash.txt` post-mortem + First-Boot Wizard, Two-Stage Soft + Hard Watchdog (`32`-slot RP2350 alarm pool), Android-style `ALT+F5` ANR Force-Close, **MemGuard** (`core/memutil.py`) module/heap reclamation, strict `SandboxPolicyError` + `min_os`/`sdk_version` policy gate + `.\picocalc.ps1 lint`, and quota-managed SD `.swap/`.
-* **Built-In Field Tooling & Showcase Apps (`tools/`, `apps/`):** BusyBox-style CLI shell, streaming text/JSON editor, SD & flash file commander, DNS/TCP/subnet/WoL network probes, HAL-routed `UART1` serial console, live SRAM/CPU/SD benchmark monitor, plus 1.00× DMA/Viper **WAV Audio Player**, **Wi-Fi Spectrum**, **Quick Calc**, **Matrix Deck**, and **Hello World**.
-* **Hardened WebPortal Browser IDE (`web/`):** Non-blocking `uasyncio` HTTP/REST server + zero-dependency Browser IDE over Wi-Fi (live screen capture, virtual controller, SD explorer, code/theme editor, remote app launch, on-screen `/?token=...` QR code) secured with fail-closed 16-hex `X-PinhOS-Token` auth, sensitive-file denylist, and 5-fail `429` lockout.
-* **Wi-Fi, SoftAP Captive Portal, HTTPS + SHA-256 OTA & Store (`net/`, `core/ota.py`, `ui/_store.py`):** Multi-SSID STA manager with device-bound encrypted PSKs, **`PinhOS-Setup` SoftAP Captive Portal + QR**, automatic boot & periodic NTP sync + SD `rtc_state.json` retention, **Zero-PC Blank-SD First-Time Network Installer**, and **HTTPS + SHA-256 Atomic GitHub OTA** (`<= 1 KB` streaming + `.bak` rollback).
+| Tier | Target Hardware | Runtime & UI | Core Capabilities |
+| :--- | :--- | :--- | :--- |
+| **`PinhOS Lite`** *(MCU)* | **RP2350**, **ESP32-S3**, and **ESP32-P4 + ESP32-C6** (`PinhDeck Lite` concept) | Frozen-core MicroPython (`v1.0.0` GA) and **ESP-IDF (C/C++) + LVGL** (`Obsidian Amber` UI) for deterministic SRAM, MIPI-DSI / PPA 2D acceleration, hardware crypto, and atomic dual-partition OTA | Instant-on boot, wired Ethernet (RMII PHY) + Wi-Fi/BLE telemetry, UART / RS-232 serial console bridge, fast network probes (link, DHCP, ping, ARP, DNS, TCP), BusyBox CLI, and local LAN WebPortal IDE |
+| **`PinhOS Pro`** *(ARM64 Linux)* | **Raspberry Pi CM4 / CM5** (`labwc` + `WebKitGTK` on Debian ARM64; `PinhDeck Pro` concept) | Hardened Debian ARM64 (`FHS` `/opt/pinhos`, `/etc/pinhos`, `/var/lib/pinhos`), frameless `MODERN` shell (~391 MB RAM), loopback-only (`127.0.0.1`) API guarded by per-boot `X-PinhOS-Token` | Everything in `Lite`, plus full interactive Linux PTY shell, multi-hop LAN SSH and CIDR/port-allowlisted TCP tunnels, live `tcpdump` packet streaming into desktop Wireshark (`extcap`), allowlisted Python diagnostics, and optional cellular WAN failover |
 
 ---
 
-## Architecture
+## Outbound-Only Cloud Relay & Offline Resilience
+
+* **Zero Inbound Firewall Ports:** Devices initiate **outbound-only TLS 1.3 WebSocket** connections to **`wss://relay.pinhos.cloud/v1/device`**. No inbound firewall rules, VPN clients, or port forwards are required on remote client networks—even behind double-NAT or CGNAT.
+* **Decoupled Control Plane vs. Data Plane:**
+  * **Control Plane (`portal.pinhos.cloud`):** Open SaaS (Wasp / React / Node.js / Prisma / PostgreSQL / Redis) + Stripe billing on Hetzner Cloud EU for accounts, RBAC, device claiming, audit logs, and minting short-lived signed capability grants.
+  * **Data Plane (`wss://relay.pinhos.cloud`):** Dedicated standalone **Go/Rust** relay daemon (`pinhos-relayd`) handling concurrent TLS 1.3 WebSockets and 24-byte binary multiplexed frames (`CTRL`, `PTY`, `TUNNEL`, `PCAP`).
+  * **Heavy OTA Artifacts:** Served exclusively from **Cloudflare R2** (zero egress fees) or GitHub Releases—never through the portal or relay.
+* **100% Local & Offline Capable:** Every device remains fully operational offline. Local UI, BusyBox CLI, serial console, diagnostics, and the on-device LAN WebPortal IDE (`Shift+F6`) work with zero cloud dependency; expired or canceled cloud subscriptions never lock local hardware access.
+
+See **[docs/ARCHITECTURE_AND_RELAY.md](docs/ARCHITECTURE_AND_RELAY.md)** for the full security model, two-layer cryptographic handshake, binary wire protocol, and cost-isolation design.
+
+---
+
+## Current Implementation Status
+
+* **`PinhOS v1.0.0` GA (Available):** Frozen-core RP2350 (`320×320`) and ESP32-S3 (`240×135`) firmware (`~330 KB+` free SRAM / `96 KB` contiguous block on RP2350), Dual-UI (GUI/TUI) + Theme Schema v2, GitHub Sync Package Browser, BLE 5.2 HID host (BTstack SMP pairing/bonding), Zero-PC Blank-SD SoftAP + QR installer, HTTPS + SHA-256 atomic OTA with `.bak` rollback, policy-enforced app sandbox, two-stage watchdog, BusyBox CLI, DMA/Viper WAV audio, and hardened LAN WebPortal IDE.
+* **Phase 1 Active (`main` branch, `v1.1.0`):** ARM64 CM5 Linux HAL, FHS layout, `labwc` + `WebKitGTK` `MODERN` shell, offline Ed25519-signed OTA hardening, and `Obsidian Amber` LVGL MCU parity.
+* **Phases 2–5 (Locked Roadmap):** Cloud Control Plane (`portal.pinhos.cloud`), standalone Relay Data Plane (`wss://relay.pinhos.cloud`), live Wireshark `extcap` & CIDR-scoped LAN tunnels, BYOD/PoE field pilot, and custom `PinhDeck Lite` / `PinhDeck Pro` hardware. See **[ROADMAP.md](ROADMAP.md)**.
+
+---
+
+## Architecture & Repository Layout
 
 ![PinhOS Architecture Diagram](docs/architecture.png)
 
 <details>
-<summary><b>📁 Repository Structure</b> (click to expand)</summary>
+<summary><b>Repository Structure</b> (click to expand)</summary>
 
 ```text
 pinhos/
 ├── main.py                  # Boot entry point, 3-strike guard, recovery, WDT & UI loop
-├── version.json             # Semantic version (1.0.0), build metadata & OTA manifest
-├── store_index.json         # Curated GitHub catalog for Apps & Themes Sync Browser / Store
-├── boards/                  # HAL (base.py, picocalc.py, cardputer_adv.py, generic_spi.py, hid.py)
-├── core/                    # Sandbox, SD swap, config, Theme Engine v2, OTA, MemGuard, logger
+├── version.json             # Semantic version, build metadata, board aliases & OTA manifest
+├── store_index.json         # Curated GitHub catalog for Apps & Themes Sync Browser
+├── boards/                  # HAL (base.py, picocalc.py, cardputer_adv.py, uconsole.py, generic_spi.py, hid.py)
+├── core/                    # Policy sandbox, SD swap, config, Theme Engine v2, OTA, MemGuard, watchdog
 ├── ui/                      # Dual-UI engine, 6x8 fonts, widgets, Desktop Home, Sync Browser, BLE menu, QR
 ├── net/                     # Wi-Fi STA/NTP manager, GitHub catalog sync, BLE 5.2 HID central
-├── web/                     # Hardened uasyncio WebPortal REST server & zero-dep Browser IDE
+├── web/                     # Hardened uasyncio LAN WebPortal REST server & zero-dep Browser IDE
+├── linux/                   # ARM64 CM5 FHS layout, labwc/WebKitGTK MODERN shell, firstboot, systemd units
 ├── tools/                   # BusyBox shell, editor, files, net_tools, uart_term, sysmon
 ├── apps/                    # Sandboxed applets (audio_player, wifi_spectrum, quick_calc, matrix_deck, hello_world)
 ├── themes/                  # Built-in JSON themes (cyber_amber, obsidian_amber, phosphor_green, arctic_daylight, synthwave_pulse)
 ├── tests/                   # On-device 13/13 self-test + Deep Stress + host unit test suites
-├── firmware/                # Reproducible RP2350 (.uf2) & ESP32-S3 (.bin) frozen-core builders
-├── docs/                    # Architecture diagram, screenshots, App Dev Guide, runbooks & specs
-├── scripts/                 # Release stamping & host helpers
-└── picocalc.ps1             # Windows CLI for .mpy build, lint, SD sync, selftest, stress & screenshots
+├── firmware/                # Reproducible RP2350 (.uf2), ESP32-S3 (.bin) & ARM64 CM5 builders
+├── hardware/                # Parametric OpenSCAD concept enclosure for PinhDeck
+├── workers/                 # First-party Cloudflare Worker endpoints (launch notifications)
+├── docs/                    # Architecture & relay spec, engineering handoff, screenshots & guides
+└── scripts/                 # Cross-platform parity gate & release helpers
 ```
 
 </details>
 
 ---
 
-## Quick Start: RP2350 Handheld
+## Quick Start
 
-1. **Flash the Frozen-Core UF2 (one-time):** Hold **BOOTSEL**, connect USB, and copy the RP2350 frozen-core `.uf2` (from [GitHub Releases](https://github.com/bpinh0/PinhOS/releases/tag/v1.0.0) or built in WSL2 via `bash firmware/build_uf2.sh`) to the `RP2350` drive.
-2. **Insert a FAT32 microSD card:**
-   - **Zero-PC Install:** Boot with a blank FAT32 SD card to launch the built-in **Blank-SD Network Installer** (scan the `PinhOS-Setup` QR code, enter Wi-Fi credentials, and PinhOS downloads automatically from GitHub).
-   - **PC / Dev Sync (`COM4`):** Connect USB-C (`COM4`) and deploy using the Windows dev script in the repository root.
+### RP2350 Handheld (`rp2350-320x320`)
+1. **Flash the Frozen-Core UF2 (one-time):** Hold **BOOTSEL**, connect USB, and copy the RP2350 `.uf2` from [GitHub Releases](https://github.com/bpinh0/PinhOS/releases/tag/v1.0.0) (or build from source in Linux/WSL2 via `bash firmware/build_uf2.sh`) to the `RP2350` drive.
+2. **Insert a FAT32 microSD card:** Boot with a blank FAT32 SD card to launch the built-in **Blank-SD Network Installer** (`PinhOS-Setup` SoftAP + QR code) to enter Wi-Fi credentials and pull OS assets over HTTPS.
 
-## Quick Start: ESP32-S3 Handheld
-
-1. **Flash Firmware:**
-   - **Direct `esptool` Flash:** Hold **G0**, connect USB-C, and flash the merged ESP32-S3 image at `0x0`:
+### ESP32-S3 Handheld (`esp32s3-240x135`)
+1. **Flash Firmware:** Hold **G0**, connect USB-C, and flash the merged image at `0x0` (or build from source via `bash firmware/build_esp32s3.sh`):
    ```bash
    esptool.py --chip esp32s3 -b 460800 --before default_reset --after hard_reset \
-     write_flash --flash_mode dio --flash_size 8MB --flash_freq 80m 0x0 <esp32s3-image>.bin
+     write_flash --flash_mode dio --flash_size 8MB --flash_freq 80m 0x0 pinhos-esp32s3-<version>.bin
    ```
-   *(Or build from source in WSL2/Linux with `bash firmware/build_esp32s3.sh`.)*
 2. **Insert a FAT32 microSD card:** On a blank SD card, PinhOS launches the built-in **Blank-SD Network Installer** automatically.
-3. **Keybindings on ESP32-S3 compact keyboards:** `Fn+; / . / , / /` → Arrows, `Fn+1..5` → `F1..F5` (works across Desktop Home, BLE Menu, and GitHub Sync Browser), `Fn+BACKSPACE` → `ESC`.
+3. **Compact keybindings:** `Fn+; / . / , / /` → Arrows, `Fn+1..5` → `F1..F5`, `Fn+BACKSPACE` → `ESC`.
+
+### ARM64 CM5 Linux (`cm5-handheld`, Phase 1 In Development)
+See [docs/cm5-linux.md](docs/cm5-linux.md) for Debian ARM64 FHS installation, `labwc` + `WebKitGTK` `MODERN` shell setup, and image build instructions.
 
 ---
 
-<details>
-<summary><b>⌨️ Cold-Boot, Standardized F1–F10 Keybar & Sync Browser Shortcuts</b> (click to expand)</summary>
+## Roadmap Summary
 
-**Cold-Boot Splash (RP2350 5s countdown):** `ENTER` skip countdown · `F1`/`ESC` Safe Recovery · `F2` Dual-Boot Manager · `CTRL+C` MicroPython REPL (`COM4`)
+| Phase | Milestone | Status | Focus |
+| :---: | :--- | :---: | :--- |
+| **Phase 1** | **Core OS, FHS, Signed OTA & LVGL Parity** | **Active** | ARM64 `MODERN` polish, Linux FHS, `apt-mark hold` + Ed25519 OTA rollback, `APP_META` `targets` gating, `Obsidian Amber` LVGL MCU parity |
+| **Phase 2** | **Open SaaS Control Plane & Stripe Billing** | *Planned* | `portal.pinhos.cloud` on Hetzner EU (`CX23`), RBAC + 2FA/WebAuthn, claim/QR enrollment, Stripe subscriptions, signed PASETO/JWT session grants |
+| **Phase 3** | **Standalone Go/Rust Relay & Remote Console** | *Planned* | `pinhos-relayd` at `wss://relay.pinhos.cloud`, 24-byte binary framing, Ed25519/ECDSA challenge-response, `xterm.js` PTY/serial console |
+| **Phase 4** | **Wireshark `extcap` & Scoped LAN Tunnels** | *Planned* | Channel `0x04 (PCAP)` live `tcpdump` → desktop Wireshark, channel `0x03 (TUNNEL)` CIDR/port-allowlisted forwarding, allowlisted Python diagnostics |
+| **Phase 5** | **BYOD/PoE Field Pilot → Custom PinhDeck** | *Planned* | 30–60 day multi-site pilot on BYOD & industrial CM4/CM5 PoE enclosures, followed by custom `PinhDeck Lite` & `PinhDeck Pro` hardware |
 
-**Desktop Home & App Drawer Function Keybar (`FooterBar`):**
-* `F1` — Keyboard Help overlay (`ESC` / `ENTER` / `F1` to close)
-* `F2` (`CTRL+T`) — Cycle active JSON theme live
-* `F3` (`TAB` / `CTRL+M`) — Toggle `GUI` ↔ `TUI` rendering mode live (`CTRL+V` Grid/List)
-* `F4` — Open Settings menu (`[5] CFG`) · **`CTRL+S`** — Transient Quick Settings overlay (`LCD/KB BL`, `Sound`, `Wi-Fi`, `Sleep`)
-* `/` *(inside any menu)* — Whole-tree live type-to-filter search across `SYS`, `CFG`, and `NET`
-* `F5` (`N`) — Quick inline note entry (`/sd/pinhos/notes.txt` `<= 1 KB`) · `ALT+F5` — Hard Reload UI (`x2` hardware reset)
-* `Shift+F6` — Toggle WebPortal HTTP IDE server on/off
-* `Shift+F7` (`CTRL+Q`) — Toggle non-blocking USB Serial Link (`LNK`, configurable Auto-Start in `NET → Remote Access`)
-* `Shift+F9` (`E`) — Open `/sd/pinhos/notes.txt` in `tools/editor.py`
-* `Shift+F10` — Run 13/13 on-device self-test suite (`tests/selftest.py`)
-
-**GitHub Sync & Package Browser (`NET → Updates & Store → Sync Apps / Sync Themes`):**
-* `F1` (`Fn+1`) — Install / Update selected app or theme (atomic `.tmp` → `os.rename()` + strict validation)
-* `F2` (`Fn+2`) — Remove installed package (confirmation dialog; safe fallback to `cyber_amber` if active theme removed)
-* `F3` (`Fn+3`) / `ENTER` — Clamped Details Dialog (`name`, `id`, `version`, `category`, `author`, `description`, `min_sram`, `ui_modes`, install status)
-* `F4` (`Fn+4`) — Category Filter Dialog (`All` + discovered `APP_META["category"]` / theme categories)
-* `F5` (`Fn+5`) — Refresh / Re-Sync catalog from GitHub over TLS
-* `ESC` / `BACK` — Exit cleanly and unload transient sync modules
-
-</details>
-
-<details>
-<summary><b>🎨 Theme Schema v2, Custom 6×8 Fonts & Banners</b> (click to expand)</summary>
-
-Themes live in `/sd/pinhos/themes/*.json` (`<= 1 KB` atomic write limit) and deep-merge onto built-in defaults so minimal or legacy v1/flat JSON themes remain 100% compatible. `ThemeManager` pre-computes `RGB565` ints, a 16-entry `GS4_HMSB` LUT, and a cached `570 B` glyph `memoryview` on load (zero per-frame allocations).
-
-* **Fonts (`"font"`):** Built-in `"default"`, `"bold"`, or `"retro"`, or drop a raw `570 B` (`95` ASCII chars `32..126` × `6` column bytes) glyph sheet at `/sd/pinhos/fonts/<name>.bin` (falls back to `"default"` if missing/invalid).
-* **Widget Chrome (`"style"`):** `"border_style"` (`single`|`double`|`rounded`|`none`), `"bar_style"` (`blocks`|`solid`|`striped`), `"card_header"` (`filled`|`tinted`|`underline`), `"quick_strip"` (`pills`|`tabs`).
-* **Headers & Banners:** `"uppercase_headers": true | false`, plus optional `"banner"` (`null`, inline string array, or `/sd/pinhos/banners/<name>.txt` clamped to the `DesktopHome` right pane).
-
-</details>
+Full deliverables and exit criteria are tracked in **[ROADMAP.md](ROADMAP.md)**.
 
 ---
 
-## Roadmap
+## License & Security
 
-| Version | Milestone | Status | Highlights |
-| :--- | :--- | :---: | :--- |
-| **`v1.0.0`** | **Foundation & Daily Driver** | **Released** | Dual-Board HAL (RP2350 + ESP32-S3), Frozen-Core Flash Firmware, Boot Guard, Two-Stage WDT, Policy-Enforced Sandbox/Swap, Responsive Dual-UI + Theme Schema v2, BusyBox Field Kit, Hardened LAN WebPortal IDE, SoftAP+QR, Blank-SD Installer, HTTPS + SHA-256 Atomic OTA, Dedicated GitHub Sync & Package Browser, and BLE 5.2 HID Host |
-| **`v1.1.0`** | **Power & Native Performance** | *Next* | Multi-UF2 SD chainloader (ARM + RISC-V) and dynamic C `.mpy` native modules (MP3/DSP/blits) |
-| **`v1.2.0`** | **Commercial Packaging** | *Planned* | RP2350 OTP/Secure Boot hardware-locked licensing & encrypted Pro Field Packs |
-| **`v1.3.0`** | **Cloud WebPortal Relay & Identity** | *Planned* | Outbound `wss://` cloud relay (CGNAT-safe off-LAN access, `1 KB` binary BMP streaming), persistent `unique_id()` pairing & cloud entitlement sync |
-
-See **[ROADMAP.md](./ROADMAP.md)** for full architectural specs, memory budgets, and phase checklists.
-
----
-
-## License & Policies
-
-PinhOS is licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`).
-
-* **Free for:** Personal use, hobby projects, learning, experimentation, and non-commercial organizations.
-* **Commercial use / resale:** Prohibited without a separate commercial license from the author (`bpinh0`).
-* **Contributing & Security:** See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
-
-`Required Notice: Copyright (c) 2026 Bruno Pinho (bpinh0) (https://github.com/bpinh0/PinhOS)`
+* **License:** PinhOS Core OS is licensed under the **[PolyForm Noncommercial License 1.0.0](LICENSE)** (`SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0`).
+* **Security:** Report vulnerabilities privately via **GitHub Security Advisories** as described in **[SECURITY.md](SECURITY.md)**.
