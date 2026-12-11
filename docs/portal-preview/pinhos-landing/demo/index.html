@@ -36,16 +36,17 @@
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    height: 100%;
+  html { height: 100%; }
+  body {
+    min-height: 100%;
     background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
     font-size: 13.5px;
     line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column; overflow-x: hidden;
   }
-  body { display: flex; flex-direction: column; overflow-x: hidden; }
 
   ::-webkit-scrollbar { width: 6px; height: 6px; }
   ::-webkit-scrollbar-track { background: transparent; }
@@ -132,8 +133,9 @@
   }
 
   /* ================= SHARED COMPONENTS ================= */
-  .view { display: none; flex: 1; min-height: 0; }
+  .view { display: none; flex: 1 0 auto; }
   .view.active { display: flex; flex-direction: column; }
+  #view-studio.active, #view-desktop.active { min-height: calc(100vh - 134px); }
 
   .panel {
     background: var(--bg-panel);
@@ -809,6 +811,7 @@
     background: var(--amber-soft); color: var(--amber); border: 1px solid var(--border-amber);
   }
   .demo-footer {
+    flex-shrink: 0;
     border-top: 1px solid var(--border); background: var(--bg-panel);
     padding: 16px 20px; font-size: 12px; color: var(--muted);
     display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
@@ -1473,6 +1476,7 @@ Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
       name: "PinhDeck P4 Rev 1.0 (concept)",
       resLabel: "320×320 IPS",
       w: 320, h: 320,
+      modern: true,
       sram: "Concept spec",
       bus: "20-pin bay · 2×10 GPIO · CAN / RS-485",
       summary: "Docked: PinhDeck P4 Rev 1.0 (Concept hardware — ESP32-P4 + ESP32-C6)"
@@ -1667,12 +1671,17 @@ def tcp_probe(host, port, timeout_s=0.6):
         return `<span class="tok-num">${m}</span>`;
       });
     }
-    return h
-      .replace(/(#.*$)/gm, '<span class="tok-com">$1</span>')
-      .replace(/("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')/g, '<span class="tok-str">$1</span>')
-      .replace(/\b(def|return|import|from|if|else|elif|for|while|in|try|except|True|False|None)\b/g, '<span class="tok-kw">$1</span>')
-      .replace(/\b(APP_META|main|ctx|board|theme)\b/g, '<span class="tok-fn">$1</span>')
-      .replace(/\b(\d+)\b/g, '<span class="tok-num">$1</span>');
+    return h.replace(
+      /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(def|return|import|from|if|else|elif|for|while|in|try|except|True|False|None)\b|\b(APP_META|main|ctx|board|theme)\b|\b(\d+)\b/gm,
+      (m, com, str, kw, fn, num) => {
+        if (com) return `<span class="tok-com">${com}</span>`;
+        if (str) return `<span class="tok-str">${str}</span>`;
+        if (kw) return `<span class="tok-kw">${kw}</span>`;
+        if (fn) return `<span class="tok-fn">${fn}</span>`;
+        if (num) return `<span class="tok-num">${num}</span>`;
+        return m;
+      }
+    );
   }
 
   const fileTreeEl = document.getElementById("file-tree");
@@ -1739,6 +1748,157 @@ def tcp_probe(host, port, timeout_s=0.6):
 
     targetCtx.fillStyle = t.bg;
     targetCtx.fillRect(0, 0, W, H);
+
+    // Modern UI layout for PinhDeck P4 concept (inspired by PinhOS Modern System Card & App Deck)
+    if (dev.modern && !isTui) {
+      function rbox(x, y, w, h, r) {
+        targetCtx.beginPath();
+        targetCtx.roundRect ? targetCtx.roundRect(x, y, w, h, r) : targetCtx.rect(x, y, w, h);
+      }
+
+      // Top Modern Bar
+      targetCtx.fillStyle = "#0E1016";
+      targetCtx.fillRect(0, 0, W, 24);
+      targetCtx.strokeStyle = t.border;
+      targetCtx.beginPath(); targetCtx.moveTo(0, 24.5); targetCtx.lineTo(W, 24.5); targetCtx.stroke();
+      targetCtx.font = "bold 9px ui-monospace, Menlo, monospace";
+      targetCtx.textBaseline = "middle";
+      targetCtx.fillStyle = t.accent;
+      targetCtx.fillText("PinhOS", 8, 12);
+      rbox(48, 5, 34, 14, 4);
+      targetCtx.fillStyle = "rgba(245,158,11,0.16)";
+      targetCtx.fill();
+      targetCtx.fillStyle = t.accent;
+      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("P4 sim", 52, 12);
+      targetCtx.fillStyle = t.ok;
+      targetCtx.fillText("● Wi-Fi 6 · 98%", W - 82, 12);
+
+      // Left Panel: System Card (Weather + Telemetry Wave + Donut)
+      rbox(8, 32, 152, 248, 8);
+      targetCtx.fillStyle = t.surface;
+      targetCtx.fill();
+      targetCtx.strokeStyle = t.border;
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = t.text;
+      targetCtx.font = "bold 9.5px -apple-system, sans-serif";
+      targetCtx.fillText("System Card", 16, 46);
+
+      // Weather strip
+      rbox(15, 56, 138, 36, 6);
+      targetCtx.fillStyle = "rgba(245,158,11,0.08)";
+      targetCtx.fill();
+      targetCtx.strokeStyle = "rgba(245,158,11,0.28)";
+      targetCtx.stroke();
+      targetCtx.fillStyle = t.accent;
+      targetCtx.font = "bold 12px -apple-system, sans-serif";
+      targetCtx.fillText("12.7°C", 23, 70);
+      targetCtx.fillStyle = t.muted;
+      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("Overcast · 69% RH", 23, 83);
+
+      // Live Telemetry Waveform (CPU amber + RAM emerald + Bus cyan)
+      const baseY = 166;
+      const pts1 = [142, 134, 150, 126, 146, 130, 154, 124, 140];
+      const pts2 = [158, 156, 154, 157, 152, 155, 150, 153, 149];
+      targetCtx.strokeStyle = "#38BDF8";
+      targetCtx.lineWidth = 1.4;
+      targetCtx.beginPath();
+      pts1.forEach((py, i) => { const px = 16 + i * 16.5; i ? targetCtx.lineTo(px, py) : targetCtx.moveTo(px, py); });
+      targetCtx.stroke();
+
+      targetCtx.strokeStyle = t.accent;
+      targetCtx.lineWidth = 1.6;
+      targetCtx.beginPath();
+      pts2.forEach((py, i) => { const px = 16 + i * 16.5; i ? targetCtx.lineTo(px, py) : targetCtx.moveTo(px, py); });
+      targetCtx.stroke();
+
+      targetCtx.fillStyle = t.muted;
+      targetCtx.font = "7px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("● CPU 12%  ● RAM 4%  ● BUS", 16, 178);
+
+      // Free Memory Donut Ring
+      const cx = 84, cy = 222, rad = 24;
+      targetCtx.lineWidth = 5;
+      targetCtx.strokeStyle = "rgba(255,255,255,0.08)";
+      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, 0, Math.PI * 2); targetCtx.stroke();
+      targetCtx.strokeStyle = t.ok;
+      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, -Math.PI / 2, Math.PI * 0.95); targetCtx.stroke();
+      targetCtx.strokeStyle = t.accent;
+      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, Math.PI * 0.95, Math.PI * 1.25); targetCtx.stroke();
+      targetCtx.lineWidth = 1;
+      targetCtx.fillStyle = t.text;
+      targetCtx.font = "bold 9px ui-monospace, Menlo, monospace";
+      targetCtx.textAlign = "center";
+      targetCtx.fillText("31.8 MB", cx, cy - 3);
+      targetCtx.fillStyle = t.muted;
+      targetCtx.font = "6.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("FREE RAM", cx, cy + 8);
+      targetCtx.textAlign = "left";
+
+      targetCtx.fillStyle = t.muted;
+      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("34.2°C  ·  20-pin Bay", 18, 268);
+
+      // Right Panel: App Deck (2x3 tiles matching PinhOS Modern UI)
+      targetCtx.fillStyle = t.text;
+      targetCtx.font = "bold 9.5px -apple-system, sans-serif";
+      targetCtx.fillText("App Deck", 168, 42);
+
+      // Tile 1: Terminal (wide top tile with live prompt)
+      rbox(168, 52, 144, 62, 7);
+      targetCtx.fillStyle = t.surface;
+      targetCtx.fill();
+      targetCtx.strokeStyle = state.chipIdx === 0 ? t.accent : t.border;
+      targetCtx.stroke();
+      targetCtx.fillStyle = t.text;
+      targetCtx.font = "bold 8.5px -apple-system, sans-serif";
+      targetCtx.fillText(">_ Terminal", 176, 65);
+      rbox(175, 76, 130, 30, 4);
+      targetCtx.fillStyle = "#080A0E";
+      targetCtx.fill();
+      targetCtx.fillStyle = t.ok;
+      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("pinhos@pinhdeck:~$ ls", 180, 88);
+      targetCtx.fillStyle = t.muted;
+      targetCtx.fillText("/sd/pinhos  apps  core", 180, 99);
+
+      const tiles = [
+        { title: "Files", sub: "SD & Flash", color: t.accent, x: 168, y: 122 },
+        { title: "Settings", sub: "Wi-Fi & Bus", color: "#94A3B8", x: 243, y: 122 },
+        { title: "Network", sub: "192.168.1.88", color: "#38BDF8", x: 168, y: 176 },
+        { title: "App Store", sub: "Apps & Themes", color: "#60A5FA", x: 243, y: 176 },
+        { title: "OTA Update", sub: "SHA-256", color: t.ok, x: 168, y: 230 },
+        { title: "Bay I/O", sub: "CAN / LoRa", color: t.accent, x: 243, y: 230 },
+      ];
+      tiles.forEach((tile, idx) => {
+        rbox(tile.x, tile.y, 69, 48, 7);
+        targetCtx.fillStyle = idx === (state.chipIdx % tiles.length) ? "rgba(245,158,11,0.14)" : t.surface;
+        targetCtx.fill();
+        targetCtx.strokeStyle = idx === (state.chipIdx % tiles.length) ? t.accent : t.border;
+        targetCtx.stroke();
+        targetCtx.fillStyle = tile.color;
+        targetCtx.fillRect(tile.x + 8, tile.y + 9, 10, 3);
+        targetCtx.fillStyle = t.text;
+        targetCtx.font = "bold 8px -apple-system, sans-serif";
+        targetCtx.fillText(tile.title, tile.x + 8, tile.y + 24);
+        targetCtx.fillStyle = t.muted;
+        targetCtx.font = "6.8px ui-monospace, Menlo, monospace";
+        targetCtx.fillText(tile.sub, tile.x + 8, tile.y + 37);
+      });
+
+      // Bottom Floating Dock (clean naming, zero forbidden terms)
+      rbox(28, 290, 264, 22, 8);
+      targetCtx.fillStyle = "#111318";
+      targetCtx.fill();
+      targetCtx.strokeStyle = t.border;
+      targetCtx.stroke();
+      targetCtx.fillStyle = t.muted;
+      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
+      targetCtx.fillText("Apps   Store   Term   Files   Settings   Desktop", 42, 301);
+      return;
+    }
 
     // Top StatusBar
     targetCtx.fillStyle = isTui ? t.bg : t.accent;
