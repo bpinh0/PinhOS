@@ -6,9 +6,16 @@
     "repoUrl": "https://github.com/bpinh0/PinhOS",
     "releasesUrl": "https://github.com/bpinh0/PinhOS/releases",
     "securityAdvisoryUrl": "https://github.com/bpinh0/PinhOS/security/advisories/new",
+    "notifyEndpoint": "https://notify.pinhos.cloud/subscribe",
     "licenseName": "PolyForm Noncommercial License 1.0.0",
     "licenseSpdx": "PolyForm-Noncommercial-1.0.0",
     "licenseUrl": "https://polyformproject.org/licenses/noncommercial/1.0.0"
+  },
+  "downloads": {
+    "rp2350Uf2Url": "https://github.com/bpinh0/PinhOS/releases/download/v1.0.0/pinhos-rp2350-1.0.0.uf2",
+    "rp2350Uf2Ready": false,
+    "esp32s3BinUrl": "https://github.com/bpinh0/PinhOS/releases/download/v1.0.0/pinhos-esp32s3-1.0.0.bin",
+    "esp32s3BinReady": false
   },
   "versions": {
     "released": "1.0.0",

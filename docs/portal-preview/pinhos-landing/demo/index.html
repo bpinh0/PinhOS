@@ -931,7 +931,7 @@
           <div class="hero-cta-row">
             <button class="btn btn-primary" onclick="goTab('desktop')">Launch Desktop Mode</button>
             <button class="btn" onclick="goTab('studio')">Open Cloud Studio</button>
-            <button class="btn" disabled title="Direct UF2 artifact download is coming soon">Download UF2 (Coming soon)</button>
+            <button id="btn-download-uf2" class="btn" disabled title="UF2 release asset not yet published">Download UF2 (Coming soon)</button>
           </div>
         </div>
 
@@ -2218,13 +2218,22 @@ def tcp_probe(host, port, timeout_s=0.6):
   applyActiveDevice("dev1");
   appendWss("RX ←", JSON.stringify({ ev: "hello", unique_id: "E66368254F3B2829", mode: "simulated" }));
 
-  // Load single-source simulated version label from /assets/site-data.json
+  // Load single-source simulated version label and UF2 release URL from /assets/site-data.json
   fetch("/assets/site-data.json")
     .then(r => r.ok ? r.json() : null)
     .then(data => {
-      if (!data || !data.versions) return;
+      if (!data) return;
       const pill = document.getElementById("sim-ver-pill");
-      if (pill) pill.textContent = data.versions.demoSimulated;
+      if (pill && data.versions) pill.textContent = data.versions.demoSimulated;
+      const dlBtn = document.getElementById("btn-download-uf2");
+      if (dlBtn && data.downloads && data.downloads.rp2350Uf2Url) {
+        dlBtn.setAttribute("data-release-url", data.downloads.rp2350Uf2Url);
+        if (data.downloads.rp2350Uf2Ready) {
+          dlBtn.disabled = false;
+          dlBtn.textContent = "Download RP2350 UF2";
+          dlBtn.onclick = () => window.open(data.downloads.rp2350Uf2Url, "_blank", "noopener,noreferrer");
+        }
+      }
     })
     .catch(() => {});
   appendWss("TX →", JSON.stringify({ id: 19, op: "status" }));

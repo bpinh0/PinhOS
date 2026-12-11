@@ -199,14 +199,14 @@
         <h2 id="notify-heading">Notify at launch</h2>
         <div class="notify-box">
           <p>Leave your email to receive release announcements when the cloud relay, Cloud Studio, and future hardware milestones become available.</p>
-          <!-- TODO(owner): confirm dedicated unsubscribe email address and whether to replace Web3Forms with a first-party backend -->
+          <!-- TODO(owner): deploy workers/notify and set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
           <form class="notify-form" id="notifyForm">
-            <input type="checkbox" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" />
+            <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
             <label class="sr-only" for="emailInput">Email address</label>
             <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
             <button class="btn btn-primary" type="submit">Notify at launch</button>
           </form>
-          <p class="form-note" id="formNote">Your email is used only for PinhOS release announcements, is never shared with third parties, and you can unsubscribe at any time by replying to any announcement email.</p>
+          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Your email is never shared with third parties; reply to any announcement email to unsubscribe.</p>
         </div>
       </section>
     </div>
@@ -239,40 +239,51 @@
   <script src="/assets/site.js"></script>
   <script>
     (function () {
-      const WEB3FORMS_KEY = "73f91713-d816-492d-8302-457d94c6805d";
       const form = document.getElementById("notifyForm");
       if (!form) return;
+      let notifyEndpoint = "";
+      fetch("/assets/site-data.json")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.site && data.site.notifyEndpoint) {
+            notifyEndpoint = data.site.notifyEndpoint;
+          }
+        })
+        .catch(function () {});
+
       form.addEventListener("submit", async function (e) {
         e.preventDefault();
-        if (document.getElementById("botcheck").checked) return;
+        const botVal = (document.getElementById("botcheck").value || "").trim();
         const btn = form.querySelector("button[type='submit']");
         const note = document.getElementById("formNote");
         const email = document.getElementById("emailInput").value.trim();
+
+        if (!notifyEndpoint) {
+          note.style.color = "var(--danger)";
+          note.textContent = "Notification endpoint is not configured yet.";
+          return;
+        }
+
         btn.disabled = true;
         btn.textContent = "Saving...";
         try {
-          const res = await fetch("https://api.web3forms.com/submit", {
+          const res = await fetch(notifyEndpoint, {
             method: "POST",
             headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify({
-              access_key: WEB3FORMS_KEY,
-              subject: "New PinhOS Launch Notification Signup",
-              from_name: "PinhOS Website",
-              email: email
-            })
+            body: JSON.stringify({ email: email, botcheck: botVal })
           });
-          const data = await res.json();
-          if (res.ok && data.success) {
+          const data = await res.json().catch(function () { return {}; });
+          if (res.ok && data.ok) {
             note.style.color = "var(--ok)";
-            note.textContent = "Registered " + email + ". You can unsubscribe at any time by replying to any announcement email.";
+            note.textContent = "Registered " + email + ". Stored until launch announcement or unsubscribe.";
             form.reset();
           } else {
             note.style.color = "var(--danger)";
-            note.textContent = data.message || "Could not register email. Please try again.";
+            note.textContent = data.error || "Could not register email. Please try again.";
           }
         } catch (err) {
           note.style.color = "var(--danger)";
-          note.textContent = "Network error. Please try again.";
+          note.textContent = "Notification worker is not deployed yet (sandbox mode).";
         } finally {
           btn.disabled = false;
           btn.textContent = "Notify at launch";
