@@ -49,7 +49,33 @@ See **[docs/ARCHITECTURE_AND_RELAY.md](docs/ARCHITECTURE_AND_RELAY.md)** for the
 
 ## Architecture & Repository Layout
 
-![PinhOS Architecture Diagram](docs/architecture.png)
+```mermaid
+flowchart TB
+  subgraph Operators["Operator Tools"]
+    WEB["Web Portal & xterm.js"]
+    WS["Desktop Wireshark (pinhos-extcap)"]
+  end
+
+  subgraph Cloud["Cloud Infrastructure (Hetzner EU + Cloudflare R2)"]
+    CP["Control Plane — portal.pinhos.cloud<br/>Open SaaS · Stripe · RBAC · 2FA · PASETO/JWT Grants"]
+    DP["Data Plane — wss://relay.pinhos.cloud<br/>Standalone Go/Rust pinhos-relayd · 24B Binary Mux"]
+    R2["OTA Artifacts — Cloudflare R2 / GitHub Releases<br/>Ed25519-Signed Images (Zero Egress)"]
+  end
+
+  subgraph Sites["Remote Sites (Outbound-Only TLS 1.3 · Zero Inbound Ports)"]
+    LITE["PinhOS Lite (MCU)<br/>RP2350 · ESP32-S3 · ESP32-P4+C6<br/>LVGL Obsidian Amber · Serial Bridge · Probes"]
+    PRO["PinhOS Pro (ARM64 Linux)<br/>CM4 / CM5 · labwc + WebKitGTK<br/>PTY · tcpdump PCAP · CIDR-Scoped LAN Tunnels"]
+  end
+
+  WEB -->|"1. Auth, 2FA & Grant Mint"| CP
+  CP -.->|"Verify Grants & Entitlements"| DP
+  WEB <-->|"0x01 CTRL · 0x02 PTY"| DP
+  WS <-->|"0x04 PCAP · 0x03 TUNNEL"| DP
+  LITE -->|"Outbound WSS (ECDSA P-256)"| DP
+  PRO -->|"Outbound WSS (Ed25519)"| DP
+  R2 -.->|"Signed Atomic OTA"| LITE
+  R2 -.->|"Signed Atomic OTA"| PRO
+```
 
 <details>
 <summary><b>Repository Structure</b> (click to expand)</summary>
