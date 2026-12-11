@@ -18,9 +18,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Deploy to Cloudflare Pages
+      - name: Deploy to Cloudflare Workers (Static Assets)
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: pages deploy docs/portal-preview/pinhos-landing --project-name=pinhos-landing --branch=main
+          wranglerVersion: '4'
+          command: deploy --name pinhos-landing --assets docs/portal-preview/pinhos-landing --compatibility-date 2026-12-01
