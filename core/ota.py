@@ -606,6 +606,17 @@ def format_release_notes(manifest, board_id="picocalc", max_lines=5, max_cols=36
     bid = str(board_id or "picocalc").strip().lower()
     if isinstance(rn, dict):
         b_notes = rn.get(bid)
+        if not isinstance(b_notes, list):
+            try:
+                from boards import PUBLIC_BOARD_IDS, resolve_board_id
+                canon = resolve_board_id(bid)
+                b_notes = rn.get(canon)
+                if not isinstance(b_notes, list):
+                    pub = PUBLIC_BOARD_IDS.get(canon)
+                    if pub:
+                        b_notes = rn.get(pub)
+            except Exception:
+                b_notes = None
         if isinstance(b_notes, list):
             for item in b_notes:
                 raw.append("- " + str(item))
