@@ -10,6 +10,16 @@
   "mcu": "RP2350",
   "sram_kb": 520,
   "board_default": "picocalc",
+  "public_boards": [
+    "rp2350-320x320",
+    "esp32s3-240x135",
+    "cm5-handheld"
+  ],
+  "board_aliases": {
+    "rp2350-320x320": "picocalc",
+    "esp32s3-240x135": "cardputer_adv",
+    "cm5-handheld": "uconsole"
+  },
   "ota": {
     "channel": "stable",
     "repo": "bpinh0/PinhOS",

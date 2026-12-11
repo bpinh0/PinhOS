@@ -97,9 +97,10 @@ fi
 make -C "${MPY_DIR}/ports/esp32" BOARD="${BOARD}" FROZEN_MANIFEST="${MANIFEST_FILE}" -j"$(nproc)"
 
 OUT_DIR="${MPY_DIR}/ports/esp32/build-${BOARD}"
-cp -f "${OUT_DIR}/firmware.bin" "${DIST_DIR}/pinhos-cardputer-adv.bin"
+OS_VER="$(python3 -c "import json; print(json.load(open('${REPO_ROOT}/version.json')).get('version', 'latest'))" 2>/dev/null || echo "latest")"
+cp -f "${OUT_DIR}/firmware.bin" "${DIST_DIR}/pinhos-esp32s3-${OS_VER}.bin"
 if [ -f "${OUT_DIR}/micropython.bin" ]; then
-    cp -f "${OUT_DIR}/micropython.bin" "${DIST_DIR}/pinhos-cardputer-adv-app.bin"
+    cp -f "${OUT_DIR}/micropython.bin" "${DIST_DIR}/pinhos-esp32s3-${OS_VER}-app.bin"
 fi
-ls -lh "${DIST_DIR}/pinhos-cardputer-adv"*.bin
-echo "[PinhOS ESP32-S3] SUCCESS: ${DIST_DIR}/pinhos-cardputer-adv.bin"
+ls -lh "${DIST_DIR}/pinhos-esp32s3-${OS_VER}"*.bin
+echo "[PinhOS ESP32-S3] SUCCESS: ${DIST_DIR}/pinhos-esp32s3-${OS_VER}.bin"

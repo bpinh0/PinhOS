@@ -1,0 +1,171 @@
+{
+  "site": {
+    "name": "PinhOS",
+    "domain": "pinhos.cloud",
+    "canonicalBase": "https://pinhos.cloud",
+    "repoUrl": "https://github.com/bpinh0/PinhOS",
+    "releasesUrl": "https://github.com/bpinh0/PinhOS/releases",
+    "securityAdvisoryUrl": "https://github.com/bpinh0/PinhOS/security/advisories/new",
+    "notifyEndpoint": "https://notify.pinhos.cloud/subscribe",
+    "licenseName": "PolyForm Noncommercial License 1.0.0",
+    "licenseSpdx": "PolyForm-Noncommercial-1.0.0",
+    "licenseUrl": "https://polyformproject.org/licenses/noncommercial/1.0.0"
+  },
+  "downloads": {
+    "rp2350Uf2Url": "https://github.com/bpinh0/PinhOS/releases/download/v1.0.0/pinhos-rp2350-1.0.0.uf2",
+    "rp2350Uf2Ready": false,
+    "esp32s3BinUrl": "https://github.com/bpinh0/PinhOS/releases/download/v1.0.0/pinhos-esp32s3-1.0.0.bin",
+    "esp32s3BinReady": false
+  },
+  "versions": {
+    "released": "1.0.0",
+    "releasedLabel": "v1.0.0",
+    "releasedTag": "v1.0.0",
+    "releasedDate": "2026-12-03",
+    "developmentBranch": "1.1.0",
+    "developmentLabel": "v1.1.0 (in development)",
+    "firmwareBuild": "1.0.3-build-03122026",
+    "demoSimulated": "1.0.0 (simulated)",
+    "roadmapNext": "v1.1.0",
+    "roadmapCommercial": "v1.2.0",
+    "roadmapCloudRelay": "v1.3.0"
+  },
+  "platforms": [
+    {
+      "id": "rp2350",
+      "name": "RP2350",
+      "class": "MCU (MicroPython)",
+      "status": "Available",
+      "summary": "Dual-core ARM Cortex-M33, 520 KB SRAM, 320x320 SPI IPS display, frozen-core Flash firmware."
+    },
+    {
+      "id": "esp32",
+      "name": "ESP32 (ESP32-S3)",
+      "class": "MCU (MicroPython)",
+      "status": "Available",
+      "summary": "ESP32-S3 with 8 MB Flash, 240x135 SPI IPS display, responsive compact UI and I2C keypad."
+    },
+    {
+      "id": "cm5",
+      "name": "CM5",
+      "class": "Linux-class (ARM64)",
+      "status": "In development",
+      "summary": "Raspberry Pi Compute Module 5 HAL and Wayland/WebKitGTK shell on the development branch (v1.1.0)."
+    },
+    {
+      "id": "pinhdeck",
+      "name": "PinhDeck",
+      "class": "First-party handheld (ESP32-P4 + ESP32-C6)",
+      "status": "Concept",
+      "summary": "Target hardware specification with 4.0-inch 320x320 IPS display and 62 x 72 mm rear expansion bay."
+    }
+  ],
+  "features": [
+    {
+      "name": "Core OS",
+      "status": "Available",
+      "notes": "Dual-UI (GUI/TUI), BusyBox CLI, policy-enforced app sandbox, BLE 5.2 HID host, HTTPS + SHA-256 atomic OTA."
+    },
+    {
+      "name": "Local WebPortal IDE",
+      "status": "Available",
+      "notes": "On-device LAN HTTP server with 16-hex token auth, live screen capture, file browser, and code editor."
+    },
+    {
+      "name": "Cloud relay",
+      "status": "Concept",
+      "notes": "Outbound TLS WebSocket relay via Cloudflare Workers + Durable Objects (roadmap target v1.3.0)."
+    },
+    {
+      "name": "Cloud Studio",
+      "status": "In development",
+      "notes": "Client-side interactive sandbox preview at /demo/; remote relay backend not yet implemented."
+    },
+    {
+      "name": "Desktop Mode",
+      "status": "In development",
+      "notes": "Multi-window browser workspace simulation at /demo/; requires the planned v1.3.0 cloud relay."
+    },
+    {
+      "name": "Pro packs & cloud licensing",
+      "status": "Concept",
+      "notes": "Planned commercial packaging and encrypted field packs (roadmap target v1.2.0 / v1.3.0)."
+    }
+  ],
+  "changelog": [
+    {
+      "tag": "v1.1.0 (in development)",
+      "date": "2026-12-04 (development branch)",
+      "status": "In development",
+      "items": [
+        "CM5 ARM64 Linux HAL and frameless Wayland (labwc) + WebKitGTK shell on the development branch.",
+        "Unified version parity across RP2350, ESP32-S3, and CM5 targets.",
+        "Per-platform release notes shown during OTA update checks."
+      ]
+    },
+    {
+      "tag": "v1.0.0",
+      "date": "2026-12-03",
+      "status": "Available",
+      "items": [
+        "First general availability tag for RP2350 (320x320) and ESP32-S3 (240x135) handheld targets.",
+        "Frozen-core Flash firmware, Dual-UI (GUI/TUI), Theme Schema v2, and Dedicated GitHub Sync & Package Browser.",
+        "BLE 5.2 HID host (BTstack SMP pairing/bonding), SoftAP captive setup + QR, Blank-SD network installer, HTTPS + SHA-256 atomic OTA, and hardened local WebPortal IDE."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.6",
+      "date": "2026-12-02",
+      "status": "Pre-release tag",
+      "items": [
+        "BLE 5.2 HID central host, BTstack SMP Just-Works pairing/bonding, and HID input multiplexer."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.2.0",
+      "date": "2026-12-02",
+      "status": "Pre-release tag",
+      "items": [
+        "HTTPS + SHA-256 atomic OTA updates, Menu Search (/), Quick Settings overlay (Ctrl+S), and frozen-core UF2 boot polish."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.1.2",
+      "date": "2026-11-27",
+      "status": "Pre-release tag",
+      "items": [
+        "SoftAP captive setup portal with QR code and SRAM reclamation hardening."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.1 to alpha.4.4",
+      "date": "2026-11",
+      "status": "Pre-release tags",
+      "items": [
+        "Initial kernel, two-stage watchdog, policy-enforced app sandbox, Dual-UI engine, BusyBox field toolkit, and local LAN WebPortal IDE."
+      ]
+    }
+  ],
+  "roadmap": [
+    {
+      "milestone": "v1.0.0 — Foundation & Daily Driver",
+      "status": "Available",
+      "summary": "Dual-board HAL (RP2350 + ESP32-S3), frozen-core Flash firmware, two-stage watchdog, policy-enforced sandbox, Dual-UI + Theme Schema v2, BusyBox CLI, local WebPortal IDE, SoftAP + QR, Blank-SD installer, HTTPS + SHA-256 atomic OTA, GitHub Sync browser, and BLE 5.2 HID host."
+    },
+    {
+      "milestone": "v1.1.0 — CM5 Linux Target & Native Performance",
+      "status": "In development",
+      "summary": "CM5 ARM64 Linux HAL and Wayland/WebKitGTK shell (on development branch), multi-UF2 SD chainloader, and dynamic native C .mpy modules."
+    },
+    {
+      "milestone": "v1.2.0 — Commercial Packaging",
+      "status": "Concept",
+      "summary": "Hardware-bound licensing, cryptographic manifest signing (Ed25519), and optional Pro Field Packs."
+    },
+    {
+      "milestone": "v1.3.0 — Cloud Relay & Desktop Mode",
+      "status": "Concept",
+      "summary": "Outbound TLS WebSocket cloud relay (Cloudflare Workers + Durable Objects), one-time device pairing with expiry and rate limiting, remote Cloud Studio IDE, and multi-window Desktop Mode."
+    }
+  ]
+}

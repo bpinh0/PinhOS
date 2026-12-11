@@ -3,530 +3,293 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PinhOS v1.0.0 — Embedded Operating System &amp; Cloud Studio</title>
-  <meta name="description" content="Deterministic handheld OS, hardware-isolated sandbox, CM5 Modern UI, and zero-port-forward Cloud WSS IDE for RP2350, ESP32, and CM5 hardware." />
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23F59E0B'/%3E%3Cpath d='M14 5L8.5 12.5H11.5L7.5 18.5H12.5V23H15.5V18.5H20.5L16.5 12.5H19.5L14 5Z' fill='%23090A0D'/%3E%3C/svg%3E" />
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
-  <style>
-    :root {
-      --bg: #090A0D;
-      --surface: #111318;
-      --surface-alt: #181B22;
-      --border: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.14);
-      --text: #F4F5F7;
-      --muted: #8E95A5;
-      --amber: #F59E0B;
-      --amber-dim: rgba(245, 158, 11, 0.12);
-      --emerald: #10B981;
-      --emerald-dim: rgba(16, 185, 129, 0.12);
-    }
-
-    * { box-sizing: border-box; margin: 0; padding: 0; }
-
-    body {
-      min-height: 100vh;
-      background-color: var(--bg);
-      background-image:
-        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.11), transparent),
-        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
-      background-size: 100% 100%, 48px 48px, 48px 48px;
-      color: var(--text);
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    header {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 28px 24px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 600;
-      font-size: 16px;
-      letter-spacing: -0.02em;
-    }
-
-    .brand-mark {
-      width: 28px;
-      height: 28px;
-      border-radius: 7px;
-      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
-      color: #090A0D;
-      display: grid;
-      place-items: center;
-      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(245, 158, 11, 0.2);
-    }
-
-    .header-actions {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .demo-nav-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 13px;
-      border-radius: 999px;
-      background: var(--amber-dim);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: var(--amber);
-      text-decoration: none;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      font-weight: 600;
-      transition: background 0.15s, border-color 0.15s;
-    }
-
-    .demo-nav-btn:hover {
-      background: rgba(245, 158, 11, 0.2);
-      border-color: var(--amber);
-    }
-
-    .hero-demo-row {
-      display: flex;
-      justify-content: center;
-      margin-bottom: 24px;
-    }
-
-    .hero-demo-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-      padding: 11px 20px;
-      border-radius: 9px;
-      background: var(--surface-alt);
-      border: 1px solid rgba(245, 158, 11, 0.35);
-      color: var(--text);
-      text-decoration: none;
-      font-size: 14px;
-      font-weight: 600;
-      transition: border-color 0.15s, background 0.15s, transform 0.15s;
-    }
-
-    .hero-demo-btn:hover {
-      border-color: var(--amber);
-      background: rgba(245, 158, 11, 0.1);
-      transform: translateY(-1px);
-    }
-
-    .hero-demo-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      padding: 2px 7px;
-      border-radius: 5px;
-      background: var(--emerald-dim);
-      color: var(--emerald);
-      border: 1px solid rgba(16, 185, 129, 0.3);
-    }
-
-    .status-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      color: var(--muted);
-    }
-
-    .dot {
-      width: 7px;
-      height: 7px;
-      border-radius: 50%;
-      background: var(--emerald);
-      box-shadow: 0 0 10px var(--emerald);
-    }
-
-    main {
-      max-width: 780px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 40px 24px 64px;
-      text-align: center;
-    }
-
-    .eyebrow {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 5px 12px;
-      border-radius: 6px;
-      background: var(--amber-dim);
-      border: 1px solid rgba(245, 158, 11, 0.25);
-      color: var(--amber);
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      font-weight: 500;
-      margin-bottom: 24px;
-    }
-
-    h1 {
-      font-size: clamp(34px, 6vw, 54px);
-      font-weight: 700;
-      letter-spacing: -0.03em;
-      line-height: 1.08;
-      margin-bottom: 20px;
-    }
-
-    h1 span {
-      color: var(--amber);
-    }
-
-    .lead {
-      max-width: 580px;
-      margin: 0 auto 36px;
-      font-size: 17px;
-      line-height: 1.6;
-      color: var(--muted);
-    }
-
-    .notify-form {
-      display: flex;
-      gap: 10px;
-      max-width: 440px;
-      margin: 0 auto 14px;
-    }
-
-    .notify-form input[type="email"] {
-      flex: 1;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 8px;
-      padding: 12px 14px;
-      color: var(--text);
-      font-size: 14px;
-      outline: none;
-      transition: border-color 0.15s;
-    }
-
-    .notify-form input[type="email"]:focus {
-      border-color: var(--amber);
-    }
-
-    .notify-form button {
-      background: var(--amber);
-      color: #090A0D;
-      border: none;
-      border-radius: 8px;
-      padding: 12px 18px;
-      font-weight: 600;
-      font-size: 14px;
-      cursor: pointer;
-      white-space: nowrap;
-      transition: opacity 0.15s;
-    }
-
-    .notify-form button:hover { opacity: 0.9; }
-    .notify-form button:disabled { opacity: 0.6; cursor: not-allowed; }
-
-    .form-note {
-      font-size: 12px;
-      color: var(--muted);
-      margin-bottom: 52px;
-      min-height: 18px;
-    }
-
-    .grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 14px;
-      text-align: left;
-    }
-
-    .card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 20px;
-    }
-
-    .card-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: var(--amber);
-      margin-bottom: 8px;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .card h3 {
-      font-size: 15px;
-      font-weight: 600;
-      margin-bottom: 6px;
-    }
-
-    .card p {
-      font-size: 13px;
-      line-height: 1.55;
-      color: var(--muted);
-    }
-
-    .showcase {
-      margin-top: 56px;
-      text-align: left;
-    }
-
-    .showcase-head {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 12px;
-      flex-wrap: wrap;
-      margin-bottom: 16px;
-    }
-
-    .showcase-title {
-      font-size: 18px;
-      font-weight: 600;
-      letter-spacing: -0.02em;
-    }
-
-    .showcase-tag {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: var(--amber);
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
-    }
-
-    .showcase-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-
-    .shot-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      overflow: hidden;
-      transition: border-color 0.18s ease, transform 0.18s ease;
-    }
-
-    .shot-card:hover {
-      border-color: rgba(245, 158, 11, 0.35);
-      transform: translateY(-2px);
-    }
-
-    .shot-card img {
-      width: 100%;
-      aspect-ratio: 16 / 9;
-      object-fit: cover;
-      display: block;
-      background: #050608;
-    }
-
-    .shot-caption {
-      padding: 12px 14px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-    }
-
-    .shot-caption strong {
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-    }
-
-    .shot-caption span {
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 11px;
-      color: var(--muted);
-    }
-
-    footer {
-      max-width: 1040px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 24px;
-      border-top: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    footer a {
-      color: var(--text);
-      text-decoration: none;
-      font-family: 'JetBrains Mono', monospace;
-      font-size: 12px;
-      padding: 6px 12px;
-      border-radius: 6px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-    }
-
-    footer a:hover { border-color: var(--border-strong); }
-
-    @media (max-width: 720px) {
-      .grid { grid-template-columns: 1fr; }
-      .showcase-grid { grid-template-columns: 1fr; }
-      .notify-form { flex-direction: column; }
-    }
-  </style>
+  <title>PinhOS — Embedded OS and Cloud Studio for RP2350, ESP32, and CM5</title>
+  <meta name="description" content="MicroPython-based embedded operating system with a policy-enforced app sandbox, watchdog-protected runtime, HTTPS + SHA-256 atomic OTA, and a planned cloud relay and Desktop Mode." />
+  <link rel="canonical" href="https://pinhos.cloud/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pinhos.cloud/" />
+  <meta property="og:title" content="PinhOS — Embedded OS and Cloud Studio" />
+  <meta property="og:description" content="MicroPython-based embedded OS with a policy-enforced app sandbox, watchdog-protected runtime, and HTTPS + SHA-256 atomic OTA for RP2350, ESP32, and CM5." />
+  <meta property="og:image" content="https://pinhos.cloud/assets/og-card.png" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="PinhOS — Embedded OS and Cloud Studio" />
+  <meta name="twitter:description" content="MicroPython-based embedded OS with a policy-enforced app sandbox, watchdog-protected runtime, and HTTPS + SHA-256 atomic OTA." />
+  <meta name="twitter:image" content="https://pinhos.cloud/assets/og-card.png" />
+  <link rel="stylesheet" href="/assets/site.css" />
 </head>
-<body>
-  <header>
-    <div class="brand">
-      <div class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#090A0D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="#090A0D"/>
-          <path d="M12 17v4"/>
-        </svg>
+<body data-site-data="/assets/site-data.json">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
+            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
+          </svg>
+        </span>
+        <span>PinhOS</span>
+      </a>
+
+      <nav aria-label="Primary">
+        <ul id="nav-links" class="nav-links">
+          <li><a href="/" aria-current="page">Product</a></li>
+          <li><a href="/demo/">Demo</a></li>
+          <li><a href="/platforms/">Platforms</a></li>
+          <li><a href="/pinhdeck/">PinhDeck</a></li>
+          <li><a href="/roadmap/">Roadmap</a></li>
+          <li><a href="/security/">Security</a></li>
+          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+
+      <div class="nav-actions">
+        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
+        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
       </div>
-      <span>PinhOS</span>
-    </div>
-    <div class="header-actions">
-      <div class="status-pill">
-        <span class="dot"></span>
-        <span>PINHOS v1.0.0 • CLOUD PORTAL IN DEV</span>
-      </div>
-      <a class="demo-nav-btn" href="./demo/">Live Demo &rarr;</a>
     </div>
   </header>
 
-  <main>
-    <div class="eyebrow">RP2350 &middot; ESP32 &middot; CM5 HANDHELD OS &amp; CLOUD RELAY</div>
-    <h1>Precision embedded OS.<br><span>Cloud-native</span> field workflow.</h1>
-    <p class="lead">
-      PinhOS turns RP2350, ESP32, and CM5 handhelds—and custom embedded hardware—into resilient, sandboxed workstations paired with a zero-port-forward WSS Cloud Studio.
-    </p>
-
-    <div class="hero-demo-row">
-      <a class="hero-demo-btn" href="./demo/">
-        <span class="hero-demo-tag">demo / demo</span>
-        <span>Launch Interactive Cloud Studio &amp; DeX Demo &rarr;</span>
-      </a>
-    </div>
-
-    <form class="notify-form" id="notifyForm">
-      <input type="checkbox" name="botcheck" id="botcheck" style="display: none;" tabindex="-1" autocomplete="off" />
-      <input type="email" name="email" id="emailInput" placeholder="you@domain.com" required />
-      <button type="submit">Notify at Launch</button>
-    </form>
-    <div class="form-note" id="formNote">PinhOS v1.0.0 is out now &bull; Cloud Relay &amp; Studio rolling out next.</div>
-
-    <div class="grid">
-      <div class="card">
-        <div class="card-tag">01 // RUNTIME &amp; HAL</div>
-        <h3>Modular Multi-Target Core</h3>
-        <p>Hardware-watchdog protected runtime with frozen XIP bytecode, clean board abstraction across RP2350, ESP32, and CM5 Linux targets, and atomic SD storage.</p>
+  <main id="main-content">
+    <div class="container">
+      <div class="notice-banner" role="status">
+        <strong>Sandbox site:</strong> Core OS (<span data-bind="versions.releasedLabel">latest release</span>) is open-source on GitHub; the cloud relay, Cloud Studio, Desktop Mode, and PinhDeck hardware are in development or concept stage.
       </div>
-      <div class="card">
-        <div class="card-tag">02 // CLOUD WSS</div>
-        <h3>Zero-Config Relay</h3>
-        <p>Persistent outbound TLS WebSocket bridge with one-time device pairing—access your handheld behind any CGNAT or hotspot.</p>
-      </div>
-      <div class="card">
-        <div class="card-tag">03 // STUDIO &amp; OTA</div>
-        <h3>Browser IDE &amp; Store</h3>
-        <p>Edit scripts, capture live display frames, and deploy signed SHA-256 firmware and custom themes straight from your browser.</p>
-      </div>
-    </div>
 
-    <section class="showcase" aria-label="CM5 Modern UI Screenshots">
-      <div class="showcase-head">
-        <h2 class="showcase-title">CM5 Modern UI</h2>
-        <span class="showcase-tag">ARM64 LINUX // WAYLAND &amp; WEBKITGTK</span>
-      </div>
-      <div class="showcase-grid">
-        <figure class="shot-card">
-          <img src="./assets/cm5-modern-desktop.jpg" alt="PinhOS CM5 Modern UI showing System Card telemetry and App Deck" loading="lazy" />
-          <figcaption class="shot-caption">
-            <strong>System Card &amp; App Deck</strong>
-            <span>CM5 Modern</span>
+      <section class="hero-grid" aria-labelledby="hero-heading">
+        <div>
+          <span class="eyebrow">Core OS <span data-bind="versions.releasedLabel">released</span> &middot; RP2350 &amp; ESP32</span>
+          <h1 id="hero-heading">Modular embedded OS for pocket hardware.</h1>
+          <p class="lead">
+            PinhOS is a MicroPython-based operating system with a frozen-bytecode core, policy-enforced app sandbox, two-stage watchdog supervision, and a local WebPortal IDE—with a cloud relay and multi-window Desktop Mode in development.
+          </p>
+          <div class="btn-row">
+            <a class="btn btn-primary" href="/demo/">Open interactive sandbox demo</a>
+            <a class="btn" href="/platforms/">View supported platforms</a>
+            <a class="btn" href="/pinhdeck/">PinhDeck concept</a>
+          </div>
+          <p style="font-size:13px;color:var(--muted);">
+            Core OS license: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a>.
+          </p>
+        </div>
+
+        <figure class="hero-frame">
+          <div class="hero-frame-bar">
+            <span>pinhos.cloud/demo</span>
+            <span>SANDBOX SIMULATION</span>
+          </div>
+          <img src="/assets/hero-studio.png" width="1280" height="800" alt="PinhOS Cloud Studio sandbox showing the code editor, file explorer, and 320x320 RP2350 handheld display mirror" />
+          <figcaption>
+            Captured from the client-side Cloud Studio sandbox (<a href="/demo/">try with demo / demo</a>).
           </figcaption>
         </figure>
-        <figure class="shot-card">
-          <img src="./assets/cm5-modern-drawer.jpg" alt="PinhOS CM5 Modern UI desktop close-up and App Drawer grid" loading="lazy" />
-          <figcaption class="shot-caption">
-            <strong>Desktop &amp; App Drawer</strong>
-            <span>CM5 Modern</span>
-          </figcaption>
-        </figure>
-      </div>
-    </section>
+      </section>
+
+      <section class="section" aria-labelledby="status-heading">
+        <h2 id="status-heading">Project status</h2>
+        <p>Current implementation status verified directly against the repository. Released firmware: <strong data-bind="versions.releasedLabel">released</strong>; development branch: <strong data-bind="versions.developmentLabel">in development</strong>.</p>
+
+        <div class="grid-2" style="margin-top:20px;">
+          <div>
+            <h3>Platforms</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Platform</th>
+                    <th scope="col">Class</th>
+                    <th scope="col">Status</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><a href="/platforms/#rp2350"><strong>RP2350</strong></a></td>
+                    <td>MCU (MicroPython)</td>
+                    <td><span class="badge badge-available">Available</span></td>
+                  </tr>
+                  <tr>
+                    <td><a href="/platforms/#esp32"><strong>ESP32 (ESP32-S3)</strong></a></td>
+                    <td>MCU (MicroPython)</td>
+                    <td><span class="badge badge-available">Available</span></td>
+                  </tr>
+                  <tr>
+                    <td><a href="/platforms/#cm5"><strong>CM5</strong></a></td>
+                    <td>Linux-class (ARM64)</td>
+                    <td><span class="badge badge-dev">In development</span></td>
+                  </tr>
+                  <tr>
+                    <td><a href="/pinhdeck/"><strong>PinhDeck</strong></a></td>
+                    <td>First-party handheld (ESP32-P4 + C6)</td>
+                    <td><span class="badge badge-concept">Concept</span></td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div>
+            <h3>Features</h3>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Feature</th>
+                    <th scope="col">Status</th>
+                    <th scope="col">Notes</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Core OS</strong></td>
+                    <td><span class="badge badge-available">Available</span></td>
+                    <td>Dual-UI, BusyBox CLI, BLE 5.2 HID, HTTPS + SHA-256 OTA, local LAN WebPortal IDE.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Cloud relay</strong></td>
+                    <td><span class="badge badge-concept">Concept</span></td>
+                    <td>Outbound TLS WebSocket relay planned for <span data-bind="versions.roadmapCloudRelay">future milestone</span>.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Cloud Studio</strong></td>
+                    <td><span class="badge badge-dev">In development</span></td>
+                    <td>Client-side sandbox preview at <a href="/demo/">/demo/</a>; remote relay not yet built.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Desktop Mode</strong></td>
+                    <td><span class="badge badge-dev">In development</span></td>
+                    <td>Multi-window browser workspace simulation at <a href="/demo/">/demo/</a>.</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Pro packs</strong></td>
+                    <td><span class="badge badge-concept">Concept</span></td>
+                    <td>Commercial packaging planned for <span data-bind="versions.roadmapCommercial">future milestone</span>; not yet available.</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="architecture-heading">
+        <h2 id="architecture-heading">Architecture grounded in code</h2>
+        <p>Every technical capability below reflects what is implemented in the current repository.</p>
+        <div class="grid-3" style="margin-top:20px;">
+          <article class="card">
+            <span class="card-kicker">01 / RUNTIME &amp; HAL</span>
+            <h3>Watchdog-protected frozen runtime</h3>
+            <p>Core OS modules run frozen from Flash to preserve SRAM headroom on RP2350 and ESP32-S3. A two-stage soft timer and hardware watchdog (8 s on RP2350) recovers unresponsive apps, paired with pre-allocated streaming buffers and explicit heap reclamation.</p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">02 / APP SANDBOX</span>
+            <h3>Policy-enforced app runner</h3>
+            <p>Apps in <code>apps/*.py</code> are checked before import against a static policy list (blocking direct GPIO, WDT, reset, and shell calls), validated for <code>APP_META</code> schema and minimum SRAM budgets, and cleaned up on exit via handle tracking and module purging.</p>
+          </article>
+          <article class="card">
+            <span class="card-kicker">03 / UPDATES &amp; PORTAL</span>
+            <h3>HTTPS + SHA-256 atomic OTA</h3>
+            <p>Over-the-air updates stream manifests and assets over HTTPS in 1 KB chunks, verify per-file SHA-256 digests, enforce anti-downgrade SemVer checks, and swap files atomically with automatic <code>.bak</code> rollback on failure. See <a href="/security/">Security</a> for details.</p>
+          </article>
+        </div>
+      </section>
+
+      <section id="notify" class="section" aria-labelledby="notify-heading">
+        <h2 id="notify-heading">Notify at launch</h2>
+        <div class="notify-box">
+          <p>Leave your email to receive release announcements when the cloud relay, Cloud Studio, and future hardware milestones become available.</p>
+          <!-- TODO(owner): deploy workers/notify and set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
+          <form class="notify-form" id="notifyForm">
+            <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <label class="sr-only" for="emailInput">Email address</label>
+            <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
+            <button class="btn btn-primary" type="submit">Notify at launch</button>
+          </form>
+          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Your email is never shared with third parties; reply to any announcement email to unsubscribe.</p>
+        </div>
+      </section>
+    </div>
   </main>
 
-  <footer>
-    <span>&copy; 2026 PinhOS &bull; pinhos.cloud</span>
-    <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener">github.com/bpinh0/PinhOS &rarr;</a>
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <strong>PinhOS &middot; pinhos.cloud</strong>
+        <nav aria-label="Footer">
+          <ul class="footer-nav">
+            <li><a href="/">Product</a></li>
+            <li><a href="/demo/">Demo</a></li>
+            <li><a href="/platforms/">Platforms</a></li>
+            <li><a href="/pinhdeck/">PinhDeck</a></li>
+            <li><a href="/roadmap/">Roadmap</a></li>
+            <li><a href="/changelog/">Changelog</a></li>
+            <li><a href="/security/">Security</a></li>
+            <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-legal">
+        <p>Core OS licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a> (<code data-bind="site.licenseSpdx">PolyForm-Noncommercial-1.0.0</code>). See <a href="https://github.com/bpinh0/PinhOS/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>.</p>
+        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
+      </div>
+    </div>
   </footer>
 
+  <script src="/assets/site.js"></script>
   <script>
-    const WEB3FORMS_KEY = '73f91713-d816-492d-8302-457d94c6805d';
+    (function () {
+      const form = document.getElementById("notifyForm");
+      if (!form) return;
+      let notifyEndpoint = "";
+      fetch("/assets/site-data.json")
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (data) {
+          if (data && data.site && data.site.notifyEndpoint) {
+            notifyEndpoint = data.site.notifyEndpoint;
+          }
+        })
+        .catch(function () {});
 
-    document.getElementById('notifyForm').addEventListener('submit', async function (e) {
-      e.preventDefault();
-      if (document.getElementById('botcheck').checked) return;
+      form.addEventListener("submit", async function (e) {
+        e.preventDefault();
+        const botVal = (document.getElementById("botcheck").value || "").trim();
+        const btn = form.querySelector("button[type='submit']");
+        const note = document.getElementById("formNote");
+        const email = document.getElementById("emailInput").value.trim();
 
-      const btn = this.querySelector('button');
-      const note = document.getElementById('formNote');
-      const email = document.getElementById('emailInput').value.trim();
-
-      btn.disabled = true;
-      btn.textContent = 'Saving...';
-
-      try {
-        const res = await fetch('https://api.web3forms.com/submit', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            access_key: WEB3FORMS_KEY,
-            subject: 'New PinhOS Cloud Waitlist Signup',
-            from_name: 'PinhOS Landing Page',
-            email: email
-          })
-        });
-        const data = await res.json();
-
-        if (res.ok && data.success) {
-          note.style.color = '#10B981';
-          note.textContent = 'Registered ' + email + ' — watch github.com/bpinh0/PinhOS for Cloud Studio release notes.';
-          this.reset();
-        } else {
-          note.style.color = '#EF4444';
-          note.textContent = data.message || 'Could not register email. Please try again.';
+        if (!notifyEndpoint) {
+          note.style.color = "var(--danger)";
+          note.textContent = "Notification endpoint is not configured yet.";
+          return;
         }
-      } catch {
-        note.style.color = '#EF4444';
-        note.textContent = 'Network error. Please try again.';
-      } finally {
-        btn.disabled = false;
-        btn.textContent = 'Notify at Launch';
-      }
-    });
+
+        btn.disabled = true;
+        btn.textContent = "Saving...";
+        try {
+          const res = await fetch(notifyEndpoint, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify({ email: email, botcheck: botVal })
+          });
+          const data = await res.json().catch(function () { return {}; });
+          if (res.ok && data.ok) {
+            note.style.color = "var(--ok)";
+            note.textContent = "Registered " + email + ". Stored until launch announcement or unsubscribe.";
+            form.reset();
+          } else {
+            note.style.color = "var(--danger)";
+            note.textContent = data.error || "Could not register email. Please try again.";
+          }
+        } catch (err) {
+          note.style.color = "var(--danger)";
+          note.textContent = "Notification worker is not deployed yet (sandbox mode).";
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Notify at launch";
+        }
+      });
+    })();
   </script>
 </body>
 </html>

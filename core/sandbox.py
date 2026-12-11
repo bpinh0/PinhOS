@@ -85,6 +85,13 @@ def is_app_target_compatible(meta, board_id="picocalc", is_linux=False):
     bid = str(board_id or "").strip().lower()
     if bid and bid in norm:
         return True
+    try:
+        from boards import resolve_board_id
+        canon_bid = resolve_board_id(bid) if bid else ""
+        if canon_bid and any(resolve_board_id(t) == canon_bid for t in norm):
+            return True
+    except Exception:
+        pass
     if is_linux and "linux" in norm:
         return True
     if (not is_linux) and "mcu" in norm:

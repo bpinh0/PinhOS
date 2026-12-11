@@ -52,6 +52,9 @@ __all__ = [
     "rgb565",
     "rgb565_swap",
     "DEFAULT_BOARD_PROFILE",
+    "BOARD_ALIASES",
+    "PUBLIC_BOARD_IDS",
+    "resolve_board_id",
     "detect_board_profile",
     "create_board",
     "get_board",
@@ -59,6 +62,38 @@ __all__ = [
 
 DEFAULT_BOARD_PROFILE = "picocalc"
 _active_board = None
+
+# Compatibility-safe alias map: public platform IDs -> legacy board module keys.
+# Every legacy ID remains accepted everywhere.
+BOARD_ALIASES = {
+    "rp2350-320x320": "picocalc",
+    "rp2350": "picocalc",
+    "picocalc": "picocalc",
+    "esp32s3-240x135": "cardputer_adv",
+    "esp32s3": "cardputer_adv",
+    "cardputer_adv": "cardputer_adv",
+    "cardputer": "cardputer_adv",
+    "m5_cardputer_adv": "cardputer_adv",
+    "cm5-handheld": "uconsole",
+    "cm5": "uconsole",
+    "uconsole": "uconsole",
+    "uconsole_cm5": "uconsole",
+    "clockworkpi_uconsole": "uconsole",
+}
+
+PUBLIC_BOARD_IDS = {
+    "picocalc": "rp2350-320x320",
+    "cardputer_adv": "esp32s3-240x135",
+    "uconsole": "cm5-handheld",
+}
+
+
+def resolve_board_id(profile):
+    """Resolve a public or legacy board ID to its canonical internal board key."""
+    key = str(profile or DEFAULT_BOARD_PROFILE).strip().lower()
+    if not key:
+        return DEFAULT_BOARD_PROFILE
+    return BOARD_ALIASES.get(key, key)
 
 
 def _is_uconsole_linux_host():
@@ -85,7 +120,7 @@ def detect_board_profile():
         try:
             env_b = (os.getenv("PINHOS_BOARD") or "").strip().lower()
             if env_b:
-                return env_b
+                return resolve_board_id(env_b)
         except Exception:
             pass
     try:
@@ -99,15 +134,15 @@ def detect_board_profile():
 
 
 def create_board(profile=None, config=None):
-    """Instantiate a board driver by profile name ('picocalc' default)."""
+    """Instantiate a board driver by public or legacy profile name ('picocalc' default)."""
     cfg = config if isinstance(config, dict) else {}
-    chosen = (profile or cfg.get("board") or DEFAULT_BOARD_PROFILE).strip().lower()
+    chosen = resolve_board_id(profile or cfg.get("board") or DEFAULT_BOARD_PROFILE)
 
-    if chosen in ("uconsole", "uconsole_cm5", "clockworkpi_uconsole", "cm5"):
+    if chosen == "uconsole":
         from boards.uconsole import UConsoleBoard
         return UConsoleBoard(cfg)
 
-    if chosen in ("cardputer_adv", "cardputer", "m5_cardputer_adv"):
+    if chosen == "cardputer_adv":
         from boards.cardputer_adv import CardputerAdvBoard
         return CardputerAdvBoard(cfg)
 

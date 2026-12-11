@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Security — PinhOS</title>
+  <meta name="description" content="Security architecture of PinhOS: local WebPortal authentication, policy-enforced app sandbox, HTTPS + SHA-256 OTA verification, planned cloud relay properties, and vulnerability reporting." />
+  <link rel="canonical" href="https://pinhos.cloud/security/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pinhos.cloud/security/" />
+  <meta property="og:title" content="Security — PinhOS" />
+  <meta property="og:description" content="Factual security documentation for PinhOS: implemented controls today and planned cloud relay design." />
+  <meta property="og:image" content="https://pinhos.cloud/assets/og-card.png" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body data-site-data="/assets/site-data.json">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
+            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
+          </svg>
+        </span>
+        <span>PinhOS</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul id="nav-links" class="nav-links">
+          <li><a href="/">Product</a></li>
+          <li><a href="/demo/">Demo</a></li>
+          <li><a href="/platforms/">Platforms</a></li>
+          <li><a href="/pinhdeck/">PinhDeck</a></li>
+          <li><a href="/roadmap/">Roadmap</a></li>
+          <li><a href="/security/" aria-current="page">Security</a></li>
+          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
+        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <span class="eyebrow">Security documentation</span>
+      <h1>Security architecture and reporting</h1>
+      <p class="lead">
+        This page distinguishes controls implemented in the current repository from security properties planned for the future cloud relay and licensing architecture.
+      </p>
+
+      <section class="section-first" aria-labelledby="implemented-heading">
+        <h2 id="implemented-heading">Implemented today (Core OS)</h2>
+        <div class="grid-2" style="margin-top:16px;">
+          <article class="card">
+            <span class="card-kicker">LOCAL WEBPORTAL (web/server.py)</span>
+            <h3>LAN token authentication and lockout</h3>
+            <ul class="clean-list">
+              <li>Generates an 8-byte (16-hex-character) random session token via <code>os.urandom(8)</code> and fails closed if entropy is unavailable.</li>
+              <li>Validates <code>X-PinhOS-Token</code> with a constant-time comparison helper (<code>_const_eq</code>).</li>
+              <li>Locks out authentication for 30 seconds (<code>429 Too Many Requests</code>) after 5 consecutive failures.</li>
+              <li>Enforces a strict read denylist (<code>wifi.json</code>, <code>ble.json</code>, <code>boot_state.json</code>, <code>rtc_state.json</code>, <code>logs/breadcrumb.json</code>, <code>.swap/</code>) and write allowlist (<code>apps/</code>, <code>tools/</code>, <code>themes/</code>, <code>fonts/</code>, <code>banners/</code>, <code>notes.txt</code>, <code>config.json</code>), plus root path-traversal checks.</li>
+            </ul>
+            <p style="font-size:13px;color:var(--muted);">Note: The on-device LAN WebPortal serves plain HTTP on the local network; use it only on trusted networks.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">OTA UPDATES (core/ota.py)</span>
+            <h3>HTTPS transport and SHA-256 verification</h3>
+            <ul class="clean-list">
+              <li>Rejects non-HTTPS URLs (<code>_parse_https_url</code>) and streams manifests and files in 1 KB chunks.</li>
+              <li>Verifies every downloaded file against its expected SHA-256 digest in <code>release_manifest.json</code> before staging.</li>
+              <li>Enforces channel-aware anti-downgrade SemVer checks and path-traversal validation (<code>_safe_rel_path</code>).</li>
+              <li>Applies updates via atomic <code>.tmp</code> / <code>.bak</code> swaps with automatic rollback if any file fails.</li>
+            </ul>
+            <p style="font-size:13px;color:var(--muted);">Limitation: Manifest integrity currently relies on GitHub HTTPS transport and SHA-256 digests; asymmetric manifest signing (such as Ed25519) is not yet implemented.</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">APP RUNNER (core/sandbox.py)</span>
+            <h3>Policy-enforced software sandbox</h3>
+            <ul class="clean-list">
+              <li>Scans app source statically before compile/import to block OS-breaking APIs (<code>machine.Pin</code>, <code>machine.WDT</code>, <code>machine.reset</code>, <code>os.dupterm</code>, <code>shell=True</code>).</li>
+              <li>Enforces <code>APP_META</code> schema, <code>min_sram</code> / <code>min_block</code> gates, and SDK version compatibility.</li>
+              <li>Tracks file and socket handles, purges imported app modules, restores HAL state, and runs garbage collection on exit.</li>
+            </ul>
+            <p style="font-size:13px;color:var(--muted);">Limitation: This is a software policy sandbox in MicroPython, not hardware memory isolation (no MPU or TrustZone boundary).</p>
+          </article>
+
+          <article class="card">
+            <span class="card-kicker">BLUETOOTH HID (net/ble.py)</span>
+            <h3>BLE 5.2 HID pairing</h3>
+            <ul class="clean-list">
+              <li>Uses BTstack SMP Just-Works pairing and link encryption for HID-over-GATT (<code>0x1812</code>) peripherals.</li>
+              <li>Stores bonding metadata atomically in <code>/sd/pinhos/ble.json</code>, which is blocked from WebPortal reads.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="planned-heading">
+        <h2 id="planned-heading">Planned cloud relay and licensing (not yet implemented)</h2>
+        <p>The items below describe the target design for the <span data-bind="versions.roadmapCloudRelay">planned</span> cloud relay and <span data-bind="versions.roadmapCommercial">planned</span> commercial packaging. None of these server-side components are shipped in the repository yet.</p>
+
+        <div class="table-wrap" style="margin-top:16px;">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Area</th>
+                <th scope="col">Current status</th>
+                <th scope="col">Target design &amp; caveats</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Relay architecture &amp; traffic visibility</strong></td>
+                <td><span class="badge badge-concept">Concept</span></td>
+                <td>Planned outbound TLS WebSocket from handheld to Cloudflare Workers + Durable Objects. Unless end-to-end payload encryption is added, the relay terminates TLS and can observe frame metadata and RPC payloads in transit.</td>
+              </tr>
+              <tr>
+                <td><strong>Device pairing flow</strong></td>
+                <td><span class="badge badge-concept">Concept</span></td>
+                <td>Not yet implemented in code. Target flow uses a one-time short pairing code generated on-device; code length, expiry TTL, and rate limiting are not yet implemented and must be enforced before launch.</td>
+              </tr>
+              <tr>
+                <td><strong>Device key storage &amp; rotation</strong></td>
+                <td><span class="badge badge-concept">Concept</span></td>
+                <td>Not yet implemented in code. The demo simulates a <code>device_key.json</code> credential stored on SD with manual rotation.</td>
+              </tr>
+              <tr>
+                <td><strong>License signature verification</strong></td>
+                <td><span class="badge badge-concept">Concept</span></td>
+                <td>Not yet implemented in code. Planned for hardware-bound entitlements in a future release.</td>
+              </tr>
+              <tr>
+                <td><strong>Offline grace behaviour</strong></td>
+                <td><span class="badge badge-available">Core OS works offline</span></td>
+                <td>Core OS, local apps, BusyBox CLI, and the LAN WebPortal operate fully offline. Cloud entitlement offline grace rules are not yet implemented.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="reporting-heading">
+        <h2 id="reporting-heading">Reporting a vulnerability</h2>
+        <div class="card">
+          <p>Please <strong>do not</strong> open a public GitHub issue for security vulnerabilities (including WebPortal authentication bypasses, sandbox escapes, OTA verification flaws, or credential exposure).</p>
+          <p>Report vulnerabilities privately using <a href="https://github.com/bpinh0/PinhOS/security/advisories/new" target="_blank" rel="noopener noreferrer">GitHub Security Advisories</a> on the <code>bpinh0/PinhOS</code> repository, as documented in <a href="https://github.com/bpinh0/PinhOS/blob/main/SECURITY.md" target="_blank" rel="noopener noreferrer">SECURITY.md</a>.</p>
+          <!-- TODO(owner): add a direct security contact email address and PGP key fingerprint if desired -->
+          <p>Include a description of the vulnerability and its impact, steps to reproduce (with the PinhOS version and build from <code>version.json</code>), and any suggested mitigation.</p>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <strong>PinhOS &middot; pinhos.cloud</strong>
+        <nav aria-label="Footer">
+          <ul class="footer-nav">
+            <li><a href="/">Product</a></li>
+            <li><a href="/demo/">Demo</a></li>
+            <li><a href="/platforms/">Platforms</a></li>
+            <li><a href="/pinhdeck/">PinhDeck</a></li>
+            <li><a href="/roadmap/">Roadmap</a></li>
+            <li><a href="/changelog/">Changelog</a></li>
+            <li><a href="/security/">Security</a></li>
+            <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-legal">
+        <p>Core OS licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a> (<code data-bind="site.licenseSpdx">PolyForm-Noncommercial-1.0.0</code>).</p>
+        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/site.js"></script>
+</body>
+</html>
