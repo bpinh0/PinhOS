@@ -119,6 +119,14 @@ module part_bezel() {
 module part_shell() {
     shell_h = body_h - bezel_t;
     z0 = -body_h / 2;
+    boss_pts = [
+        [-body_w / 2 + 6.5, -body_l / 2 + 6.5],
+        [ body_w / 2 - 6.5, -body_l / 2 + 6.5],
+        [-body_w / 2 + 6.5,  body_l / 2 - 6.5],
+        [ body_w / 2 - 6.5,  body_l / 2 - 6.5],
+        [-34.0, -2.0],
+        [ 34.0, -2.0]
+    ];
     color([0.14, 0.16, 0.20])
     difference() {
         union() {
@@ -133,14 +141,6 @@ module part_shell() {
             }
 
             // Six M2.5 heat-set bosses (4 bezel-to-shell corners + 2 PCB posts)
-            boss_pts = [
-                [-body_w / 2 + 6.5, -body_l / 2 + 6.5],
-                [ body_w / 2 - 6.5, -body_l / 2 + 6.5],
-                [-body_w / 2 + 6.5,  body_l / 2 - 6.5],
-                [ body_w / 2 - 6.5,  body_l / 2 - 6.5],
-                [-34.0, -2.0],
-                [ 34.0, -2.0]
-            ];
             for (pt = boss_pts) {
                 translate([pt[0], pt[1], z0 + wall_t])
                     cylinder(d = boss_od, h = shell_h - wall_t);
@@ -153,14 +153,6 @@ module part_shell() {
         }
 
         // Drill M2.5 heat-set insert bores from top (+Z) of each boss
-        boss_pts = [
-            [-body_w / 2 + 6.5, -body_l / 2 + 6.5],
-            [ body_w / 2 - 6.5, -body_l / 2 + 6.5],
-            [-body_w / 2 + 6.5,  body_l / 2 - 6.5],
-            [ body_w / 2 - 6.5,  body_l / 2 - 6.5],
-            [-34.0, -2.0],
-            [ 34.0, -2.0]
-        ];
         for (pt = boss_pts) {
             translate([pt[0], pt[1], z0 + shell_h - boss_depth])
                 cylinder(d = boss_id, h = boss_depth + 1.0);
