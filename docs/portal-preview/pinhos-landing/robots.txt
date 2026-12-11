@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://pinhos.cloud/sitemap.xml

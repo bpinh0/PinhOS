@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Changelog — PinhOS</title>
+  <meta name="description" content="Release history and git tag changelog for PinhOS." />
+  <link rel="canonical" href="https://pinhos.cloud/changelog/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body data-site-data="/assets/site-data.json">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
+            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
+          </svg>
+        </span>
+        <span>PinhOS</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul id="nav-links" class="nav-links">
+          <li><a href="/">Product</a></li>
+          <li><a href="/demo/">Demo</a></li>
+          <li><a href="/platforms/">Platforms</a></li>
+          <li><a href="/pinhdeck/">PinhDeck</a></li>
+          <li><a href="/roadmap/">Roadmap</a></li>
+          <li><a href="/security/">Security</a></li>
+          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
+        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <span class="eyebrow">Release history</span>
+      <h1>Changelog</h1>
+      <p class="lead">Derived directly from git tags and repository manifests on <a href="https://github.com/bpinh0/PinhOS/releases" target="_blank" rel="noopener noreferrer">github.com/bpinh0/PinhOS</a>.</p>
+      <div id="changelog-list" style="display:flex;flex-direction:column;gap:16px;margin-top:24px;">
+        <p style="color:var(--muted);">Loading release history from <code>/assets/site-data.json</code>...</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <strong>PinhOS &middot; pinhos.cloud</strong>
+        <nav aria-label="Footer">
+          <ul class="footer-nav">
+            <li><a href="/">Product</a></li>
+            <li><a href="/demo/">Demo</a></li>
+            <li><a href="/platforms/">Platforms</a></li>
+            <li><a href="/pinhdeck/">PinhDeck</a></li>
+            <li><a href="/roadmap/">Roadmap</a></li>
+            <li><a href="/changelog/" aria-current="page">Changelog</a></li>
+            <li><a href="/security/">Security</a></li>
+            <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-legal">
+        <p>Core OS licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a>.</p>
+        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/site.js"></script>
+  <script>
+    fetch("/assets/site-data.json")
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        const container = document.getElementById("changelog-list");
+        container.innerHTML = "";
+        (data.changelog || []).forEach(function (entry) {
+          const card = document.createElement("article");
+          card.className = "card";
+          const cls = entry.status === "Available" ? "badge-available" : (entry.status === "In development" ? "badge-dev" : "badge-concept");
+          const listItems = (entry.items || []).map(function (it) { return "<li>" + it + "</li>"; }).join("");
+          card.innerHTML =
+            '<div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px;">' +
+              '<h2 style="margin:0;font-size:18px;">' + entry.tag + '</h2>' +
+              '<div style="display:flex;align-items:center;gap:8px;">' +
+                '<span style="font-family:var(--mono);font-size:12px;color:var(--muted);">' + entry.date + '</span>' +
+                '<span class="badge ' + cls + '">' + entry.status + '</span>' +
+              '</div>' +
+            '</div>' +
+            '<ul class="clean-list" style="margin-bottom:0;">' + listItems + '</ul>';
+          container.appendChild(card);
+        });
+      });
+  </script>
+</body>
+</html>

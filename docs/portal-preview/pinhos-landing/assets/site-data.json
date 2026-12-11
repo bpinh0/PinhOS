@@ -84,5 +84,81 @@
       "status": "Concept",
       "notes": "Planned commercial packaging and encrypted field packs (roadmap target v1.2.0 / v1.3.0)."
     }
+  ],
+  "changelog": [
+    {
+      "tag": "v1.1.0 (in development)",
+      "date": "2026-12-04 (development branch)",
+      "status": "In development",
+      "items": [
+        "CM5 ARM64 Linux HAL and frameless Wayland (labwc) + WebKitGTK shell on the development branch.",
+        "Unified version parity across RP2350, ESP32-S3, and CM5 targets.",
+        "Per-platform release notes shown during OTA update checks."
+      ]
+    },
+    {
+      "tag": "v1.0.0",
+      "date": "2026-12-03",
+      "status": "Available",
+      "items": [
+        "First general availability tag for RP2350 (320x320) and ESP32-S3 (240x135) handheld targets.",
+        "Frozen-core Flash firmware, Dual-UI (GUI/TUI), Theme Schema v2, and Dedicated GitHub Sync & Package Browser.",
+        "BLE 5.2 HID host (BTstack SMP pairing/bonding), SoftAP captive setup + QR, Blank-SD network installer, HTTPS + SHA-256 atomic OTA, and hardened local WebPortal IDE."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.6",
+      "date": "2026-12-02",
+      "status": "Pre-release tag",
+      "items": [
+        "BLE 5.2 HID central host, BTstack SMP Just-Works pairing/bonding, and HID input multiplexer."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.2.0",
+      "date": "2026-12-02",
+      "status": "Pre-release tag",
+      "items": [
+        "HTTPS + SHA-256 atomic OTA updates, Menu Search (/), Quick Settings overlay (Ctrl+S), and frozen-core UF2 boot polish."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.5.1.2",
+      "date": "2026-11-27",
+      "status": "Pre-release tag",
+      "items": [
+        "SoftAP captive setup portal with QR code and SRAM reclamation hardening."
+      ]
+    },
+    {
+      "tag": "v1.0.0-alpha.1 to alpha.4.4",
+      "date": "2026-11",
+      "status": "Pre-release tags",
+      "items": [
+        "Initial kernel, two-stage watchdog, policy-enforced app sandbox, Dual-UI engine, BusyBox field toolkit, and local LAN WebPortal IDE."
+      ]
+    }
+  ],
+  "roadmap": [
+    {
+      "milestone": "v1.0.0 — Foundation & Daily Driver",
+      "status": "Available",
+      "summary": "Dual-board HAL (RP2350 + ESP32-S3), frozen-core Flash firmware, two-stage watchdog, policy-enforced sandbox, Dual-UI + Theme Schema v2, BusyBox CLI, local WebPortal IDE, SoftAP + QR, Blank-SD installer, HTTPS + SHA-256 atomic OTA, GitHub Sync browser, and BLE 5.2 HID host."
+    },
+    {
+      "milestone": "v1.1.0 — CM5 Linux Target & Native Performance",
+      "status": "In development",
+      "summary": "CM5 ARM64 Linux HAL and Wayland/WebKitGTK shell (on development branch), multi-UF2 SD chainloader, and dynamic native C .mpy modules."
+    },
+    {
+      "milestone": "v1.2.0 — Commercial Packaging",
+      "status": "Concept",
+      "summary": "Hardware-bound licensing, cryptographic manifest signing (Ed25519), and optional Pro Field Packs."
+    },
+    {
+      "milestone": "v1.3.0 — Cloud Relay & Desktop Mode",
+      "status": "Concept",
+      "summary": "Outbound TLS WebSocket cloud relay (Cloudflare Workers + Durable Objects), one-time device pairing with expiry and rate limiting, remote Cloud Studio IDE, and multi-window Desktop Mode."
+    }
   ]
 }

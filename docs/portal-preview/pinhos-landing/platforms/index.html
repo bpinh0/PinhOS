@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Platforms — PinhOS</title>
+  <meta name="description" content="Hardware platform support for PinhOS: RP2350, ESP32 (ESP32-S3), CM5, and PinhDeck concept hardware, including requirements, flashing steps, and known limitations." />
+  <link rel="canonical" href="https://pinhos.cloud/platforms/" />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://pinhos.cloud/platforms/" />
+  <meta property="og:title" content="Platforms — PinhOS" />
+  <meta property="og:description" content="Status, requirements, flashing steps, and known limitations for RP2350, ESP32, CM5, and PinhDeck." />
+  <meta property="og:image" content="https://pinhos.cloud/assets/og-card.png" />
+  <link rel="stylesheet" href="/assets/site.css" />
+</head>
+<body data-site-data="/assets/site-data.json">
+  <a class="skip-link" href="#main-content">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark" aria-hidden="true">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
+            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
+          </svg>
+        </span>
+        <span>PinhOS</span>
+      </a>
+      <nav aria-label="Primary">
+        <ul id="nav-links" class="nav-links">
+          <li><a href="/">Product</a></li>
+          <li><a href="/demo/">Demo</a></li>
+          <li><a href="/platforms/" aria-current="page">Platforms</a></li>
+          <li><a href="/pinhdeck/">PinhDeck</a></li>
+          <li><a href="/roadmap/">Roadmap</a></li>
+          <li><a href="/security/">Security</a></li>
+          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        </ul>
+      </nav>
+      <div class="nav-actions">
+        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
+        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content">
+    <div class="container">
+      <span class="eyebrow">Hardware targets</span>
+      <h1>Supported and planned platforms</h1>
+      <p class="lead">
+        PinhOS separates hardware drivers behind a board abstraction layer (<code>boards/</code>). Below is the verified status, flashing workflow, and current limitations for each platform.
+      </p>
+
+      <div class="table-wrap" style="margin-top:24px;">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Platform</th>
+              <th scope="col">Status</th>
+              <th scope="col">Reference board / silicon</th>
+              <th scope="col">Display</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="#rp2350"><strong>RP2350</strong></a></td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>RP2350A (Pico 2 W reference module, 520 KB SRAM, CYW43439)</td>
+              <td>320&times;320 SPI IPS (16-color LUT)</td>
+            </tr>
+            <tr>
+              <td><a href="#esp32"><strong>ESP32</strong></a></td>
+              <td><span class="badge badge-available">Available</span></td>
+              <td>ESP32-S3 (8 MB Flash, Wi-Fi 4 + BLE 5.0)</td>
+              <td>240&times;135 ST7789V2 SPI IPS</td>
+            </tr>
+            <tr>
+              <td><a href="#cm5"><strong>CM5</strong></a></td>
+              <td><span class="badge badge-dev">In development</span></td>
+              <td>Raspberry Pi Compute Module 5 (ARM64 Linux)</td>
+              <td>1280&times;720 IPS (Wayland / WebKitGTK)</td>
+            </tr>
+            <tr>
+              <td><a href="#pinhdeck"><strong>PinhDeck</strong></a></td>
+              <td><span class="badge badge-concept">Concept</span></td>
+              <td>ESP32-P4 + ESP32-C6 (target spec)</td>
+              <td>4.0-inch 320&times;320 IPS</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <section id="rp2350" class="section" aria-labelledby="rp2350-h">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 id="rp2350-h" style="margin:0;">RP2350 handheld</h2>
+          <span class="badge badge-available">Available</span>
+        </div>
+        <p><strong>What works today:</strong> Frozen-core MicroPython OS running from Flash (~330 KB+ free SRAM, 96 KB contiguous block), Dual-UI (GUI/TUI), 5 JSON themes, BusyBox CLI, UART1 serial console, BLE 5.2 HID host (BTstack SMP pairing/bonding), SoftAP captive setup + QR, Blank-SD network installer, HTTPS + SHA-256 atomic OTA, GitHub Sync package browser, local LAN WebPortal IDE, and DMA/Viper WAV audio.</p>
+        <p><strong>Requirements:</strong> RP2350 handheld with wireless (Pico 2 W reference module), 320&times;320 SPI display, I2C QWERTY keypad, and FAT32 microSD card.</p>
+        <p><strong>Flashing &amp; setup (from README):</strong></p>
+        <ol class="clean-list" style="padding-left:20px;color:var(--text-secondary);">
+          <li>Hold <strong>BOOTSEL</strong>, connect USB, and copy the RP2350 frozen-core <code>.uf2</code> from <a href="https://github.com/bpinh0/PinhOS/releases" target="_blank" rel="noopener noreferrer">GitHub Releases</a> (or build from source via <code>bash firmware/build_uf2.sh</code>) to the <code>RP2350</code> mass-storage drive.</li>
+          <li>Insert a blank FAT32 microSD card and boot. On a blank SD card, PinhOS launches the built-in SoftAP setup portal (<code>PinhOS-Setup</code>) with an on-screen QR code to enter Wi-Fi credentials and download OS assets from GitHub.</li>
+          <li>For LAN WebPortal access, enable the server with <code>Shift+F6</code> and open the displayed URL containing the one-time 16-hex token.</li>
+        </ol>
+        <p><strong>Known limitations:</strong> MicroPython garbage collection pauses occur during heavy allocation; TLS operations require pausing the local WebPortal and reclaiming transient heap via <code>MemGuard</code>; cloud relay pairing is not yet implemented.</p>
+      </section>
+
+      <section id="esp32" class="section" aria-labelledby="esp32-h">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 id="esp32-h" style="margin:0;">ESP32 handheld (ESP32-S3)</h2>
+          <span class="badge badge-available">Available</span>
+        </div>
+        <p><strong>What works today:</strong> Frozen-core ESP32-S3 firmware with responsive 240&times;135 compact Dual-UI, TCA8418 I2C keyboard mapping (<code>Fn+1..5</code> for <code>F1..F5</code>, <code>Fn+BACKSPACE</code> for <code>ESC</code>), Blank-SD network installer, GitHub Sync package browser, HTTPS + SHA-256 OTA, and local LAN WebPortal IDE.</p>
+        <p><strong>Requirements:</strong> ESP32-S3 handheld with 8 MB Flash, 240&times;135 ST7789V2 SPI display, I2C keyboard, and FAT32 microSD card.</p>
+        <p><strong>Flashing &amp; setup (from README):</strong></p>
+        <pre><code>esptool.py --chip esp32s3 -b 460800 --before default_reset --after hard_reset \
+  write_flash --flash_mode dio --flash_size 8MB --flash_freq 80m 0x0 &lt;esp32s3-image&gt;.bin</code></pre>
+        <p>Build from source in Linux/WSL2 with <code>bash firmware/build_esp32s3.sh</code>. Insert a blank FAT32 microSD card on first boot to run the SoftAP network installer.</p>
+        <p><strong>Known limitations:</strong> Compact 240&times;135 viewport reduces simultaneous telemetry density; ESP32-P4 and ESP32-C6 targets are not yet implemented in firmware.</p>
+      </section>
+
+      <section id="cm5" class="section" aria-labelledby="cm5-h">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 id="cm5-h" style="margin:0;">CM5 (Raspberry Pi Compute Module 5)</h2>
+          <span class="badge badge-dev">In development</span>
+        </div>
+        <p><strong>What works today (development branch <span data-bind="versions.developmentLabel">in development</span>):</strong> Linux HAL targeting ARM64 CM5 with 1280&times;720 display support, MicroPython unix-port integration, frameless Wayland (<code>labwc</code>) + WebKitGTK shell (<code>linux/modern_shell/</code>), FHS layout helper (<code>linux/fhs.py</code>), and Linux image builder scripts.</p>
+        <p><strong>Requirements:</strong> Raspberry Pi Compute Module 5 handheld running ARM64 Linux with DRM/Wayland graphics and microSD/eMMC storage.</p>
+        <p><strong>Known limitations:</strong> Implemented on the development branch and not yet published as a tagged stable release. MCU hardware watchdog APIs are intentionally bypassed on Linux hosts.</p>
+      </section>
+
+      <section id="pinhdeck" class="section" aria-labelledby="pinhdeck-h">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;">
+          <h2 id="pinhdeck-h" style="margin:0;">PinhDeck</h2>
+          <span class="badge badge-concept">Concept</span>
+        </div>
+        <p>PinhDeck is the planned first-party PinhOS handheld built around ESP32-P4 + ESP32-C6 with a 4.0-inch 320&times;320 IPS display and a flush 62 &times; 72 mm hot-swappable rear expansion bay. No firmware or hardware is available yet.</p>
+        <p><a class="btn" href="/pinhdeck/">Read the PinhDeck target specification</a></p>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-top">
+        <strong>PinhOS &middot; pinhos.cloud</strong>
+        <nav aria-label="Footer">
+          <ul class="footer-nav">
+            <li><a href="/">Product</a></li>
+            <li><a href="/demo/">Demo</a></li>
+            <li><a href="/platforms/">Platforms</a></li>
+            <li><a href="/pinhdeck/">PinhDeck</a></li>
+            <li><a href="/roadmap/">Roadmap</a></li>
+            <li><a href="/changelog/">Changelog</a></li>
+            <li><a href="/security/">Security</a></li>
+            <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+          </ul>
+        </nav>
+      </div>
+      <div class="footer-legal">
+        <p>Core OS licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a> (<code data-bind="site.licenseSpdx">PolyForm-Noncommercial-1.0.0</code>).</p>
+        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
+      </div>
+    </div>
+  </footer>
+
+  <script src="/assets/site.js"></script>
+</body>
+</html>
