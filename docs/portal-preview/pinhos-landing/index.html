@@ -87,18 +87,22 @@
         </figure>
       </section>
 
-      <section id="notify" class="section" aria-labelledby="notify-heading" style="text-align:center;">
-        <h2 id="notify-heading">Notify at launch</h2>
-        <div class="notify-box" style="margin:14px auto 0;text-align:left;">
-          <p>Leave your email to receive release announcements when the cloud relay, Cloud Studio, and future hardware milestones become available.</p>
-          <!-- TODO(owner): set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
-          <form class="notify-form" id="notifyForm">
-            <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
-            <label class="sr-only" for="emailInput">Email address</label>
-            <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
-            <button class="btn btn-primary" type="submit">Notify at launch</button>
-          </form>
-          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Your email is never shared with third parties; reply to any announcement email to unsubscribe.</p>
+      <section id="notify" class="notify-section" aria-labelledby="notify-heading">
+        <div class="notify-box">
+          <div class="notify-top">
+            <div class="notify-copy">
+              <h2 id="notify-heading">Notify at launch</h2>
+              <p>Get release announcements for the cloud relay, Cloud Studio, and future hardware milestones.</p>
+            </div>
+            <!-- TODO(owner): set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
+            <form class="notify-form" id="notifyForm">
+              <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
+              <label class="sr-only" for="emailInput">Email address</label>
+              <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
+              <button class="btn btn-primary" type="submit">Notify at launch</button>
+            </form>
+          </div>
+          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Never shared with third parties; reply to any announcement email to unsubscribe.</p>
         </div>
       </section>
 
