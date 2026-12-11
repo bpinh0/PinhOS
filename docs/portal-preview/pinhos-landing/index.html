@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PinhOS — Embedded Operating System &amp; Cloud Studio for RP2350</title>
+  <meta name="description" content="Deterministic MicroPython OS, hardware-isolated sandbox, and zero-port-forward Cloud WSS IDE for RP2350 / Pico 2 W handhelds and custom hardware." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 28 28'%3E%3Crect width='28' height='28' rx='7' fill='%23F59E0B'/%3E%3Cpath d='M14 5L8.5 12.5H11.5L7.5 18.5H12.5V23H15.5V18.5H20.5L16.5 12.5H19.5L14 5Z' fill='%23090A0D'/%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090A0D;
+      --surface: #111318;
+      --surface-alt: #181B22;
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text: #F4F5F7;
+      --muted: #8E95A5;
+      --amber: #F59E0B;
+      --amber-dim: rgba(245, 158, 11, 0.12);
+      --emerald: #10B981;
+      --emerald-dim: rgba(16, 185, 129, 0.12);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      min-height: 100vh;
+      background-color: var(--bg);
+      background-image:
+        radial-gradient(ellipse 80% 50% at 50% -15%, rgba(245, 158, 11, 0.11), transparent),
+        linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+      background-size: 100% 100%, 48px 48px, 48px 48px;
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    header {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 28px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 600;
+      font-size: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      background: linear-gradient(135deg, #F59E0B 0%, #D97706 100%);
+      color: #090A0D;
+      display: grid;
+      place-items: center;
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.35), 0 4px 12px rgba(245, 158, 11, 0.2);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .demo-nav-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--amber);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 600;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    .demo-nav-btn:hover {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: var(--amber);
+    }
+
+    .hero-demo-row {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 24px;
+    }
+
+    .hero-demo-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 20px;
+      border-radius: 9px;
+      background: var(--surface-alt);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--text);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 600;
+      transition: border-color 0.15s, background 0.15s, transform 0.15s;
+    }
+
+    .hero-demo-btn:hover {
+      border-color: var(--amber);
+      background: rgba(245, 158, 11, 0.1);
+      transform: translateY(-1px);
+    }
+
+    .hero-demo-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--emerald-dim);
+      color: var(--emerald);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--emerald);
+      box-shadow: 0 0 10px var(--emerald);
+    }
+
+    main {
+      max-width: 780px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 40px 24px 64px;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 12px;
+      border-radius: 6px;
+      background: var(--amber-dim);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      color: var(--amber);
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 500;
+      margin-bottom: 24px;
+    }
+
+    h1 {
+      font-size: clamp(34px, 6vw, 54px);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      line-height: 1.08;
+      margin-bottom: 20px;
+    }
+
+    h1 span {
+      color: var(--amber);
+    }
+
+    .lead {
+      max-width: 580px;
+      margin: 0 auto 36px;
+      font-size: 17px;
+      line-height: 1.6;
+      color: var(--muted);
+    }
+
+    .notify-form {
+      display: flex;
+      gap: 10px;
+      max-width: 440px;
+      margin: 0 auto 14px;
+    }
+
+    .notify-form input[type="email"] {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.15s;
+    }
+
+    .notify-form input[type="email"]:focus {
+      border-color: var(--amber);
+    }
+
+    .notify-form button {
+      background: var(--amber);
+      color: #090A0D;
+      border: none;
+      border-radius: 8px;
+      padding: 12px 18px;
+      font-weight: 600;
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: opacity 0.15s;
+    }
+
+    .notify-form button:hover { opacity: 0.9; }
+    .notify-form button:disabled { opacity: 0.6; cursor: not-allowed; }
+
+    .form-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 52px;
+      min-height: 18px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 14px;
+      text-align: left;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .card-tag {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11px;
+      color: var(--amber);
+      margin-bottom: 8px;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .card h3 {
+      font-size: 15px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+
+    .card p {
+      font-size: 13px;
+      line-height: 1.55;
+      color: var(--muted);
+    }
+
+    footer {
+      max-width: 1040px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 24px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    footer a {
+      color: var(--text);
+      text-decoration: none;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+
+    footer a:hover { border-color: var(--border-strong); }
+
+    @media (max-width: 720px) {
+      .grid { grid-template-columns: 1fr; }
+      .notify-form { flex-direction: column; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#090A0D" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="#090A0D"/>
+          <path d="M12 17v4"/>
+        </svg>
+      </div>
+      <span>PinhOS</span>
+    </div>
+    <div class="header-actions">
+      <div class="status-pill">
+        <span class="dot"></span>
+        <span>FIRMWARE v1.0.0-alpha.4.4 • CLOUD PORTAL IN DEV</span>
+      </div>
+      <a class="demo-nav-btn" href="./demo/">Live Demo &rarr;</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="eyebrow">RP2350 HANDHELD OS &amp; CLOUD RELAY</div>
+    <h1>Precision embedded OS.<br><span>Cloud-native</span> field workflow.</h1>
+    <p class="lead">
+      PinhOS turns RP2350 &amp; Pico 2 W handhelds—and upcoming purpose-built hardware—into resilient, sandboxed MicroPython workstations paired with a zero-port-forward WSS Cloud Studio.
+    </p>
+
+    <div class="hero-demo-row">
+      <a class="hero-demo-btn" href="./demo/">
+        <span class="hero-demo-tag">demo / demo</span>
+        <span>Launch Interactive Cloud Studio &amp; DeX Demo &rarr;</span>
+      </a>
+    </div>
+
+    <form class="notify-form" id="notifyForm">
+      <input type="checkbox" name="botcheck" id="botcheck" style="display: none;" tabindex="-1" autocomplete="off" />
+      <input type="email" name="email" id="emailInput" placeholder="you@domain.com" required />
+      <button type="submit">Notify at Launch</button>
+    </form>
+    <div class="form-note" id="formNote">Launching alongside PinhOS v1.3.0 Cloud Relay &amp; Studio.</div>
+
+    <div class="grid">
+      <div class="card">
+        <div class="card-tag">01 // RUNTIME &amp; HAL</div>
+        <h3>Modular RP2350 Core</h3>
+        <p>Hardware-watchdog protected runtime with frozen XIP bytecode, clean board abstraction for Pico 2 W &amp; future custom hardware, and atomic SD storage.</p>
+      </div>
+      <div class="card">
+        <div class="card-tag">02 // CLOUD WSS</div>
+        <h3>Zero-Config Relay</h3>
+        <p>Persistent outbound TLS WebSocket bridge with one-time device pairing—access your handheld behind any CGNAT or hotspot.</p>
+      </div>
+      <div class="card">
+        <div class="card-tag">03 // STUDIO &amp; OTA</div>
+        <h3>Browser IDE &amp; Store</h3>
+        <p>Edit scripts, capture live display frames, and deploy signed SHA-256 firmware and custom themes straight from your browser.</p>
+      </div>
+    </div>
+  </main>
+
+  <footer>
+    <span>&copy; 2026 PinhOS &bull; pinhos.cloud</span>
+    <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener">github.com/bpinh0/PinhOS &rarr;</a>
+  </footer>
+
+  <script>
+    const WEB3FORMS_KEY = '73f91713-d816-492d-8302-457d94c6805d';
+
+    document.getElementById('notifyForm').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      if (document.getElementById('botcheck').checked) return;
+
+      const btn = this.querySelector('button');
+      const note = document.getElementById('formNote');
+      const email = document.getElementById('emailInput').value.trim();
+
+      btn.disabled = true;
+      btn.textContent = 'Saving...';
+
+      try {
+        const res = await fetch('https://api.web3forms.com/submit', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Accept': 'application/json'
+          },
+          body: JSON.stringify({
+            access_key: WEB3FORMS_KEY,
+            subject: 'New PinhOS Cloud Waitlist Signup',
+            from_name: 'PinhOS Landing Page',
+            email: email
+          })
+        });
+        const data = await res.json();
+
+        if (res.ok && data.success) {
+          note.style.color = '#10B981';
+          note.textContent = 'Registered ' + email + ' — watch github.com/bpinh0/PinhOS for v1.3.0 release notes.';
+          this.reset();
+        } else {
+          note.style.color = '#EF4444';
+          note.textContent = data.message || 'Could not register email. Please try again.';
+        }
+      } catch {
+        note.style.color = '#EF4444';
+        note.textContent = 'Network error. Please try again.';
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Notify at Launch';
+      }
+    });
+  </script>
+</body>
+</html>
