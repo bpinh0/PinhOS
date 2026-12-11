@@ -87,6 +87,21 @@
         </figure>
       </section>
 
+      <section id="notify" class="section" aria-labelledby="notify-heading" style="text-align:center;">
+        <h2 id="notify-heading">Notify at launch</h2>
+        <div class="notify-box" style="margin:14px auto 0;text-align:left;">
+          <p>Leave your email to receive release announcements when the cloud relay, Cloud Studio, and future hardware milestones become available.</p>
+          <!-- TODO(owner): set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
+          <form class="notify-form" id="notifyForm">
+            <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
+            <label class="sr-only" for="emailInput">Email address</label>
+            <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
+            <button class="btn btn-primary" type="submit">Notify at launch</button>
+          </form>
+          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Your email is never shared with third parties; reply to any announcement email to unsubscribe.</p>
+        </div>
+      </section>
+
       <section class="section" aria-labelledby="status-heading">
         <h2 id="status-heading">Project status</h2>
         <p>Current implementation status verified directly against the repository. Released firmware: <strong data-bind="versions.releasedLabel">released</strong>; development branch: <strong data-bind="versions.developmentLabel">in development</strong>.</p>
@@ -192,21 +207,6 @@
             <h3>HTTPS + SHA-256 atomic OTA</h3>
             <p>Over-the-air updates stream manifests and assets over HTTPS in 1 KB chunks, verify per-file SHA-256 digests, enforce anti-downgrade SemVer checks, and swap files atomically with automatic <code>.bak</code> rollback on failure. See <a href="/security/">Security</a> for details.</p>
           </article>
-        </div>
-      </section>
-
-      <section id="notify" class="section" aria-labelledby="notify-heading">
-        <h2 id="notify-heading">Notify at launch</h2>
-        <div class="notify-box">
-          <p>Leave your email to receive release announcements when the cloud relay, Cloud Studio, and future hardware milestones become available.</p>
-          <!-- TODO(owner): deploy workers/notify and set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
-          <form class="notify-form" id="notifyForm">
-            <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
-            <label class="sr-only" for="emailInput">Email address</label>
-            <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
-            <button class="btn btn-primary" type="submit">Notify at launch</button>
-          </form>
-          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Your email is never shared with third parties; reply to any announcement email to unsubscribe.</p>
         </div>
       </section>
     </div>
