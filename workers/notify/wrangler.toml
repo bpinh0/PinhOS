@@ -1,16 +1,12 @@
-# PinhOS Launch Notification Cloudflare Worker (template — not deployed)
+# PinhOS Launch Notification Cloudflare Worker
 name = "pinhos-notify"
 main = "src/index.js"
 compatibility_date = "2026-12-01"
 
-# Create the KV namespace first with:
-#   npx wrangler kv namespace create NOTIFY_KV
-# Then replace the placeholder id below.
+routes = [
+  { pattern = "notify.pinhos.cloud", custom_domain = true }
+]
+
 [[kv_namespaces]]
 binding = "NOTIFY_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
-
-# Attach a custom domain or route in Cloudflare Dashboard or uncomment below:
-# routes = [
-#   { pattern = "notify.pinhos.cloud", custom_domain = true }
-# ]
+id = "903e038b1cb24258b96e003cb6333b36"
