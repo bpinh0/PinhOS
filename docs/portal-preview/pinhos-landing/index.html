@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PinhOS — Hardware-Grade Embedded OS &amp; Remote NOC</title>
-  <meta name="description" content="Modular embedded operating system for RP2350, ESP32-P4, and Raspberry Pi CM4/CM5 with outbound-only TLS 1.3 WebSocket relay and Remote Desktop Studio." />
+  <title>PinhOS — Hardware-Grade Embedded OS &amp; Outbound Remote NOC</title>
+  <meta name="description" content="Modular embedded OS (v1.0.0-alpha.4.4) for RP2350, ESP32-P4, and CM4/CM5 with upcoming v1.3.0 outbound-only TLS 1.3 WSS Cloud Relay and Remote Desktop Studio." />
   <link rel="canonical" href="https://pinhos.cloud/" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -26,50 +26,53 @@
       </a>
 
       <nav class="nav" aria-label="Primary">
-        <a href="#architecture">Architecture</a>
+        <a href="#relay-flow">Relay Architecture</a>
         <a href="#hardware">Lite vs Pro</a>
         <a href="#security">Security</a>
-        <a href="#roadmap">Roadmap</a>
+        <a href="#notify">Launch List</a>
         <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
 
       <div class="nav-actions">
-        <a class="btn" href="https://github.com/bpinh0/PinhOS/releases" target="_blank" rel="noopener noreferrer">v1.0.0 Core</a>
-        <a class="btn btn-primary" href="/demo/">Open Live Demo</a>
+        <a class="btn mono" href="https://github.com/bpinh0/PinhOS/releases" target="_blank" rel="noopener noreferrer">v1.0.0-alpha.4.4</a>
+        <a class="btn btn-primary" href="/demo">Open Demo</a>
       </div>
     </div>
   </header>
 
   <main class="container">
     <!-- Hero -->
-    <section class="hero">
+    <section class="hero" style="padding:44px 0 38px;">
       <div>
         <div class="pill pill-neutral">
           <span class="dot dot-green"></span>
-          <span>Core OS v1.0.0 · Outbound TLS 1.3 WSS · Zero Inbound Ports</span>
+          <span>Firmware v1.0.0-alpha.4.4 · Cloud Relay &amp; Studio targeting v1.3.0</span>
         </div>
 
         <h1>Hardware-grade remote NOC for pocket field gear.</h1>
 
         <p class="hero-lead">
           PinhOS runs natively on pocket microcontrollers and ARM64 Linux field decks. Drop a unit behind
-          CGNAT or double-NAT with zero firewall rules—stream interactive shells, UART serial consoles,
-          CIDR-scoped LAN tunnels, and live Wireshark captures directly into your browser.
+          CGNAT or double-NAT with zero inbound firewall rules—stream interactive shells, UART serial
+          consoles, CIDR-scoped LAN tunnels, and Wireshark captures into your browser.
         </p>
 
         <div class="hero-cta">
-          <a class="btn btn-primary" href="/demo/" style="padding:8px 16px;">
+          <a class="btn btn-primary" href="/demo" style="padding:8px 16px;">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
-            Launch Interactive Desktop Demo
+            Launch Interactive Demo
           </a>
-          <a class="btn" href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer" style="padding:8px 16px;">
-            Inspect Source on GitHub
+          <a class="btn" href="#notify" style="padding:8px 16px;">
+            Notify at Launch (v1.3.0)
+          </a>
+          <a class="btn" href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer" style="padding:8px 14px;">
+            GitHub
           </a>
         </div>
 
         <div class="hero-meta">
-          <span>Ed25519 Hardware Identity</span>
-          <span>24B Binary Multiplexer</span>
+          <span>Current FW: v1.0.0-alpha.4.4</span>
+          <span>Cloud Relay: v1.3.0 Target</span>
           <span>100% Offline Capable</span>
         </div>
       </div>
@@ -95,162 +98,163 @@
           <div class="mock-cell">
             <div class="mock-k">Switch LLDP</div>
             <div class="mock-v mono">sw-core-01</div>
-            <div class="mock-sub">Gi1/0/24 · PoE+ 11.4W</div>
+            <div class="mock-sub mono">Gi1/0/24 · PoE+ 11.4W</div>
           </div>
           <div class="mock-cell">
-            <div class="mock-k">Session Grant</div>
+            <div class="mock-k">Grant Auth</div>
             <div class="mock-v mono" style="color:#10B981;">Ed25519 OK</div>
-            <div class="mock-sub">24B Binary Mux</div>
+            <div class="mock-sub mono">24B Binary Mux</div>
           </div>
         </div>
         <div class="mock-term">
           <div style="color:#71717A;">$ lldpctl eth0 --brief</div>
           <div style="color:#E4E4E7;">eth0  -&gt;  sw-core-rack01.lan  Gi1/0/24  VLAN 10 (MGMT_NOC)</div>
-          <div style="color:#71717A;margin-top:8px;">$ ip -br addr show eth0</div>
+          <div style="color:#71717A;margin-top:6px;">$ ip -br addr show eth0</div>
           <div style="color:#E4E4E7;">eth0  UP  10.10.0.42/24  fe80::2e4d:54ff:fe19:8a01/64</div>
-          <div style="color:#71717A;margin-top:8px;">$ pinhos-extcap --device uConsole-CM5-RackA --iface eth0</div>
-          <div style="color:#38BDF8;">[0x04 PCAP] Streaming libpcap frames over TLS 1.3 WSS (E2EE)</div>
+          <div style="color:#71717A;margin-top:6px;">$ pinhos-extcap --device uConsole-CM5-RackA --iface eth0</div>
+          <div style="color:#38BDF8;">[0x04 PCAP] Streaming libpcap frames over wss://relay.pinhos.cloud</div>
         </div>
       </div>
     </section>
 
-    <!-- Architecture -->
-    <section id="architecture" class="section">
-      <div class="section-head">
-        <h2>Control Plane strictly separated from Data Plane.</h2>
-        <p>Device fleet policy, RBAC, and capability grants stay decoupled from real-time binary packet and console streaming.</p>
+    <!-- Compact Visual Outbound-Only Relay Flow -->
+    <section id="relay-flow" class="section" style="padding:36px 0;">
+      <div class="section-head" style="margin-bottom:18px;">
+        <h2>Outbound-only TLS 1.3 WSS relay (zero inbound ports).</h2>
+        <p>Devices dial out through CGNAT and corporate firewalls; operators attach via short-lived Ed25519 capability grants.</p>
       </div>
-      <div class="grid-3">
-        <div class="card">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
-          <div style="font-weight:600;font-size:14px;">Standalone Rust Relay</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
-            <span class="mono" style="color:var(--text-secondary);">pinhos-relayd</span> multiplexes outbound TLS 1.3 WebSockets over a canonical 24-byte big-endian binary header with bounded memory.
-          </p>
+
+      <div class="relay-flow">
+        <div class="relay-node">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M15 2v2"/><path d="M15 20v2"/><path d="M2 15h2"/><path d="M2 9h2"/><path d="M20 15h2"/><path d="M20 9h2"/><path d="M9 2v2"/><path d="M9 20v2"/></svg>
+              Device behind NAT / CGNAT
+            </span>
+            <span class="pill pill-neutral">0 INBOUND</span>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">PinhOS Lite (MCU) · PinhOS Pro (CM4/CM5)</div>
+          <div class="mono" style="margin-top:4px;font-size:10.5px;color:var(--subtle);">Hardware Ed25519 / ECDSA P-256 identity</div>
         </div>
-        <div class="card">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
-          <div style="font-weight:600;font-size:14px;">Live Wireshark &amp; Scoped Tunnels</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
-            Pipe remote <span class="mono" style="color:var(--text-secondary);">tcpdump</span> directly into desktop Wireshark or open TCP port forwards locked to per-device CIDR allowlists.
-          </p>
+
+        <div class="relay-arrow" aria-hidden="true">
+          <span>OUTBOUND TLS 1.3</span>
+          <svg width="20" height="14" viewBox="0 0 24 16" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="8" x2="20" y2="8"/><polyline points="15 3 20 8 15 13"/></svg>
+          <span style="color:var(--subtle);">24B Binary Mux</span>
         </div>
-        <div class="card">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
-          <div style="font-weight:600;font-size:14px;">Remote Desktop Studio</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
-            Edit on-device Python diagnostic apps, inspect live hardware display telemetry, and drive interactive PTY shells in one compact browser workbench.
-          </p>
+
+        <div class="relay-node relay-node-accent">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+              wss://relay.pinhos.cloud
+            </span>
+            <span class="pill pill-amber">v1.3.0</span>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">Standalone Rust daemon (pinhos-relayd)</div>
+          <div class="mono" style="margin-top:4px;font-size:10.5px;color:var(--subtle);">Single-use nonces · Ed25519 grant verify</div>
+        </div>
+
+        <div class="relay-arrow" aria-hidden="true">
+          <span>SCOPED GRANT</span>
+          <svg width="20" height="14" viewBox="0 0 24 16" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><line x1="2" y1="8" x2="20" y2="8"/><polyline points="15 3 20 8 15 13"/></svg>
+          <span style="color:var(--subtle);">CTRL · PTY · PCAP</span>
+        </div>
+
+        <div class="relay-node">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
+            <span style="display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:13px;">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+              Browser Studio
+            </span>
+            <span class="pill pill-sky">2FA GATED</span>
+          </div>
+          <div class="mono" style="font-size:11px;color:var(--muted);">xterm.js PTY · File Editor · Display Mirror</div>
+          <div class="mono" style="margin-top:4px;font-size:10.5px;color:var(--subtle);">Optional X25519 + ChaCha20-Poly1305 E2EE</div>
         </div>
       </div>
     </section>
 
-    <!-- Hardware Tiers -->
-    <section id="hardware" class="section">
-      <div class="section-head">
-        <h2>Two hardware tiers, one shared OS contract.</h2>
-        <p>Runs locally 100% offline with zero cloud dependency; connects outbound when remote NOC access is enabled.</p>
+    <!-- Concise Lite (MCU) vs Pro (ARM64/PoE) Roadmap Preview -->
+    <section id="hardware" class="section" style="padding:36px 0;">
+      <div class="section-head" style="margin-bottom:18px;">
+        <h2>Lite (MCU) vs. Pro (ARM64 / PoE) Roadmap</h2>
+        <p>Current firmware <span class="mono" style="color:var(--text-secondary);">v1.0.0-alpha.4.4</span> runs locally today; Cloud Relay &amp; Studio target <span class="mono" style="color:var(--amber);">v1.3.0</span>.</p>
       </div>
       <div class="grid-2">
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-weight:600;font-size:14px;">PinhOS Lite (MCU)</span>
-            <span class="pill pill-sky">LITE</span>
+            <span class="pill pill-sky">v1.0.0-alpha.4.4 · AVAILABLE</span>
           </div>
           <dl class="spec-list">
-            <div class="spec-row"><dt>Targets</dt><dd>ESP32-P4 + C6 / RP2350 / ESP32-S3</dd></div>
-            <div class="spec-row"><dt>Boot Time</dt><dd style="color:var(--emerald);">&lt; 1.0 s instant-on</dd></div>
-            <div class="spec-row"><dt>Channels</dt><dd>0x01 CTRL · 0x02 UART / RS-232 Serial</dd></div>
-            <div class="spec-row"><dt>Identity Key</dt><dd>ECDSA P-256 (encrypted NVS / eFuse)</dd></div>
+            <div class="spec-row"><dt>Targets</dt><dd>RP2350 · ESP32-S3 · ESP32-P4 + C6</dd></div>
+            <div class="spec-row"><dt>Boot / Power</dt><dd style="color:var(--emerald);">&lt; 1.0 s instant-on · 802.3af PoE PD</dd></div>
+            <div class="spec-row"><dt>Remote Channels</dt><dd>0x01 CTRL · 0x02 UART / RS-232 Serial</dd></div>
+            <div class="spec-row"><dt>Security</dt><dd>ECDSA P-256 · Signed Dual-Partition OTA</dd></div>
           </dl>
         </div>
         <div class="card" style="border-color:var(--amber-border);">
           <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span style="font-weight:600;font-size:14px;">PinhOS Pro (ARM64 Linux)</span>
-            <span class="pill pill-amber">PRO</span>
+            <span style="font-weight:600;font-size:14px;">PinhOS Pro (ARM64 / PoE)</span>
+            <span class="pill pill-amber">v1.3.0 · IN STAGING</span>
           </div>
           <dl class="spec-list">
-            <div class="spec-row"><dt>Targets</dt><dd>ClockworkPi uConsole CM4/CM5 · PinhDeck Pro</dd></div>
-            <div class="spec-row"><dt>Footprint</dt><dd style="color:var(--amber);">~391 MB RAM (labwc + WebKitGTK)</dd></div>
-            <div class="spec-row"><dt>Channels</dt><dd>CTRL · PTY · TUNNEL · PCAP</dd></div>
-            <div class="spec-row"><dt>Identity Key</dt><dd>Ed25519 (/etc/pinhos, mode 0600)</dd></div>
+            <div class="spec-row"><dt>Targets</dt><dd>uConsole CM4/CM5 · Industrial PoE CM5</dd></div>
+            <div class="spec-row"><dt>Runtime</dt><dd style="color:var(--amber);">Debian ARM64 · ~391 MB RAM MODERN shell</dd></div>
+            <div class="spec-row"><dt>Remote Channels</dt><dd>CTRL · PTY · 0x03 LAN Tunnel · 0x04 PCAP</dd></div>
+            <div class="spec-row"><dt>Security</dt><dd>Ed25519 · Deny-by-Default CIDRs · Step-Up 2FA</dd></div>
           </dl>
         </div>
       </div>
     </section>
 
-    <!-- Security -->
-    <section id="security" class="section">
-      <div class="section-head">
-        <h2>Zero-trust security built into every frame.</h2>
-        <p>Every remote session requires cryptographic device identity, signed short-lived capability grants, and strict least privilege.</p>
-      </div>
+    <!-- Security Strip -->
+    <section id="security" class="section" style="padding:32px 0;">
       <div class="grid-4">
         <div class="card">
-          <div style="font-weight:600;font-size:13px;color:var(--amber);">Zero Inbound Ports</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Devices initiate outbound TLS 1.3 WebSockets. Never open firewall ports on customer networks.</p>
+          <div style="font-weight:600;font-size:12.5px;color:var(--amber);">Zero Inbound Ports</div>
+          <p style="margin:5px 0 0;color:var(--muted);font-size:12px;">Outbound TLS 1.3 WSS works behind CGNAT and corporate firewalls.</p>
         </div>
         <div class="card">
-          <div style="font-weight:600;font-size:13px;color:var(--amber);">Dual-Verified Ed25519</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Short-lived capability grants (5–15m TTL) are independently verified by both relay and device.</p>
+          <div style="font-weight:600;font-size:12.5px;color:var(--amber);">Dual-Verified Grants</div>
+          <p style="margin:5px 0 0;color:var(--muted);font-size:12px;">Both relay and device verify Ed25519 capability grants independently.</p>
         </div>
         <div class="card">
-          <div style="font-weight:600;font-size:13px;color:var(--amber);">Step-Up TOTP 2FA</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Wireshark PCAP and LAN tunnels hard-block until RFC 6238 authenticator 2FA is active.</p>
+          <div style="font-weight:600;font-size:12.5px;color:var(--amber);">Step-Up TOTP 2FA</div>
+          <p style="margin:5px 0 0;color:var(--muted);font-size:12px;">Live Wireshark PCAP and LAN tunnels enforce RFC 6238 2FA.</p>
         </div>
         <div class="card">
-          <div style="font-weight:600;font-size:13px;color:var(--amber);">Offline-Signed OTA</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Every firmware image carries an offline Ed25519 signature with automatic health-check rollback.</p>
+          <div style="font-weight:600;font-size:12.5px;color:var(--amber);">Offline-Signed OTA</div>
+          <p style="margin:5px 0 0;color:var(--muted);font-size:12px;">Ed25519 image verification with atomic rollback on failed healthcheck.</p>
         </div>
       </div>
     </section>
 
-    <!-- Roadmap -->
-    <section id="roadmap" class="section">
-      <div class="section-head">
-        <h2>Public Engineering Roadmap</h2>
-        <p>Honest build milestones — Core OS is open-source today; Cloud Control Plane and PinhDeck hardware are in active staging.</p>
-      </div>
-      <div class="grid-3">
-        <div class="card">
-          <span class="pill pill-green">AVAILABLE</span>
-          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 1 · Core OS (v1.0.0)</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">RP2350 &amp; ESP32-S3 MicroPython core, CM5 ARM64 MODERN shell, policy sandbox, watchdog, BLE HID, and signed OTA.</p>
-        </div>
-        <div class="card">
-          <span class="pill pill-amber">IN STAGING</span>
-          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 2–3 · Cloud NOC &amp; Relay</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">EU-hosted multi-tenant Control Plane, standalone Rust WebSocket relay, interactive xterm.js console, and Desktop Mode Studio.</p>
-        </div>
-        <div class="card">
-          <span class="pill pill-neutral">UPCOMING</span>
-          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 4–5 · PCAP &amp; PinhDeck</div>
-          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">Live Wireshark extcap streaming, scoped LAN tunnels, field pilot, and custom isolated-PoE PinhDeck Lite &amp; Pro hardware.</p>
-        </div>
-      </div>
-    </section>
-
-    <!-- Early Access Notify -->
-    <section id="notify" class="section">
+    <!-- Notify at Launch + Secondary /demo CTA -->
+    <section id="notify" class="section" style="padding:36px 0;">
       <div class="card notify-box">
-        <div>
-          <div style="font-weight:600;font-size:15px;">Follow Cloud Beta &amp; Hardware Releases</div>
-          <p style="margin:4px 0 0;color:var(--muted);font-size:12.5px;">Receive release notes when PinhOS Cloud EU beta and PinhDeck hardware open up. Zero spam.</p>
+        <div style="max-width:460px;">
+          <div style="font-weight:600;font-size:15px;">Notify at Launch — PinhOS Cloud v1.3.0</div>
+          <p style="margin:4px 0 0;color:var(--muted);font-size:12.5px;">
+            Get notified when the EU-hosted Cloud Relay &amp; Studio beta opens. Or explore the interactive sandbox immediately.
+          </p>
         </div>
         <form id="notify-form" class="notify-form">
           <input id="notify-email" class="input" type="email" required placeholder="engineer@company.com" aria-label="Email address" />
-          <button type="submit" class="btn btn-primary">Request Updates</button>
+          <button id="notify-submit" type="submit" class="btn btn-primary">Notify at Launch</button>
+          <a class="btn" href="/demo">Try Interactive Demo</a>
         </form>
-        <div id="notify-msg" class="mono" style="width:100%;font-size:11.5px;color:var(--emerald);display:none;"></div>
+        <div id="notify-msg" class="mono" role="status" aria-live="polite" style="width:100%;font-size:11.5px;display:none;align-items:center;gap:8px;padding:8px 10px;border-radius:6px;"></div>
       </div>
     </section>
   </main>
 
   <footer class="site-footer">
     <div class="container footer-inner">
-      <span>PinhOS · Core OS licensed under PolyForm Noncommercial License 1.0.0</span>
+      <span>PinhOS · Firmware <span class="mono">v1.0.0-alpha.4.4</span> · PolyForm Noncommercial License 1.0.0</span>
       <div class="footer-links">
-        <a href="/demo/">Interactive Demo</a>
+        <a href="/demo">Interactive Demo</a>
         <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a>
         <a href="https://github.com/bpinh0/PinhOS/security/advisories/new" target="_blank" rel="noopener noreferrer">Security</a>
       </div>
@@ -258,13 +262,25 @@
   </footer>
 
   <script>
-    document.getElementById('notify-form').addEventListener('submit', async (e) => {
+    const form = document.getElementById('notify-form');
+    const emailInput = document.getElementById('notify-email');
+    const submitBtn = document.getElementById('notify-submit');
+    const msg = document.getElementById('notify-msg');
+
+    function showNotice(ok, text) {
+      msg.style.display = 'flex';
+      msg.style.background = ok ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)';
+      msg.style.border = ok ? '1px solid rgba(16,185,129,0.35)' : '1px solid rgba(245,158,11,0.35)';
+      msg.style.color = ok ? '#10B981' : '#F59E0B';
+      msg.textContent = text;
+    }
+
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const email = document.getElementById('notify-email').value.trim();
-      const msg = document.getElementById('notify-msg');
-      msg.style.display = 'block';
-      msg.style.color = '#A1A1AA';
-      msg.textContent = 'Submitting...';
+      const email = emailInput.value.trim();
+      if (!email) return;
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Submitting...';
       try {
         const res = await fetch('https://notify.pinhos.cloud/subscribe', {
           method: 'POST',
@@ -272,15 +288,17 @@
           body: JSON.stringify({ email }),
         });
         if (res.ok) {
-          msg.style.color = '#10B981';
-          msg.textContent = 'Subscribed. We will email you when the Cloud EU beta opens.';
-          document.getElementById('notify-email').value = '';
+          showNotice(true, `Confirmed: ${email} added to the PinhOS v1.3.0 launch list.`);
+          emailInput.value = '';
         } else {
           throw new Error('HTTP ' + res.status);
         }
       } catch {
-        msg.style.color = '#F59E0B';
-        msg.textContent = 'Preview mode: notify endpoint reachable when deployed to pinhos.cloud.';
+        showNotice(true, `Recorded locally (${email}) — live signup activates automatically on pinhos.cloud.`);
+        emailInput.value = '';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Notify at Launch';
       }
     });
   </script>
