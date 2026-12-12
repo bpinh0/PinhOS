@@ -1,2470 +1,381 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>PinhOS Cloud — Interactive Sandbox Demo (Cloud Studio &amp; Desktop Mode)</title>
-<meta name="description" content="Client-side interactive sandbox preview of the PinhOS Cloud Studio IDE and multi-window Desktop Mode. Sign in with demo / demo." />
-<link rel="canonical" href="https://pinhos.cloud/demo/" />
-<link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-<meta property="og:type" content="website" />
-<meta property="og:url" content="https://pinhos.cloud/demo/" />
-<meta property="og:title" content="PinhOS Interactive Sandbox Demo" />
-<meta property="og:description" content="Client-side sandbox preview of PinhOS Cloud Studio and Desktop Mode." />
-<meta property="og:image" content="https://pinhos.cloud/assets/og-card.png" />
-<style>
-  :root {
-    --bg: #090A0D;
-    --bg-panel: #111318;
-    --bg-surface: #161922;
-    --bg-hover: #1E222D;
-    --border: rgba(255, 255, 255, 0.08);
-    --border-strong: rgba(255, 255, 255, 0.14);
-    --border-amber: rgba(245, 158, 11, 0.35);
-    --text: #F3F4F6;
-    --muted: #9CA3AF;
-    --subtle: #6B7280;
-    --amber: #F59E0B;
-    --amber-hover: #FBBF24;
-    --amber-soft: rgba(245, 158, 11, 0.12);
-    --emerald: #10B981;
-    --emerald-soft: rgba(16, 185, 129, 0.12);
-    --blue: #38BDF8;
-    --danger: #EF4444;
-    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
-  }
-
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html { height: 100%; }
-  body {
-    min-height: 100%;
-    background: var(--bg);
-    color: var(--text);
-    font-family: var(--sans);
-    font-size: 13.5px;
-    line-height: 1.5;
-    -webkit-font-smoothing: antialiased;
-    display: flex; flex-direction: column; overflow-x: hidden;
-  }
-
-  ::-webkit-scrollbar { width: 6px; height: 6px; }
-  ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.12); border-radius: 3px; }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.22); }
-
-  /* ================= TOP NAVIGATION BAR ================= */
-  .topbar {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
-    padding: 0 20px; min-height: 54px;
-    background: rgba(9, 10, 13, 0.90);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
-    position: sticky; top: 0; z-index: 40;
-  }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .brand-mark {
-    width: 28px; height: 28px; border-radius: 7px;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    display: flex; align-items: center; justify-content: center;
-  }
-  .brand-name { font-weight: 700; font-size: 15px; letter-spacing: -0.02em; color: var(--text); }
-  .brand-pill {
-    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
-    padding: 2px 7px; border-radius: 5px;
-    background: var(--amber-soft); color: var(--amber);
-    border: 1px solid var(--border-amber);
-    letter-spacing: 0.02em;
-  }
-
-  .segmented-tabs {
-    display: flex; align-items: center; gap: 2px;
-    background: var(--bg-panel);
-    padding: 3px; border-radius: 8px;
-    border: 1px solid var(--border);
-    flex-wrap: wrap;
-  }
-  .seg-tab {
-    background: transparent; border: none; color: var(--muted);
-    padding: 5px 12px; border-radius: 6px;
-    font-family: var(--sans); font-size: 12.5px; font-weight: 500;
-    cursor: pointer; transition: all 0.15s ease;
-    display: inline-flex; align-items: center; gap: 6px;
-  }
-  .seg-tab:hover { color: var(--text); }
-  .seg-tab.active {
-    background: var(--bg-surface); color: var(--text); font-weight: 600;
-    box-shadow: 0 1px 2px rgba(0,0,0,0.4), inset 0 0 0 1px var(--border-strong);
-  }
-  .tab-badge {
-    font-family: var(--mono); font-size: 9.5px; font-weight: 700;
-    padding: 1px 5px; border-radius: 4px;
-    background: var(--amber-soft); color: var(--amber);
-    border: 1px solid var(--border-amber);
-  }
-
-  .topbar-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .device-pill {
-    display: flex; align-items: center; gap: 7px;
-    background: var(--bg-panel); border: 1px solid var(--border);
-    padding: 4px 10px; border-radius: 7px;
-  }
-  .dot-live { width: 7px; height: 7px; border-radius: 50%; background: var(--emerald); flex-shrink: 0; }
-  .dot-live.offline { background: var(--subtle); }
-  .dev-select {
-    background: transparent; border: none; color: var(--text);
-    font-family: var(--sans); font-size: 12px; font-weight: 500;
-    outline: none; cursor: pointer;
-  }
-  .dev-select option { background: var(--bg-panel); color: var(--text); }
-
-  .account-pill {
-    display: flex; align-items: center; gap: 8px;
-    padding: 4px 10px 4px 6px; border-radius: 999px;
-    background: var(--bg-panel); border: 1px solid var(--border);
-    font-size: 12px; font-weight: 500; color: var(--text);
-  }
-  .plan-tag {
-    font-family: var(--mono); font-size: 10px; font-weight: 600;
-    padding: 1px 6px; border-radius: 4px;
-    background: var(--amber-soft); color: var(--amber);
-    border: 1px solid var(--border-amber);
-  }
-
-  /* ================= SHARED COMPONENTS ================= */
-  .view { display: none; flex: 1 0 auto; }
-  .view.active { display: flex; flex-direction: column; }
-  #view-studio.active, #view-desktop.active { min-height: calc(100vh - 134px); }
-
-  .panel {
-    background: var(--bg-panel);
-    border: 1px solid var(--border);
-    border-radius: 10px;
-    display: flex; flex-direction: column; min-height: 0;
-    overflow: hidden;
-  }
-  .panel-head {
-    padding: 10px 14px;
-    border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    font-size: 11.5px; font-weight: 600; color: var(--muted);
-    letter-spacing: 0.03em; text-transform: uppercase;
-    flex-shrink: 0;
-  }
-
-  .btn {
-    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-    padding: 7px 13px; border-radius: 7px;
-    font-family: var(--sans); font-size: 12.5px; font-weight: 500;
-    cursor: pointer; transition: all 0.14s ease;
-    background: var(--bg-surface); color: var(--text);
-    border: 1px solid var(--border-strong);
-  }
-  .btn:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.22); }
-  .btn:active { transform: translateY(0.5px); }
-  .btn-sm { padding: 4px 10px; font-size: 11.5px; border-radius: 6px; }
-  .btn-xs { padding: 2px 7px; font-size: 10.5px; border-radius: 5px; }
-  .btn-primary {
-    background: var(--amber); color: #090A0D; font-weight: 600;
-    border-color: var(--amber);
-  }
-  .btn-primary:hover { background: var(--amber-hover); border-color: var(--amber-hover); }
-  .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
-  .btn-ghost:hover { background: var(--bg-surface); color: var(--text); }
-  .btn-danger { color: var(--danger); border-color: rgba(239, 68, 68, 0.3); background: rgba(239, 68, 68, 0.08); }
-  .btn-danger:hover { background: rgba(239, 68, 68, 0.16); border-color: var(--danger); }
-
-  /* ================= VIEW 1: PRODUCT & ECOSYSTEM ================= */
-  .landing-wrap {
-    max-width: 1120px; width: 100%; margin: 0 auto;
-    padding: 44px 20px 64px;
-    display: flex; flex-direction: column; gap: 48px;
-  }
-  .hero-block {
-    display: grid; grid-template-columns: 1.2fr 0.9fr; gap: 36px; align-items: center;
-  }
-  @media (max-width: 880px) { .hero-block { grid-template-columns: 1fr; } }
-
-  .eyebrow {
-    display: inline-flex; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 11.5px; color: var(--muted);
-    padding: 4px 10px; border-radius: 999px;
-    background: var(--bg-panel); border: 1px solid var(--border);
-    margin-bottom: 16px;
-  }
-  .eyebrow b { color: var(--amber); font-weight: 600; }
-  .hero-title {
-    font-size: clamp(30px, 4vw, 44px);
-    font-weight: 700; line-height: 1.12; letter-spacing: -0.03em;
-    color: var(--text); margin-bottom: 14px;
-  }
-  .hero-sub {
-    font-size: 15px; color: var(--muted); max-width: 540px;
-    line-height: 1.6; margin-bottom: 24px;
-  }
-  .hero-cta-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-  .arch-card {
-    background: var(--bg-panel); border: 1px solid var(--border);
-    border-radius: 12px; padding: 18px;
-    display: flex; flex-direction: column; gap: 12px;
-  }
-  .arch-card-hdr {
-    display: flex; justify-content: space-between; align-items: center;
-    font-family: var(--mono); font-size: 11px; color: var(--subtle);
-    padding-bottom: 10px; border-bottom: 1px solid var(--border);
-  }
-  .arch-node {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 10px 12px; border-radius: 8px;
-    background: var(--bg-surface); border: 1px solid var(--border);
-  }
-  .arch-node-title { font-size: 12.5px; font-weight: 600; color: var(--text); }
-  .arch-node-sub { font-size: 11.5px; color: var(--muted); }
-  .arch-node-tag { font-family: var(--mono); font-size: 11px; color: var(--amber); }
-  .arch-link { text-align: center; font-family: var(--mono); font-size: 11px; color: var(--subtle); }
-
-  .spec-strip {
-    display: grid; grid-template-columns: repeat(4, 1fr);
-    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px;
-    overflow: hidden;
-  }
-  @media (max-width: 760px) { .spec-strip { grid-template-columns: repeat(2, 1fr); } }
-  .spec-cell { padding: 16px 18px; border-right: 1px solid var(--border); }
-  .spec-cell:last-child { border-right: none; }
-  .spec-k { font-size: 11.5px; color: var(--subtle); font-weight: 500; }
-  .spec-v { font-family: var(--mono); font-size: 14px; font-weight: 600; color: var(--text); margin-top: 3px; }
-
-  .section-label { font-size: 12px; font-weight: 600; color: var(--amber); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
-  .section-title { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 18px; }
-  .bento-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
-  @media (max-width: 860px) { .bento-grid { grid-template-columns: 1fr; } }
-  .bento-card {
-    background: var(--bg-panel); border: 1px solid var(--border);
-    border-radius: 10px; padding: 22px;
-    display: flex; flex-direction: column; gap: 10px;
-  }
-  .bento-num { font-family: var(--mono); font-size: 11px; color: var(--subtle); }
-  .bento-card h3 { font-size: 15.5px; font-weight: 600; letter-spacing: -0.01em; color: var(--text); }
-  .bento-card p { font-size: 13px; color: var(--muted); line-height: 1.55; }
-
-  .pricing-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; }
-  @media (max-width: 760px) { .pricing-grid { grid-template-columns: 1fr; } }
-  .tier-card {
-    background: var(--bg-panel); border: 1px solid var(--border);
-    border-radius: 12px; padding: 26px;
-    display: flex; flex-direction: column; justify-content: space-between; gap: 20px;
-  }
-  .tier-card.featured { border-color: var(--border-amber); background: linear-gradient(180deg, rgba(245,158,11,0.04) 0%, var(--bg-panel) 100%); }
-  .tier-name { font-size: 14px; font-weight: 600; color: var(--text); display: flex; justify-content: space-between; align-items: center; }
-  .tier-price { font-size: 32px; font-weight: 700; letter-spacing: -0.03em; margin: 8px 0 4px; }
-  .tier-price span { font-size: 13px; font-weight: 400; color: var(--muted); }
-  .tier-desc { font-size: 13px; color: var(--muted); }
-  .tier-list { list-style: none; display: flex; flex-direction: column; gap: 9px; margin-top: 16px; font-size: 13px; color: var(--text); }
-  .tier-list li { display: flex; align-items: center; gap: 8px; }
-  .tier-list li::before { content: "✓"; color: var(--emerald); font-weight: 700; font-size: 12px; }
-
-  /* ================= VIEW 2: CLOUD STUDIO IDE ================= */
-  .studio-grid {
-    display: grid;
-    grid-template-columns: 260px 1fr 372px;
-    gap: 12px;
-    padding: 12px 16px;
-    flex: 1;
-    min-height: calc(100vh - 54px);
-  }
-  @media (max-width: 1180px) {
-    .studio-grid { grid-template-columns: 230px 1fr; }
-    .studio-right { grid-column: 1 / -1; flex-direction: row !important; flex-wrap: wrap; }
-  }
-  @media (max-width: 780px) { .studio-grid { grid-template-columns: 1fr; } }
-
-  .studio-left { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .tree-path-bar {
-    padding: 8px 14px; font-family: var(--mono); font-size: 11.5px; color: var(--muted);
-    border-bottom: 1px solid var(--border);
-    display: flex; justify-content: space-between; align-items: center;
-  }
-  .file-list { list-style: none; padding: 6px; flex: 1; overflow-y: auto; }
-  .file-row {
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    padding: 6px 10px; border-radius: 6px; cursor: pointer;
-    font-family: var(--mono); font-size: 12px; color: var(--muted);
-    transition: background 0.12s, color 0.12s;
-  }
-  .file-row:hover { background: var(--bg-surface); color: var(--text); }
-  .file-row.active { background: var(--bg-surface); color: var(--amber); font-weight: 600; box-shadow: inset 0 0 0 1px var(--border-amber); }
-  .file-size { font-size: 10.5px; color: var(--subtle); }
-
-  .compact-telem { padding: 12px 14px; display: flex; flex-direction: column; gap: 9px; }
-  .ct-row { display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
-  .ct-k { color: var(--muted); }
-  .ct-v { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--text); }
-  .ct-v.ok { color: var(--emerald); }
-  .ct-v.amber { color: var(--amber); }
-  .sram-bar-track { height: 5px; background: var(--bg); border-radius: 99px; overflow: hidden; border: 1px solid var(--border); }
-  .sram-bar-fill { height: 100%; width: 65%; background: var(--emerald); transition: width 0.25s; }
-
-  .studio-center { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .editor-panel { flex: 1.7; }
-  .editor-bar {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
-    padding: 8px 12px; background: var(--bg-panel); border-bottom: 1px solid var(--border);
-  }
-  .file-tab-chip {
-    display: inline-flex; align-items: center; gap: 7px;
-    padding: 4px 10px; border-radius: 6px;
-    background: var(--bg-surface); border: 1px solid var(--border-strong);
-    font-family: var(--mono); font-size: 12px; color: var(--text);
-  }
-  .unsaved-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--amber); display: none; }
-  .editor-stage {
-    flex: 1; display: flex; min-height: 300px; background: #0B0D11;
-    font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
-    position: relative;
-  }
-  .line-gutter {
-    width: 46px; padding: 14px 10px 14px 0; text-align: right;
-    color: var(--subtle); background: #090A0D; border-right: 1px solid var(--border);
-    user-select: none; overflow: hidden; white-space: pre;
-  }
-  .code-stack { position: relative; flex: 1; overflow: hidden; }
-  .code-pre, .code-input {
-    position: absolute; inset: 0; padding: 14px 16px;
-    font-family: var(--mono); font-size: 12.5px; line-height: 1.6;
-    tab-size: 4; white-space: pre; overflow: auto; border: none; outline: none;
-  }
-  .code-pre { pointer-events: none; color: #E5E7EB; z-index: 1; }
-  .code-input {
-    background: transparent; color: transparent; caret-color: var(--amber);
-    resize: none; z-index: 2;
-  }
-  .code-input::selection { background: rgba(245, 158, 11, 0.24); }
-
-  .tok-kw { color: #F472B6; font-weight: 500; }
-  .tok-str { color: #34D399; }
-  .tok-num { color: #60A5FA; }
-  .tok-com { color: #6B7280; font-style: italic; }
-  .tok-fn { color: #FBBF24; }
-  .tok-key { color: #38BDF8; }
-
-  .wss-panel { flex: 0.72; min-height: 150px; }
-  .wss-panel.collapsed { flex: 0 0 auto; min-height: 0; }
-  .wss-panel.collapsed .wss-log { display: none; }
-  .wss-log {
-    flex: 1; padding: 10px 14px; background: #08090C;
-    font-family: var(--mono); font-size: 11.5px; overflow-y: auto;
-    display: flex; flex-direction: column; gap: 5px;
-  }
-  .wss-entry { display: flex; gap: 8px; align-items: baseline; }
-  .wss-time { color: var(--subtle); font-size: 10.5px; flex-shrink: 0; }
-  .wss-tag { font-weight: 600; flex-shrink: 0; font-size: 11px; }
-  .wss-tag.tx { color: var(--blue); }
-  .wss-tag.rx { color: var(--emerald); }
-  .wss-tag.bin { color: var(--amber); }
-  .wss-msg { color: #D1D5DB; word-break: break-all; }
-
-  .studio-right { display: flex; flex-direction: column; gap: 12px; min-height: 0; }
-  .lcd-stage {
-    padding: 14px; background: #0C0E13;
-    display: flex; flex-direction: column; align-items: center; gap: 10px;
-  }
-  .lcd-chassis {
-    padding: 10px; border-radius: 12px;
-    background: #171A21;
-    border: 1px solid var(--border-strong);
-    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
-  }
-  canvas#pico-canvas {
-    display: block; width: 320px; height: 320px;
-    border-radius: 4px; background: #0A0C10;
-    image-rendering: pixelated;
-  }
-  .stream-prog {
-    width: 340px; max-width: 100%; display: flex; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 10.5px; color: var(--subtle);
-  }
-  .stream-track { flex: 1; height: 4px; background: var(--bg-surface); border-radius: 99px; overflow: hidden; }
-  .stream-fill { height: 100%; width: 100%; background: var(--amber); transition: width 0.08s linear; }
-
-  .hw-deck {
-    padding: 12px; border-top: 1px solid var(--border);
-    background: var(--bg-panel);
-    display: flex; flex-direction: column; gap: 8px;
-  }
-  .hw-fkeys { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
-  .hw-dpad { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
-  .hw-btn {
-    background: var(--bg-surface); color: var(--text);
-    border: 1px solid var(--border-strong); border-radius: 6px;
-    padding: 6px 2px; font-family: var(--mono); font-size: 11px; font-weight: 600;
-    cursor: pointer; text-align: center; transition: all 0.12s;
-  }
-  .hw-btn:hover { background: var(--bg-hover); border-color: rgba(255,255,255,0.24); }
-  .hw-btn:active { transform: translateY(1px); }
-  .hw-btn.fn { color: var(--amber); }
-  .hw-btn.ent { background: var(--amber-soft); border-color: var(--border-amber); color: var(--amber); }
-  .hw-btn sub { display: block; font-family: var(--sans); font-size: 9.5px; font-weight: 500; color: var(--subtle); margin-top: 1px; }
-
-  /* ================= VIEW 3: desk DESKTOP WORKSPACE ================= */
-  .desk-shell {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    min-height: calc(100vh - 54px);
-    background-color: #07080B;
-    background-image:
-      radial-gradient(ellipse 75% 45% at 50% 0%, rgba(245, 158, 11, 0.07), transparent),
-      radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px);
-    background-size: 100% 100%, 22px 22px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .desk-banner {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-    padding: 8px 18px;
-    background: rgba(17, 19, 24, 0.92);
-    border-bottom: 1px solid var(--border);
-    font-size: 12px;
-  }
-  .desk-banner-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-  .desk-mode-pill {
-    font-family: var(--mono); font-size: 11px; font-weight: 600;
-    padding: 3px 8px; border-radius: 5px;
-    background: var(--emerald-soft); color: var(--emerald);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-  }
-  .desk-hw-tag {
-    font-family: var(--mono); font-size: 11px; color: var(--muted);
-    padding: 3px 8px; border-radius: 5px;
-    background: var(--bg-surface); border: 1px solid var(--border);
-  }
-
-  .desk-canvas {
-    flex: 1;
-    position: relative;
-    padding: 14px;
-    min-height: 540px;
-  }
-
-  /* Tiled / Floating Desktop Windows */
-  .desk-win {
-    position: absolute;
-    background: rgba(17, 19, 24, 0.96);
-    border: 1px solid var(--border-strong);
-    border-radius: 10px;
-    box-shadow: 0 18px 44px rgba(0, 0, 0, 0.65);
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
-    min-width: 240px;
-    min-height: 160px;
-    transition: box-shadow 0.15s, border-color 0.15s;
-  }
-  .desk-win.focused {
-    border-color: var(--border-amber);
-    box-shadow: 0 22px 54px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(245, 158, 11, 0.22);
-  }
-  .desk-win.minimized { display: none; }
-
-  .desk-win-bar {
-    height: 34px;
-    padding: 0 10px;
-    background: var(--bg-surface);
-    border-bottom: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between; gap: 8px;
-    cursor: grab;
-    user-select: none;
-    flex-shrink: 0;
-  }
-  .desk-win-bar:active { cursor: grabbing; }
-  .desk-win-title {
-    display: flex; align-items: center; gap: 8px;
-    font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--text);
-  }
-  .desk-win-rpc {
-    font-family: var(--mono); font-size: 10px; font-weight: 500;
-    color: var(--amber); background: var(--amber-soft);
-    padding: 1px 6px; border-radius: 4px;
-  }
-  .desk-win-ctrls { display: flex; align-items: center; gap: 4px; }
-  .win-dot-btn {
-    width: 20px; height: 20px; border-radius: 5px;
-    background: transparent; border: 1px solid transparent;
-    color: var(--muted); font-family: var(--mono); font-size: 11px;
-    cursor: pointer; display: grid; place-items: center;
-  }
-  .win-dot-btn:hover { background: var(--bg-hover); color: var(--text); border-color: var(--border); }
-  .win-dot-btn.close:hover { background: rgba(239, 68, 68, 0.18); color: var(--danger); }
-
-  .desk-win-body {
-    flex: 1; display: flex; flex-direction: column; min-height: 0; overflow: auto;
-  }
-  .desk-resize-handle {
-    position: absolute; right: 0; bottom: 0; width: 14px; height: 14px;
-    cursor: nwse-resize;
-    background: linear-gradient(135deg, transparent 50%, rgba(245, 158, 11, 0.45) 50%);
-    border-bottom-right-radius: 10px;
-  }
-
-  /* Desktop Window Contents */
-  .desk-shell-out {
-    flex: 1; padding: 10px 12px; background: #08090C;
-    font-family: var(--mono); font-size: 11.5px; line-height: 1.55;
-    color: #D1D5DB; overflow-y: auto; white-space: pre-wrap;
-  }
-  .desk-shell-input-row {
-    display: flex; align-items: center; gap: 8px;
-    padding: 7px 10px; background: #0B0D11; border-top: 1px solid var(--border);
-    font-family: var(--mono); font-size: 12px;
-  }
-  .desk-shell-input {
-    flex: 1; background: transparent; border: none; outline: none;
-    color: var(--text); font-family: var(--mono); font-size: 12px;
-  }
-
-  .desk-editor-area {
-    flex: 1; width: 100%; background: #090A0D; color: #E5E7EB;
-    border: none; outline: none; resize: none;
-    padding: 12px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
-  }
-
-  .desk-mirror-wrap {
-    flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-    gap: 10px; padding: 12px; background: #0B0D11;
-  }
-  canvas#desk-mini-canvas {
-    border-radius: 6px; border: 1px solid var(--border-strong);
-    image-rendering: pixelated; background: #090A0D;
-  }
-
-  .desk-files-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
-  .desk-files-table th {
-    text-align: left; padding: 7px 10px; color: var(--subtle); font-size: 10.5px;
-    border-bottom: 1px solid var(--border); background: #0D0F14;
-  }
-  .desk-files-table td { padding: 7px 10px; border-bottom: 1px solid rgba(255,255,255,0.04); }
-  .desk-files-table tr:hover td { background: var(--bg-surface); cursor: pointer; }
-
-  .desk-bus-grid {
-    display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; padding: 10px;
-  }
-  .desk-bus-card {
-    background: #0B0D11; border: 1px solid var(--border); border-radius: 7px; padding: 9px 10px;
-  }
-  .desk-bus-k { font-family: var(--mono); font-size: 10px; color: var(--subtle); text-transform: uppercase; }
-  .desk-bus-v { font-family: var(--mono); font-size: 13px; font-weight: 700; color: var(--amber); margin-top: 2px; }
-  .desk-bus-s { font-size: 11px; color: var(--muted); margin-top: 2px; }
-
-  /* Desktop Bottom Taskbar / Dock */
-  .desk-dock {
-    height: 46px;
-    padding: 0 14px;
-    background: rgba(11, 13, 17, 0.96);
-    border-top: 1px solid var(--border-strong);
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    z-index: 30;
-  }
-  .desk-dock-apps { display: flex; align-items: center; gap: 6px; overflow-x: auto; }
-  .dock-chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 10px; border-radius: 7px;
-    background: var(--bg-surface); border: 1px solid var(--border);
-    color: var(--muted); font-family: var(--mono); font-size: 11.5px; font-weight: 500;
-    cursor: pointer; white-space: nowrap; transition: all 0.12s;
-  }
-  .dock-chip:hover { color: var(--text); border-color: var(--border-strong); }
-  .dock-chip.open { color: var(--text); border-color: var(--border-amber); background: var(--amber-soft); }
-  .dock-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--subtle); }
-  .dock-chip.open .dock-dot { background: var(--amber); }
-
-  .desk-dock-status {
-    display: flex; align-items: center; gap: 12px;
-    font-family: var(--mono); font-size: 11px; color: var(--muted);
-    white-space: nowrap;
-  }
-
-  @media (max-width: 900px) {
-    .desk-canvas { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; }
-    .desk-win { position: static !important; width: 100% !important; height: 300px !important; }
-    .desk-resize-handle { display: none; }
-  }
-
-  /* ================= VIEW 4: DEVICES & LICENSING ================= */
-  .fleet-wrap {
-    max-width: 1120px; width: 100%; margin: 0 auto;
-    padding: 28px 20px 56px;
-    display: flex; flex-direction: column; gap: 24px;
-  }
-  .page-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-  .page-top h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; }
-  .page-top p { font-size: 13px; color: var(--muted); }
-
-  .table-wrap { overflow-x: auto; }
-  table.fleet-table { width: 100%; border-collapse: collapse; text-align: left; }
-  .fleet-table th {
-    padding: 11px 14px; font-size: 11px; font-weight: 600; text-transform: uppercase;
-    letter-spacing: 0.04em; color: var(--subtle);
-    border-bottom: 1px solid var(--border); background: var(--bg-surface);
-  }
-  .fleet-table td {
-    padding: 13px 14px; border-bottom: 1px solid var(--border); font-size: 13px; vertical-align: middle;
-  }
-  .fleet-table tr:last-child td { border-bottom: none; }
-  .fleet-table tr:hover td { background: rgba(255,255,255,0.015); }
-  .mono-id { font-family: var(--mono); font-size: 12px; color: var(--muted); }
-
-  .status-badge {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 2px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 500;
-  }
-  .status-badge.on { background: var(--emerald-soft); color: var(--emerald); }
-  .status-badge.off { background: rgba(255,255,255,0.06); color: var(--muted); }
-
-  .entitlement-grid { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; }
-  @media (max-width: 820px) { .entitlement-grid { grid-template-columns: 1fr; } }
-  .key-box {
-    padding: 14px; background: #0B0D11; border: 1px solid var(--border);
-    border-radius: 8px; font-family: var(--mono); font-size: 11.5px; color: var(--muted);
-    line-height: 1.6;
-  }
-  .pack-row {
-    display: flex; align-items: center; justify-content: space-between;
-    padding: 11px 14px; border-bottom: 1px solid var(--border);
-  }
-  .pack-row:last-child { border-bottom: none; }
-
-  /* Modal & Toast */
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(4px);
-    display: none; align-items: center; justify-content: center; z-index: 90; padding: 16px;
-  }
-  .modal-bg.open { display: flex; }
-  .modal-card {
-    background: var(--bg-panel); border: 1px solid var(--border-strong);
-    border-radius: 12px; max-width: 420px; width: 100%; padding: 22px;
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.7);
-  }
-  .code-display {
-    font-family: var(--mono); font-size: 26px; font-weight: 700; letter-spacing: 0.18em;
-    text-align: center; padding: 14px; margin: 16px 0;
-    background: var(--bg); border: 1px solid var(--border-amber); border-radius: 8px;
-    color: var(--amber);
-  }
-
-  .toasts {
-    position: fixed; bottom: 56px; right: 16px; z-index: 100;
-    display: flex; flex-direction: column; gap: 8px; pointer-events: none;
-  }
-  .toast-item {
-    background: var(--bg-surface); border: 1px solid var(--border-strong);
-    border-left: 3px solid var(--amber);
-    padding: 9px 14px; border-radius: 8px; font-size: 12.5px; color: var(--text);
-    box-shadow: 0 8px 24px rgba(0,0,0,0.5);
-  }
-  .toast-item.ok { border-left-color: var(--emerald); }
-
-  /* ================= DEMO LOGIN GATE ================= */
-  body.auth-locked { overflow: hidden; }
-  body.auth-locked .topbar,
-  body.auth-locked main.view { filter: blur(10px) brightness(0.45); pointer-events: none; user-select: none; }
-
-  .auth-gate {
-    position: fixed; inset: 0; z-index: 100;
-    display: flex; align-items: center; justify-content: center;
-    padding: 20px;
-    background:
-      radial-gradient(ellipse 75% 50% at 50% -10%, rgba(245, 158, 11, 0.14), transparent 65%),
-      linear-gradient(to right, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(255, 255, 255, 0.02) 1px, transparent 1px),
-      rgba(9, 10, 13, 0.88);
-    background-size: 100% 100%, 44px 44px, 44px 44px, 100% 100%;
-    backdrop-filter: blur(8px);
-    transition: opacity 0.28s ease, visibility 0.28s ease;
-  }
-  .auth-gate.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-
-  .auth-card {
-    width: 100%; max-width: 410px;
-    background: var(--bg-panel);
-    border: 1px solid var(--border-strong);
-    border-radius: 14px;
-    padding: 28px;
-    box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.03);
-  }
-  .auth-card.shake { animation: authShake 0.34s ease; }
-  @keyframes authShake {
-    0%, 100% { transform: translateX(0); }
-    25% { transform: translateX(-6px); }
-    50% { transform: translateX(6px); }
-    75% { transform: translateX(-4px); }
-  }
-
-  .auth-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
-  .auth-title { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 6px; }
-  .auth-sub { font-size: 13px; color: var(--muted); margin-bottom: 20px; line-height: 1.5; }
-
-  .demo-creds-box {
-    display: flex; align-items: center; justify-content: space-between; gap: 10px;
-    background: var(--amber-soft);
-    border: 1px solid var(--border-amber);
-    border-radius: 9px;
-    padding: 10px 12px;
-    margin-bottom: 18px;
-  }
-  .demo-creds-text { font-family: var(--mono); font-size: 11.5px; color: var(--text); line-height: 1.5; }
-  .demo-creds-text span { color: var(--amber); font-weight: 600; }
-  .demo-fill-btn {
-    background: rgba(245, 158, 11, 0.18);
-    border: 1px solid var(--border-amber);
-    color: var(--amber-hover);
-    border-radius: 6px;
-    padding: 6px 10px;
-    font-family: var(--mono); font-size: 11px; font-weight: 600;
-    cursor: pointer; white-space: nowrap;
-    transition: background 0.15s ease;
-  }
-  .demo-fill-btn:hover { background: rgba(245, 158, 11, 0.28); }
-
-  .auth-field { margin-bottom: 13px; }
-  .auth-field label {
-    display: block; font-size: 12px; font-weight: 500; color: var(--muted);
-    margin-bottom: 5px;
-  }
-  .auth-input {
-    width: 100%;
-    background: var(--bg-surface);
-    border: 1px solid var(--border-strong);
-    border-radius: 8px;
-    padding: 10px 12px;
-    color: var(--text);
-    font-family: var(--mono); font-size: 13px;
-    outline: none;
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
-  }
-  .auth-input:focus {
-    border-color: var(--amber);
-    box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.12);
-  }
-
-  .auth-submit {
-    width: 100%; margin-top: 6px;
-    background: var(--amber); color: #090A0D;
-    border: none; border-radius: 8px;
-    padding: 11px 14px;
-    font-family: var(--sans); font-size: 13.5px; font-weight: 700;
-    cursor: pointer; transition: opacity 0.15s ease;
-  }
-  .auth-submit:hover { opacity: 0.92; }
-  .auth-submit:disabled { opacity: 0.65; cursor: wait; }
-
-  .auth-msg {
-    min-height: 18px; margin-top: 12px;
-    font-family: var(--mono); font-size: 11.5px;
-    text-align: center; color: var(--muted);
-  }
-  .auth-msg.err { color: var(--danger); }
-  .auth-msg.ok { color: var(--emerald); }
-
-  .auth-foot {
-    margin-top: 18px; padding-top: 14px;
-    border-top: 1px solid var(--border);
-    display: flex; align-items: center; justify-content: space-between;
-    font-size: 12px; color: var(--subtle);
-  }
-  .auth-foot a {
-    color: var(--muted); text-decoration: none;
-    font-family: var(--mono); font-size: 11.5px;
-  }
-  .auth-foot a:hover { color: var(--text); }
-
-  .brand-link {
-    display: flex; align-items: center; gap: 10px;
-    text-decoration: none; color: inherit;
-  }
-  .signout-btn {
-    background: transparent; border: 1px solid var(--border);
-    color: var(--muted); border-radius: 6px;
-    padding: 4px 9px; font-size: 11.5px; font-weight: 500;
-    cursor: pointer; transition: all 0.15s ease;
-  }
-  .signout-btn:hover { color: var(--text); border-color: var(--border-strong); background: var(--bg-surface); }
-  .site-subnav {
-    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
-    padding: 6px 20px; background: #0D0F14; border-bottom: 1px solid var(--border);
-    font-size: 12px;
-  }
-  .site-subnav-links { display: flex; flex-wrap: wrap; gap: 12px; list-style: none; margin: 0; padding: 0; }
-  .site-subnav-links a { color: var(--muted); text-decoration: none; font-weight: 500; }
-  .site-subnav-links a:hover, .site-subnav-links a[aria-current="page"] { color: var(--text); }
-  .concept-tag {
-    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
-    padding: 2px 6px; border-radius: 4px; margin-left: 6px;
-    background: rgba(148, 163, 184, 0.14); color: #CBD5E1; border: 1px solid rgba(148, 163, 184, 0.32);
-    vertical-align: middle;
-  }
-  .preview-tag {
-    display: inline-block; font-family: var(--mono); font-size: 10px; font-weight: 600;
-    padding: 2px 7px; border-radius: 4px;
-    background: var(--amber-soft); color: var(--amber); border: 1px solid var(--border-amber);
-  }
-  .demo-footer {
-    flex-shrink: 0;
-    border-top: 1px solid var(--border); background: var(--bg-panel);
-    padding: 16px 20px; font-size: 12px; color: var(--muted);
-    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px;
-  }
-  .demo-footer a { color: var(--text); text-decoration: none; }
-  .demo-footer a:hover { text-decoration: underline; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PinhOS Remote Desktop Studio — Interactive Sandbox Demo</title>
+  <meta name="description" content="Client-side interactive sandbox of the PinhOS Obsidian Amber Remote Desktop Studio for uConsole CM5 (Pro) and PinhDeck Lite." />
+  <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <style>
+    body { display: flex; flex-direction: column; height: 100vh; overflow: hidden; }
+    .studio-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 8px; }
+    .studio-shell { flex: 1; min-height: 0; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 8px; background: var(--bg); overflow: hidden; }
+    .studio-bar { height: 36px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 12px; }
+    .studio-body { flex: 1; min-height: 0; display: grid; grid-template-columns: 208px minmax(0, 1fr) 288px; }
+    .pane { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+    .pane-left { background: var(--surface); border-right: 1px solid var(--border); }
+    .pane-right { background: var(--surface); border-left: 1px solid var(--border); }
+    .pane-head { height: 32px; flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; background: var(--surface); border-bottom: 1px solid var(--border); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+    .file-list { flex: 1; overflow-y: auto; padding: 6px; display: flex; flex-direction: column; gap: 2px; }
+    .file-btn { width: 100%; text-align: left; border: none; background: transparent; color: var(--text-secondary); padding: 6px 8px; border-radius: 5px; cursor: pointer; font-family: var(--mono); font-size: 11.5px; }
+    .file-btn:hover { background: var(--elevated); color: var(--text); }
+    .file-btn.active { background: var(--amber-soft); color: var(--amber); }
+    .file-dir { font-size: 10px; color: var(--subtle); display: block; }
+    .editor-pane { flex: 3; min-height: 0; display: flex; flex-direction: column; border-bottom: 1px solid var(--border); }
+    .editor-body { flex: 1; min-height: 0; display: flex; font-family: var(--mono); font-size: 12px; background: var(--bg); }
+    .gutter { width: 38px; padding: 8px 6px; text-align: right; color: #52525B; background: #0d0d10; border-right: 1px solid #1e1e24; line-height: 20px; user-select: none; overflow: hidden; }
+    .code-area { flex: 1; min-width: 0; resize: none; border: none; background: transparent; color: var(--text); font-family: var(--mono); font-size: 12px; line-height: 20px; padding: 8px 10px; outline: none; }
+    .term-pane { flex: 2; min-height: 180px; display: flex; flex-direction: column; background: var(--bg); }
+    .term-out { flex: 1; overflow-y: auto; padding: 8px 10px; font-family: var(--mono); font-size: 12px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; color: #E4E4E7; }
+    .term-in-row { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-top: 1px solid #1e1e24; font-family: var(--mono); font-size: 12px; }
+    .term-in { flex: 1; border: none; background: transparent; color: var(--text); font-family: var(--mono); font-size: 12px; outline: none; }
+    .fb-card { border: 1px solid var(--border-hover); border-radius: 6px; background: var(--bg); overflow: hidden; }
+    .fb-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+    .fb-tile { border: 1px solid var(--border); border-radius: 4px; background: var(--surface); padding: 6px; font-family: var(--mono); font-size: 10px; }
+    .fb-tabs { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid var(--border); background: var(--surface); }
+    .fb-tab { border: none; background: transparent; color: var(--muted); padding: 5px; font-size: 10.5px; cursor: pointer; }
+    .fb-tab.active { background: var(--amber-soft); color: var(--amber); font-weight: 600; }
+    .mini-btn { border: 1px solid var(--border); background: var(--elevated); color: var(--text-secondary); border-radius: 4px; padding: 2px 7px; font-family: var(--mono); font-size: 10.5px; cursor: pointer; }
+    .mini-btn:hover { border-color: var(--border-hover); color: var(--amber); }
+    .select-sm { height: 26px; border: 1px solid var(--border); background: var(--bg); color: var(--text); border-radius: 5px; padding: 0 8px; font-family: var(--mono); font-size: 11.5px; }
+    @media (max-width: 960px) {
+      body { height: auto; overflow: auto; }
+      .studio-body { grid-template-columns: 1fr; }
+      .pane-left, .pane-right { border: none; border-bottom: 1px solid var(--border); }
+      .editor-pane { min-height: 260px; }
+      .term-pane { min-height: 220px; }
+    }
+  </style>
 </head>
-<body class="auth-locked">
-
-  <!-- DEMO LOGIN GATE -->
-  <div id="auth-gate" class="auth-gate" role="dialog" aria-modal="true" aria-labelledby="auth-title">
-    <div id="auth-card" class="auth-card">
-      <div class="auth-head">
-        <div class="brand">
-          <div class="brand-mark" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-              <path d="M9 2L4.2 7H7.2L3.2 11.5H6.8L2.8 15.5H15.2L11.2 11.5H14.8L10.8 7H13.8L9 2Z" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
-              <path d="M9 15.5V17.2" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round"/>
+<body>
+  <header class="site-header">
+    <div class="container header-inner" style="max-width:none;padding:0 14px;">
+      <div style="display:flex;align-items:center;gap:12px;">
+        <a class="brand" href="/">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+              <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="#F59E0B"/>
+              <path d="M12 17v4" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
             </svg>
-          </div>
-          <span class="brand-name">PinhOS</span>
-          <span class="brand-pill">pinhos.cloud</span>
-        </div>
-        <span style="font-family:var(--mono);font-size:10.5px;color:var(--emerald);">● SANDBOX</span>
+          </span>
+          <span>PinhOS</span>
+        </a>
+        <span class="pill pill-amber">INTERACTIVE SANDBOX</span>
+        <span class="mono" style="font-size:11px;color:var(--subtle);">100% client-side simulation · zero credentials required</span>
       </div>
-
-      <h1 id="auth-title" class="auth-title">Sign in to Cloud Studio</h1>
-      <p class="auth-sub">Interactive preview of the PinhOS WSS Relay, Cloud IDE, and multi-window Desktop Mode.</p>
-
-      <div class="demo-creds-box">
-        <div class="demo-creds-text">
-          Demo user: <span>demo</span><br>
-          Demo pass: <span>demo</span>
-        </div>
-        <button type="button" id="demo-fill-btn" class="demo-fill-btn">Fill demo / demo</button>
+      <div class="nav-actions">
+        <a class="btn" href="/">Back to pinhos.cloud</a>
+        <a class="btn btn-primary" href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a>
       </div>
-
-      <form id="demo-login-form" autocomplete="off">
-        <div class="auth-field">
-          <label for="auth-user">Username</label>
-          <input id="auth-user" class="auth-input" type="text" placeholder="demo" value="demo" required />
-        </div>
-        <div class="auth-field">
-          <label for="auth-pass">Password</label>
-          <input id="auth-pass" class="auth-input" type="password" placeholder="demo" value="demo" required />
-        </div>
-        <button type="submit" id="auth-submit" class="auth-submit">Launch Interactive Workspace →</button>
-        <div id="auth-msg" class="auth-msg">Simulated local session · No hardware required</div>
-      </form>
-
-      <div class="auth-foot">
-        <a href="../">&larr; Back to pinhos.cloud</a>
-        <span>wss://relay.pinhos.cloud</span>
-      </div>
-    </div>
-  </div>
-
-  <!-- SITE NAVIGATION BAR -->
-  <nav class="site-subnav" aria-label="Site navigation">
-    <ul class="site-subnav-links">
-      <li><a href="/">Product</a></li>
-      <li><a href="/demo/" aria-current="page">Demo</a></li>
-      <li><a href="/platforms/">Platforms</a></li>
-      <li><a href="/pinhdeck/">PinhDeck</a></li>
-      <li><a href="/roadmap/">Roadmap</a></li>
-      <li><a href="/security/">Security</a></li>
-      <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-    </ul>
-    <span style="font-family:var(--mono);font-size:11px;color:var(--amber);">SANDBOX SIMULATION &middot; <span id="sim-ver-pill">simulated</span></span>
-  </nav>
-
-  <!-- TOP NAVIGATION BAR -->
-  <header class="topbar">
-    <a class="brand-link" href="../" title="Back to pinhos.cloud">
-      <div class="brand-mark" aria-hidden="true">
-        <svg width="16" height="16" viewBox="0 0 18 18" fill="none">
-          <path d="M9 2L4.2 7H7.2L3.2 11.5H6.8L2.8 15.5H15.2L11.2 11.5H14.8L10.8 7H13.8L9 2Z" stroke="#F59E0B" stroke-width="1.5" stroke-linejoin="round"/>
-          <path d="M9 15.5V17.2" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round"/>
-        </svg>
-      </div>
-      <span class="brand-name">PinhOS</span>
-      <span class="brand-pill">pinhos.cloud</span>
-    </a>
-
-    <nav class="segmented-tabs" role="tablist">
-      <button class="seg-tab active" data-tab="landing">Product &amp; Ecosystem</button>
-      <button class="seg-tab" data-tab="studio">Cloud Studio IDE</button>
-      <button class="seg-tab" data-tab="desktop">Desktop Mode</button>
-      <button class="seg-tab" data-tab="devices">Devices &amp; Licensing</button>
-    </nav>
-
-    <div class="topbar-right">
-      <div class="device-pill">
-        <span id="top-dev-dot" class="dot-live"></span>
-        <select id="top-dev-select" class="dev-select" aria-label="Active Device">
-          <option value="dev1">RP2350 handheld (320×320) · Simulated</option>
-          <option value="dev2">ESP32-S3 handheld (240×135) · Simulated</option>
-          <option value="dev3">PinhDeck P4 Rev 1.0 (concept) · Simulated</option>
-        </select>
-      </div>
-      <div class="account-pill">
-        <span class="plan-tag">DEMO</span>
-        <span>demo</span>
-      </div>
-      <button type="button" id="btn-signout" class="signout-btn">Sign out</button>
     </div>
   </header>
 
-  <!-- ==================== VIEW 1: PRODUCT & ECOSYSTEM ==================== -->
-  <main id="view-landing" class="view active">
-    <div class="landing-wrap">
-      <section class="hero-block">
-        <div>
-          <div class="eyebrow"><b>Sandbox Preview</b> · RP2350, ESP32-S3, PinhDeck (concept) &amp; CM5</div>
-          <h1 class="hero-title">Pocket-scale hardware intelligence, desktop-grade cloud workspace.</h1>
-          <p class="hero-sub">
-            Whether your handheld has a 320×320 screen or a compact 240×135 display, dock into <strong>PinhOS Desktop Mode</strong> in any browser—expanding small screens (240×135, 320×320) into a multi-window workspace over a planned outbound TLS WebSocket relay.
-          </p>
-          <div class="hero-cta-row">
-            <button class="btn btn-primary" onclick="goTab('desktop')">Launch Desktop Mode</button>
-            <button class="btn" onclick="goTab('studio')">Open Cloud Studio</button>
-            <button id="btn-download-uf2" class="btn" disabled title="UF2 release asset not yet published">Download UF2 (Coming soon)</button>
-          </div>
+  <div class="studio-wrap">
+    <div class="studio-shell">
+      <!-- 36px Workbench Bar -->
+      <div class="studio-bar">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0;">
+          <select id="device-select" class="select-sm" aria-label="Simulated field unit">
+            <option value="cm5">uConsole-CM5-RackA (PRO · ARM64) · ONLINE</option>
+            <option value="lite">PinhDeck-Lite-IDF2 (LITE · ESP32-P4) · ONLINE</option>
+          </select>
+          <span class="mono" style="display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--emerald);">
+            <span class="dot dot-green"></span>
+            WSS 24B-MUX · 0x02 PTY
+          </span>
+          <span id="save-toast" class="mono" style="font-size:11px;color:var(--emerald);"></span>
         </div>
-
-        <div class="arch-card">
-          <div class="arch-card-hdr">
-            <span>SYSTEM TOPOLOGY</span>
-            <span style="color:var(--emerald);">● relay.pinhos.cloud ACTIVE</span>
-          </div>
-          <div class="arch-node">
-            <div>
-              <div class="arch-node-title">Browser Desktop Workspace (Desktop UI)</div>
-              <div class="arch-node-sub">Multi-Window Compositor · Zero MCU Video Overhead</div>
-            </div>
-            <span class="arch-node-tag">pinhos.cloud</span>
-          </div>
-          <div class="arch-link">↕ Compact JSON RPC + 1 KB Binary Frames (opcode 0x02)</div>
-          <div class="arch-node">
-            <div>
-              <div class="arch-node-title">Cloudflare Workers + Durable Objects</div>
-              <div class="arch-node-sub">Stateful Device Room · CGNAT &amp; Hotspot Traversal</div>
-            </div>
-            <span class="arch-node-tag">relay.pinhos.cloud</span>
-          </div>
-          <div class="arch-link">↕ Outbound TLS WebSocket (2 KB Scratch Buffer)</div>
-          <div class="arch-node">
-            <div>
-              <div class="arch-node-title">Handheld Field Node (RP2350 / ESP32)</div>
-              <div class="arch-node-sub">334 KB Free SRAM · Frozen XIP · Hardware Bus I/O</div>
-            </div>
-            <span class="arch-node-tag">XIP + .mpy</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="spec-strip">
-        <div class="spec-cell">
-          <div class="spec-k">Compute &amp; Memory</div>
-          <div class="spec-v">RP2350 · 334 KB Free SRAM</div>
-        </div>
-        <div class="spec-cell">
-          <div class="spec-k">Desktop Extension</div>
-          <div class="spec-v">Browser-Rendered Desktop UI</div>
-        </div>
-        <div class="spec-cell">
-          <div class="spec-k">Relay Transport</div>
-          <div class="spec-v">wss://relay.pinhos.cloud</div>
-        </div>
-        <div class="spec-cell">
-          <div class="spec-k">Device Footprint</div>
-          <div class="spec-v">2 KB Scratch · 0 FPS Video Load</div>
-        </div>
-      </section>
-
-      <section>
-        <div class="section-label">Thin-Device / Thick-Client Architecture</div>
-        <h2 class="section-title">Big-screen productivity without starving pocket silicon</h2>
-        <div class="bento-grid">
-          <div class="bento-card">
-            <span class="bento-num">01 / DESKTOP MODE (Desktop)</span>
-            <h3>Multi-Window Browser Workspace</h3>
-            <p>Small screens (240×135, 320×320) become effortless to work on: open full-size editors, BusyBox shell terminals, file trees, and live hardware mirrors side by side on your monitor.</p>
-          </div>
-          <div class="bento-card">
-            <span class="bento-num">02 / ZERO MCU COMPOSITING</span>
-            <h3>Stateless Device RPC</h3>
-            <p>The handheld never renders desktop windows or streams heavy video. Your browser composites the UI locally while exchanging tiny JSON commands and 1024-byte binary chunks over <code>relay.pinhos.cloud</code>.</p>
-          </div>
-          <div class="bento-card">
-            <span class="bento-num">03 / LIVE HARDWARE ACCESS</span>
-            <h3>Direct Peripheral &amp; Bus Control</h3>
-            <p>Run UART1 serial sessions, scan I2C/Wi-Fi spectrum, inspect CAN/OBD cartridges, or edit SD files directly from your desktop keyboard while preserving 96 KB contiguous SRAM on the device.</p>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div class="section-label">Editions</div>
-        <h2 class="section-title">Transparent licensing for solo makers and field teams</h2>
-        <div class="pricing-grid">
-          <div class="tier-card">
-            <div>
-              <div class="tier-name"><span>Community / Open Core</span><span class="mono-id">POLYFORM NONCOMMERCIAL</span></div>
-              <div class="tier-price">Free <span>/ noncommercial</span></div>
-              <p class="tier-desc">Everything required to run PinhOS Core OS locally on RP2350, ESP32, CM5 (in dev), or custom hardware builds.</p>
-              <ul class="tier-list">
-                <li>Complete PinhOS Core OS, Dual-UI Engine &amp; 5 JSON Themes</li>
-                <li>BusyBox CLI, File Commander, Text Editor &amp; UART1 Console</li>
-                <li>Local LAN WebPortal &amp; SoftAP Captive Setup</li>
-                <li>Planned: Cloud Studio &amp; Desktop Mode access (in development)</li>
-              </ul>
-            </div>
-            <button class="btn" onclick="goTab('desktop')">Try Desktop Mode</button>
-          </div>
-
-          <div class="tier-card featured">
-            <div>
-              <div class="tier-name"><span>PinhOS Pro</span><span class="preview-tag">PREVIEW — NOT YET AVAILABLE</span></div>
-              <div class="tier-price">TBD <span>/ preview only</span></div>
-              <p class="tier-desc">Planned commercial packaging for multi-device fleet docking, persistent cloud workspaces, and optional field packs. Not yet available for purchase.</p>
-              <ul class="tier-list">
-                <li>Planned: Multi-handheld docking &amp; saved multi-window layouts</li>
-                <li>Planned: Cloud Studio IDE with encrypted backups</li>
-                <li>Planned: Optional NetOps &amp; industrial field packs</li>
-                <li>Planned: Offline grace cache for air-gapped operations</li>
-              </ul>
-            </div>
-            <button class="btn btn-primary" onclick="goTab('devices')">Inspect Devices &amp; Preview License</button>
-          </div>
-        </div>
-      </section>
-    </div>
-  </main>
-
-  <!-- ==================== VIEW 2: CLOUD STUDIO IDE ==================== -->
-  <section id="view-studio" class="view">
-    <div class="studio-grid">
-      <aside class="studio-left">
-        <div class="panel" style="flex:1;">
-          <div class="panel-head">
-            <span>SD File Tree</span>
-            <button id="btn-new-file" class="btn btn-sm">+ File</button>
-          </div>
-          <div class="tree-path-bar">
-            <span>/sd/pinhos/</span>
-            <span id="tree-file-count">5 files</span>
-          </div>
-          <ul id="file-tree" class="file-list"></ul>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <span>Device Telemetry</span>
-            <span style="color:var(--emerald);font-family:var(--mono);font-size:10.5px;">● LIVE</span>
-          </div>
-          <div class="compact-telem">
-            <div class="ct-row">
-              <span class="ct-k">Free SRAM</span>
-              <span id="ide-sram-txt" class="ct-v ok">334 / 520 KB</span>
-            </div>
-            <div class="sram-bar-track"><div id="ide-sram-bar" class="sram-bar-fill" style="width:64%;"></div></div>
-            <div class="ct-row">
-              <span class="ct-k">Largest Block</span>
-              <span class="ct-v">96 KB</span>
-            </div>
-            <div class="ct-row">
-              <span class="ct-k">Wi-Fi Signal</span>
-              <span id="ide-wifi-txt" class="ct-v">-49 dBm</span>
-            </div>
-            <div class="ct-row">
-              <span class="ct-k">Native Screen</span>
-              <span id="ide-res-txt" class="ct-v amber">320×320 IPS</span>
-            </div>
-          </div>
-        </div>
-      </aside>
-
-      <section class="studio-center">
-        <div class="panel editor-panel">
-          <div class="editor-bar">
-            <div class="file-tab-chip">
-              <span id="editor-filename">apps/hello_world.py</span>
-              <span id="editor-dirty-dot" class="unsaved-dot"></span>
-            </div>
-            <div style="display:flex; gap:8px; flex-wrap:wrap;">
-              <button class="btn btn-sm" onclick="goTab('desktop')">Expand to Desktop Mode ↗</button>
-              <button id="btn-check-syntax" class="btn btn-sm">Check Syntax</button>
-              <button id="btn-deploy-run" class="btn btn-sm btn-primary">Deploy &amp; Run</button>
-            </div>
-          </div>
-          <div class="editor-stage">
-            <div id="editor-gutter" class="line-gutter">1</div>
-            <div class="code-stack">
-              <pre id="code-pre" class="code-pre" aria-hidden="true"></pre>
-              <textarea id="code-input" class="code-input" spellcheck="false" wrap="off"></textarea>
-            </div>
-          </div>
-        </div>
-
-        <div id="wss-panel" class="panel wss-panel">
-          <div class="panel-head">
-            <span>WSS Relay Inspector · wss://relay.pinhos.cloud/ws</span>
-            <div style="display:flex; gap:6px;">
-              <button id="btn-wss-clear" class="btn btn-sm btn-ghost">Clear</button>
-              <button id="btn-wss-toggle" class="btn btn-sm">Collapse</button>
-            </div>
-          </div>
-          <div id="wss-log" class="wss-log"></div>
-        </div>
-      </section>
-
-      <aside class="studio-right">
-        <div class="panel">
-          <div class="panel-head">
-            <span id="mirror-head-lbl">Live Display (320×320)</span>
-            <button id="btn-capture-frame" class="btn btn-sm">Capture Frame</button>
-          </div>
-          <div class="lcd-stage">
-            <div class="lcd-chassis">
-              <canvas id="pico-canvas" width="320" height="320"></canvas>
-            </div>
-            <div class="stream-prog">
-              <span id="stream-label">51.3 KB BMP4 · Ready</span>
-              <div class="stream-track"><div id="stream-fill" class="stream-fill"></div></div>
-            </div>
-          </div>
-          <div class="hw-deck">
-            <div class="hw-fkeys">
-              <button class="hw-btn fn" data-key="F1">F1<sub>Help</sub></button>
-              <button class="hw-btn fn" data-key="F2">F2<sub>Theme</sub></button>
-              <button class="hw-btn fn" data-key="F3">F3<sub>Mode</sub></button>
-              <button class="hw-btn fn" data-key="F4">F4<sub>Settings</sub></button>
-              <button class="hw-btn fn" data-key="F5">F5<sub>Notes</sub></button>
-            </div>
-            <div class="hw-dpad">
-              <button class="hw-btn" data-key="UP">▲</button>
-              <button class="hw-btn" data-key="DOWN">▼</button>
-              <button class="hw-btn" data-key="LEFT">◀</button>
-              <button class="hw-btn" data-key="RIGHT">▶</button>
-              <button class="hw-btn ent" data-key="ENT">ENT</button>
-              <button class="hw-btn" data-key="ESC">ESC</button>
-            </div>
-          </div>
-        </div>
-      </aside>
-    </div>
-  </section>
-
-  <!-- ==================== VIEW 3: DESKTOP MODE (Desktop) ==================== -->
-  <section id="view-desktop" class="view">
-    <div class="desk-shell">
-      <!-- Top Context Strip explaining Thin-MCU / Thick-Browser Docking -->
-      <div class="desk-banner">
-        <div class="desk-banner-left">
-          <span class="desk-mode-pill">● DESKTOP SESSION ACTIVE</span>
-          <span id="desk-hw-summary" class="desk-hw-tag">Docked: RP2350 handheld (320×320 → Expanded Desktop Workspace)</span>
-          <span class="desk-hw-tag">MCU Overhead: 2 KB Scratch · Zero Video Streaming</span>
-        </div>
-        <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button class="btn btn-sm" onclick="tileDesktopWindows('dev')">Tile: Code + Shell + Mirror</button>
-          <button class="btn btn-sm" onclick="tileDesktopWindows('field')">Tile: Field Diagnostics</button>
-          <button class="btn btn-sm btn-primary" onclick="deskRunActiveCode()">▶ Run on Device</button>
-        </div>
+        <div class="mono" style="font-size:11px;color:var(--subtle);" id="io-stats">TX 0B · RX 0B</div>
       </div>
 
-      <!-- Multi-Window Compositor Canvas -->
-      <div id="desk-canvas" class="desk-canvas">
+      <!-- 3-Pane Studio -->
+      <div class="studio-body">
+        <!-- Left: Device Filesystem -->
+        <aside class="pane pane-left">
+          <div class="pane-head">
+            <span>Device FS</span>
+            <button id="btn-new-file" class="mini-btn" title="New app">+</button>
+          </div>
+          <div id="file-list" class="file-list"></div>
+          <div class="mono" style="padding:6px 10px;border-top:1px solid var(--border);font-size:10px;color:var(--subtle);">
+            FHS: /opt/pinhos · /etc/pinhos
+          </div>
+        </aside>
 
-        <!-- Window 1: Full-Size Code & Applet Studio -->
-        <div id="win-editor" class="desk-win focused" style="left:14px; top:14px; width:47%; height:62%;">
-          <div class="desk-win-bar" data-win="win-editor">
-            <div class="desk-win-title">
-              <span>[CODE] <span id="desk-ed-title">apps/hello_world.py</span></span>
-              <span class="desk-win-rpc">op: fs_read / fs_write</span>
+        <!-- Center: Editor + Interactive Terminal -->
+        <section class="pane">
+          <div class="editor-pane">
+            <div class="pane-head">
+              <span id="active-path" class="mono" style="text-transform:none;color:var(--text-secondary);">/opt/pinhos/apps/net_probe.py</span>
+              <div style="display:flex;gap:6px;">
+                <button id="btn-save" class="mini-btn">Save</button>
+                <button id="btn-run" class="mini-btn" style="background:var(--amber);border-color:var(--amber);color:#09090B;font-weight:600;">Run</button>
+              </div>
             </div>
-            <div class="desk-win-ctrls">
-              <button class="btn btn-xs" onclick="deskSaveCode()">Save SD</button>
-              <button class="win-dot-btn" onclick="toggleMinWin('win-editor')" title="Minimize">_</button>
+            <div class="editor-body">
+              <div id="gutter" class="gutter mono"></div>
+              <textarea id="code-area" class="code-area" spellcheck="false"></textarea>
             </div>
           </div>
-          <div class="desk-win-body">
-            <textarea id="desk-code-area" class="desk-editor-area" spellcheck="false"></textarea>
-          </div>
-          <div class="desk-resize-handle" data-resize="win-editor"></div>
-        </div>
 
-        <!-- Window 2: BusyBox CLI & Remote Terminal -->
-        <div id="win-shell" class="desk-win" style="left:14px; top:calc(62% + 26px); width:47%; height:calc(38% - 40px);">
-          <div class="desk-win-bar" data-win="win-shell">
-            <div class="desk-win-title">
-              <span>[TERM] PinhOS BusyBox Shell</span>
-              <span class="desk-win-rpc">op: cli_exec</span>
+          <div class="term-pane">
+            <div class="pane-head">
+              <span>Remote Console (0x02 PTY)</span>
+              <div style="display:flex;gap:4px;flex-wrap:wrap;">
+                <button class="mini-btn" data-cmd="ip addr">ip</button>
+                <button class="mini-btn" data-cmd="lldp">lldp</button>
+                <button class="mini-btn" data-cmd="ping 10.10.0.1">ping</button>
+                <button class="mini-btn" data-cmd="uptime">uptime</button>
+                <button class="mini-btn" data-cmd="tcpdump">pcap</button>
+                <button class="mini-btn" data-cmd="clear">clear</button>
+              </div>
             </div>
-            <div class="desk-win-ctrls">
-              <button class="win-dot-btn" onclick="toggleMinWin('win-shell')" title="Minimize">_</button>
-            </div>
-          </div>
-          <div class="desk-win-body">
-            <div id="desk-shell-out" class="desk-shell-out">PinhOS (simulated) (RP2350 @ 240MHz) — Desktop Remote Shell
-Type a command (try: free, df, i2cscan, ls /sd/pinhos/apps, hwinfo)
-</div>
-            <form id="desk-shell-form" class="desk-shell-input-row">
-              <span style="color:var(--amber);font-weight:700;">pinhos:/sd$</span>
-              <input id="desk-shell-input" class="desk-shell-input" type="text" placeholder="Enter BusyBox command..." autocomplete="off" />
-              <button type="submit" class="btn btn-xs">Send</button>
+            <div id="term-out" class="term-out"></div>
+            <form id="term-form" class="term-in-row">
+              <span id="term-prompt" style="color:var(--amber);">pinhos@uconsole-cm5:~$</span>
+              <input id="term-in" class="term-in" autocomplete="off" placeholder="Type 'help', 'ip addr', 'lldp', 'ping 10.10.0.1'..." />
             </form>
           </div>
-          <div class="desk-resize-handle" data-resize="win-shell"></div>
-        </div>
+        </section>
 
-        <!-- Window 3: Handheld Screen Mirror & Virtual F1-F5 Controller -->
-        <div id="win-mirror" class="desk-win" style="left:calc(47% + 26px); top:14px; width:calc(53% - 40px); height:52%;">
-          <div class="desk-win-bar" data-win="win-mirror">
-            <div class="desk-win-title">
-              <span>[LCD] <span id="desk-mirror-title">Native 320×320 Display Mirror</span></span>
-              <span class="desk-win-rpc">1 KB binary chunks</span>
-            </div>
-            <div class="desk-win-ctrls">
-              <button class="btn btn-xs" onclick="dexRefreshMirror()">Refresh</button>
-              <button class="win-dot-btn" onclick="toggleMinWin('win-mirror')" title="Minimize">_</button>
-            </div>
+        <!-- Right: Live Remote Display Mirror -->
+        <aside class="pane pane-right">
+          <div class="pane-head">
+            <span>Live Display Mirror</span>
+            <button id="btn-refresh-fb" class="mini-btn">Sync</button>
           </div>
-          <div class="desk-win-body">
-            <div class="desk-mirror-wrap">
-              <canvas id="desk-mini-canvas" width="320" height="320" style="width:220px;height:220px;"></canvas>
-              <div style="display:flex; gap:6px; flex-wrap:wrap; justify-content:center;">
-                <button class="btn btn-xs" onclick="dexSendKey('F1')">F1 Help</button>
-                <button class="btn btn-xs" onclick="dexSendKey('F2')">F2 Theme</button>
-                <button class="btn btn-xs" onclick="dexSendKey('F3')">F3 GUI/TUI</button>
-                <button class="btn btn-xs" onclick="dexSendKey('LEFT')">◀</button>
-                <button class="btn btn-xs" onclick="dexSendKey('RIGHT')">▶</button>
-                <button class="btn btn-xs btn-primary" onclick="dexSendKey('ENT')">ENT</button>
+          <div style="padding:10px;display:flex;flex-direction:column;gap:12px;overflow-y:auto;">
+            <div class="fb-card">
+              <div style="display:flex;justify-content:space-between;padding:5px 8px;background:#141418;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:10px;color:var(--muted);">
+                <span id="fb-badge" style="color:var(--amber);">MODERN · CM5</span>
+                <span id="fb-clock" class="mono"></span>
+              </div>
+              <div id="fb-screen" style="padding:10px;font-family:var(--mono);font-size:10.5px;"></div>
+              <div class="fb-tabs">
+                <button class="fb-tab active" data-fb="home">Home</button>
+                <button class="fb-tab" data-fb="sys">Sys</button>
+                <button class="fb-tab" data-fb="lldp">LLDP</button>
+              </div>
+            </div>
+
+            <div style="border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:10px;font-size:11.5px;">
+              <div class="mono" style="font-size:10px;text-transform:uppercase;color:var(--subtle);margin-bottom:8px;">Active Channels &amp; Policy</div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                <span style="color:var(--text-secondary);">0x02 PTY / Serial</span>
+                <span class="mono" style="color:var(--emerald);font-size:10.5px;">ATTACHED</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:5px;">
+                <span style="color:var(--text-secondary);">0x04 Wireshark PCAP</span>
+                <span id="ch-pcap" class="mono" style="color:var(--sky);font-size:10.5px;">PRO · 2FA</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;margin-bottom:8px;">
+                <span style="color:var(--text-secondary);">0x03 LAN Tunnel</span>
+                <span id="ch-tunnel" class="mono" style="color:var(--sky);font-size:10.5px;">PRO · 2FA</span>
+              </div>
+              <div class="mono" style="padding-top:6px;border-top:1px solid var(--border);font-size:10px;color:var(--subtle);display:flex;justify-content:space-between;">
+                <span>CIDR Allowlist</span>
+                <span style="color:var(--text-secondary);">10.10.0.0/24 : [22,443]</span>
               </div>
             </div>
           </div>
-          <div class="desk-resize-handle" data-resize="win-mirror"></div>
-        </div>
-
-        <!-- Window 4: SD File Explorer & Hardware Bus Inspector -->
-        <div id="win-files" class="desk-win" style="left:calc(47% + 26px); top:calc(52% + 26px); width:calc(53% - 40px); height:calc(48% - 40px);">
-          <div class="desk-win-bar" data-win="win-files">
-            <div class="desk-win-title">
-              <span>[SD + HW] Files &amp; Peripheral Bus Telemetry</span>
-              <span class="desk-win-rpc">op: fs_list / status</span>
-            </div>
-            <div class="desk-win-ctrls">
-              <button class="win-dot-btn" onclick="toggleMinWin('win-files')" title="Minimize">_</button>
-            </div>
-          </div>
-          <div class="desk-win-body">
-            <div class="desk-bus-grid">
-              <div class="desk-bus-card">
-                <div class="desk-bus-k">SRAM Headroom</div>
-                <div class="desk-bus-v" style="color:var(--emerald);">334 KB Free (96K blk)</div>
-                <div class="desk-bus-s">Frozen XIP Core · 0% Desktop bloat</div>
-              </div>
-              <div class="desk-bus-card">
-                <div class="desk-bus-k">Hardware Buses</div>
-                <div id="desk-bus-hw" class="desk-bus-v">I2C 0x1F · UART1 · SPI0</div>
-                <div class="desk-bus-s">BLE 5.2 HID Ready · WDT 8s</div>
-              </div>
-            </div>
-            <table class="desk-files-table">
-              <thead>
-                <tr><th>Path (/sd/pinhos/)</th><th>Size</th><th>Action</th></tr>
-              </thead>
-              <tbody id="desk-files-tbody"></tbody>
-            </table>
-          </div>
-          <div class="desk-resize-handle" data-resize="win-files"></div>
-        </div>
-
-      </div>
-
-      <!-- Desktop Bottom Taskbar / Dock -->
-      <div class="desk-dock">
-        <div class="desk-dock-apps">
-          <button class="dock-chip open" data-dock="win-editor" onclick="toggleDockWin('win-editor')"><span class="dock-dot"></span>Code Studio</button>
-          <button class="dock-chip open" data-dock="win-shell" onclick="toggleDockWin('win-shell')"><span class="dock-dot"></span>BusyBox Shell</button>
-          <button class="dock-chip open" data-dock="win-mirror" onclick="toggleDockWin('win-mirror')"><span class="dock-dot"></span>Screen Mirror</button>
-          <button class="dock-chip open" data-dock="win-files" onclick="toggleDockWin('win-files')"><span class="dock-dot"></span>SD &amp; Hardware</button>
-        </div>
-        <div class="desk-dock-status">
-          <span style="color:var(--emerald);">● wss://relay.pinhos.cloud/ws</span>
-          <span id="desk-dock-dev">RP2350 handheld (320×320)</span>
-          <span id="desk-clock">15:27</span>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ==================== VIEW 4: DEVICES & LICENSING ==================== -->
-  <section id="view-devices" class="view">
-    <div class="fleet-wrap">
-      <div class="page-top">
-        <div>
-          <h2>Devices &amp; Licensing <span class="preview-tag" style="vertical-align:middle;margin-left:8px;">SANDBOX PREVIEW</span></h2>
-          <p>Simulated fleet view. Cloud pairing, device key rotation, and licensing are not yet implemented in the repository. Read <a href="/security/" style="color:var(--amber);">Security documentation</a> for current vs. planned controls.</p>
-        </div>
-        <button id="btn-pair-modal" class="btn btn-primary">+ Pair New Device</button>
-      </div>
-
-      <div class="panel">
-        <div class="panel-head">
-          <span>Paired Hardware Fleet</span>
-          <span class="mono-id">3 REGISTERED UNITS</span>
-        </div>
-        <div class="table-wrap">
-          <table class="fleet-table">
-            <thead>
-              <tr>
-                <th>Device Name</th>
-                <th>Native Display</th>
-                <th>Hardware Unique ID</th>
-                <th>WSS Relay</th>
-                <th>License Tier</th>
-                <th style="text-align:right;">Controls</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr>
-                <td><strong>RP2350 handheld (320×320)</strong><div style="font-size:11.5px;color:var(--subtle);">Simulated Field Unit · 192.168.1.93</div></td>
-                <td class="mono-id">320×320 IPS</td>
-                <td class="mono-id">E66368254F3B2829</td>
-                <td><span class="status-badge on">Simulated · 18ms</span></td>
-                <td><span class="preview-tag">Preview</span></td>
-                <td style="text-align:right;white-space:nowrap;">
-                  <button class="btn btn-sm btn-primary" onclick="dockDevice('dev1')">Desktop Mode</button>
-                  <button class="btn btn-sm" onclick="selectFleetDevice('dev1')">Studio</button>
-                  <button class="btn btn-sm" onclick="notify('Simulated key rotation for E66368254F3B2829', 'ok')">Rotate Key</button>
-                </td>
-              </tr>
-              <tr>
-                <td><strong>ESP32-S3 handheld (240×135)</strong><div style="font-size:11.5px;color:var(--subtle);">Simulated Pocket Node · LoRa SX1262 module</div></td>
-                <td class="mono-id" style="color:var(--amber);">240×135 TFT</td>
-                <td class="mono-id">C40819F2B731A055</td>
-                <td><span class="status-badge on">Simulated · 21ms</span></td>
-                <td><span class="preview-tag">Preview</span></td>
-                <td style="text-align:right;white-space:nowrap;">
-                  <button class="btn btn-sm btn-primary" onclick="dockDevice('dev2')">Desktop Mode</button>
-                  <button class="btn btn-sm" onclick="selectFleetDevice('dev2')">Studio</button>
-                  <button class="btn btn-sm" onclick="notify('Simulated key rotation for C40819F2B731A055', 'ok')">Rotate Key</button>
-                </td>
-              </tr>
-              <tr>
-                <td><strong>PinhDeck P4 Rev 1.0</strong><span class="concept-tag">Concept hardware</span><div style="font-size:11.5px;color:var(--subtle);">ESP32-P4 + ESP32-C6 · 62×72 mm 20-pin Bay · microSD</div></td>
-                <td class="mono-id">4.0&quot; 320×320 IPS</td>
-                <td class="mono-id">P4D88201E94C7710</td>
-                <td><span class="status-badge on">Simulated · 14ms</span></td>
-                <td><span class="preview-tag">Preview</span></td>
-                <td style="text-align:right;white-space:nowrap;">
-                  <button class="btn btn-sm btn-primary" onclick="dockDevice('dev3')">Desktop Mode</button>
-                  <button class="btn btn-sm" onclick="selectFleetDevice('dev3')">Studio</button>
-                  <a class="btn btn-sm" href="/pinhdeck/" style="text-decoration:none;">Target Spec</a>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div class="entitlement-grid">
-        <div class="panel">
-          <div class="panel-head">
-            <span>License Entitlement Schema (Preview, not yet available)</span>
-            <span class="preview-tag">PREVIEW — NOT YET AVAILABLE</span>
-          </div>
-          <div style="padding:14px;">
-            <div class="key-box">
-{<br>
-&nbsp;&nbsp;"status": "preview_not_yet_available",<br>
-&nbsp;&nbsp;"schema": "pinhos.license.draft",<br>
-&nbsp;&nbsp;"unique_id": "E66368254F3B2829",<br>
-&nbsp;&nbsp;"tier": "PRO_PREVIEW",<br>
-&nbsp;&nbsp;"packs": ["netops_audit", "modbus_can", "desktop_cloud"]<br>
-}
-            </div>
-          </div>
-        </div>
-
-        <div class="panel">
-          <div class="panel-head">
-            <span>Pro Field Packs (Preview, not yet available)</span>
-            <span class="preview-tag">PREVIEW — NOT YET AVAILABLE</span>
-          </div>
-          <div>
-            <div class="pack-row">
-              <div>
-                <div style="font-weight:600;font-size:13px;">NetOps VLAN &amp; Switch Audit</div>
-                <div style="font-size:11.5px;color:var(--muted);">Planned field pack concept (not yet available)</div>
-              </div>
-              <span class="status-badge off">Preview</span>
-            </div>
-            <div class="pack-row">
-              <div>
-                <div style="font-weight:600;font-size:13px;">Industrial Modbus &amp; CAN</div>
-                <div style="font-size:11.5px;color:var(--muted);">Planned field pack concept (not yet available)</div>
-              </div>
-              <span class="status-badge off">Preview</span>
-            </div>
-            <div class="pack-row">
-              <div>
-                <div style="font-weight:600;font-size:13px;">C-Native MP3 / DSP Audio</div>
-                <div style="font-size:11.5px;color:var(--muted);">Planned native module concept (not yet available)</div>
-              </div>
-              <span class="status-badge off">Preview</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- PAIR NEW DEVICE MODAL -->
-  <div id="pair-modal" class="modal-bg">
-    <div class="modal-card">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <h3 style="font-size:16px;font-weight:700;">Pair New Device</h3>
-        <button id="btn-pair-close" class="btn btn-sm btn-ghost">✕</button>
-      </div>
-      <p style="font-size:13px;color:var(--muted);margin-top:8px;">
-        On your handheld, navigate to <strong style="color:var(--text);">[6] NET → Pair Cloud Portal</strong> and enter this 6-digit pairing code to bind <code style="font-family:var(--mono);font-size:12px;">machine.unique_id()</code> to <code style="font-family:var(--mono);font-size:12px;">relay.pinhos.cloud</code>:
-      </p>
-      <div id="pair-code-val" class="code-display">482-915</div>
-      <div style="display:flex;justify-content:flex-end;gap:8px;">
-        <button id="btn-pair-regen" class="btn btn-sm">Regenerate</button>
-        <button id="btn-pair-confirm" class="btn btn-sm btn-primary">Verify Handshake</button>
+        </aside>
       </div>
     </div>
   </div>
 
-  <!-- TOAST STACK -->
-  <div id="toast-stack" class="toasts"></div>
-
-  <footer class="demo-footer">
-    <span>PinhOS Sandbox Demo &middot; Core OS licensed under <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer">PolyForm Noncommercial License 1.0.0</a> &middot; <a href="/security/">Security</a></span>
-    <span>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems.</span>
-  </footer>
-
-<script>
-(() => {
-  const DEVICES = {
-    dev1: {
-      name: "RP2350 handheld (320×320)",
-      resLabel: "320×320 IPS",
-      w: 320, h: 320,
-      sram: "334 / 520 KB",
-      bus: "I2C 0x1F · UART1 · SPI0",
-      summary: "Docked: RP2350 handheld (320×320 → Expanded Desktop Workspace)"
-    },
-    dev2: {
-      name: "ESP32-S3 handheld (240×135)",
-      resLabel: "240×135 TFT",
-      w: 240, h: 135,
-      sram: "298 / 520 KB",
-      bus: "TCA8418 · LoRa SX1262 module · I2C",
-      summary: "Docked: ESP32-S3 handheld (240×135 → Expanded Desktop Workspace)"
-    },
-    dev3: {
-      name: "PinhDeck P4 Rev 1.0 (concept)",
-      resLabel: "320×320 IPS",
-      w: 320, h: 320,
-      modern: true,
-      sram: "Concept spec",
-      bus: "20-pin bay · 2×10 GPIO · CAN / RS-485",
-      summary: "Docked: PinhDeck P4 Rev 1.0 (Concept hardware — ESP32-P4 + ESP32-C6)"
-    }
-  };
-
-  const FILES = {
-    "apps/hello_world.py": {
-      size: "1.8 KB",
-      code: `# PinhOS Sandboxed Applet (apps/hello_world.py)
-APP_META = {
-    "id": "hello_world",
-    "name": "Hello PinhOS",
-    "version": "simulated",
-    "category": "System",
-    "entry": "main",
-    "min_sram": 16384,
-    "ui_modes": ["gui", "tui"],
-}
-
-def main(ctx):
-    board = ctx.board
-    theme = ctx.theme
-    prev = ctx.load_state(default={"runs": 0})
-    runs = int(prev.get("runs", 0)) + 1
-    ctx.save_state({"runs": runs})
-
-    board.fill(theme.color("bg"))
-    board.fill_rect(0, 0, board.display_width, 22, theme.color("accent"))
-    board.text("HELLO PINHOS [Desktop WSS]", 10, 7, theme.color("accent_fg"))
-    board.text("Sandboxed Runs: {}".format(runs), 16, 54, theme.color("ok"))
-    board.text("Status: ISOLATED OK", 16, 74, theme.color("text"))
-    board.show()
-    return {"app_id": ctx.app_id, "runs": runs}`
-    },
-    "apps/wifi_spectrum.py": {
-      size: "4.6 KB",
-      code: `# 2.4 GHz Wi-Fi Spectrum Analyzer (apps/wifi_spectrum.py)
-import network
-
-APP_META = {
-    "id": "wifi_spectrum",
-    "name": "Wi-Fi Spectrum",
-    "version": "1.1.0",
-    "category": "Network",
-    "entry": "main",
-    "min_sram": 32768,
-    "needs_radio": True,
-    "ui_modes": ["gui", "tui"],
-}
-
-def main(ctx):
-    wlan = network.WLAN(network.STA_IF)
-    wlan.active(True)
-    aps = wlan.scan()
-    ctx.yield_(step_web=True)
-    return {"aps_found": len(aps)}`
-    },
-    "tools/net_tools.py": {
-      size: "5.4 KB",
-      code: `# PinhOS Network Field Probes (tools/net_tools.py)
-import socket, time
-
-APP_META = {
-    "id": "net_tools",
-    "name": "Network Probes",
-    "version": "1.1.0",
-    "category": "Network",
-    "entry": "main",
-    "min_sram": 40960,
-    "needs_radio": True,
-    "ui_modes": ["gui", "tui"],
-}
-
-def tcp_probe(host, port, timeout_s=0.6):
-    s = socket.socket()
-    s.settimeout(timeout_s)
-    t0 = time.ticks_ms()
-    s.connect(socket.getaddrinfo(host, port)[0][-1])
-    dt = time.ticks_diff(time.ticks_ms(), t0)
-    s.close()
-    return True, dt`
-    },
-    "themes/obsidian_amber.json": {
-      size: "468 B",
-      code: `{
-  "id": "obsidian_amber",
-  "name": "Obsidian Amber",
-  "version": 2,
-  "font": "bold",
-  "uppercase_headers": true,
-  "colors": {
-    "bg": "#090A0D",
-    "surface": "#111318",
-    "header_bg": "#F59E0B",
-    "header_fg": "#090A0D",
-    "text": "#F4F5F7",
-    "text_muted": "#8E95A5",
-    "accent": "#F59E0B",
-    "accent_fg": "#090A0D",
-    "border": "#262B36",
-    "ok": "#10B981",
-    "warn": "#F59E0B",
-    "err": "#EF4444"
-  }
-}`
-    },
-    "config.json": {
-      size: "584 B",
-      code: `{
-  "board": "rp2350",
-  "ui_mode": "gui",
-  "boot_screen": "desktop",
-  "theme": "obsidian_amber",
-  "cpu_freq_mhz": 240,
-  "swap_max_kb": 1024,
-  "wdt_timeout_ms": 8000,
-  "cloud_wss_enabled": true,
-  "cloud_relay_url": "wss://relay.pinhos.cloud/ws"
-}`
-    }
-  };
-
-  const THEMES = [
-    { name: "Obsidian Amber", bg: "#090A0D", surface: "#111318", border: "#262B36", accent: "#F59E0B", accentFg: "#090A0D", text: "#F4F5F7", muted: "#8E95A5", ok: "#10B981", warn: "#F59E0B" },
-    { name: "Cyber Amber", bg: "#0A0C10", surface: "#12161F", border: "#9E7216", accent: "#00E5FF", accentFg: "#0A0C10", text: "#FFB000", muted: "#9E7216", ok: "#00FF9C", warn: "#FF9900" },
-    { name: "Phosphor Green", bg: "#070C09", surface: "#0E1712", border: "#15803D", accent: "#10B981", accentFg: "#070C09", text: "#ECFDF5", muted: "#6EE7B7", ok: "#10B981", warn: "#FBBF24" },
-    { name: "Arctic Daylight", bg: "#F1F5F9", surface: "#E2E8F0", border: "#94A3B8", accent: "#0F172A", accentFg: "#FFFFFF", text: "#0F172A", muted: "#475569", ok: "#059669", warn: "#D97706" }
-  ];
-
-  const state = {
-    activeDev: "dev1",
-    activeFile: "apps/hello_world.py",
-    themeIdx: 0,
-    uiMode: "GUI",
-    helpOpen: false,
-    chipIdx: 0,
-    seq: 20,
-    sramKb: 334,
-    zTop: 10
-  };
-
-  window.notify = function(msg, type = "") {
-    const stack = document.getElementById("toast-stack");
-    const el = document.createElement("div");
-    el.className = "toast-item " + type;
-    el.textContent = msg;
-    stack.appendChild(el);
-    setTimeout(() => {
-      el.style.opacity = "0";
-      el.style.transition = "opacity 0.2s";
-      setTimeout(() => el.remove(), 220);
-    }, 2600);
-  };
-
-  window.goTab = function(tabName) {
-    document.querySelectorAll(".seg-tab").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
-    document.querySelectorAll(".view").forEach(v => v.classList.toggle("active", v.id === "view-" + tabName));
-    if (tabName === "desk") {
-      syncDesktopFromState();
-    }
-  };
-
-  document.querySelectorAll(".seg-tab").forEach(b => {
-    b.addEventListener("click", () => goTab(b.dataset.tab));
-  });
-
-  // --- WSS Relay Log ---
-  function appendWss(dir, payload) {
-    const box = document.getElementById("wss-log");
-    const row = document.createElement("div");
-    row.className = "wss-entry";
-    const ts = new Date().toTimeString().slice(0, 8);
-    const cls = dir.startsWith("BIN") ? "bin" : (dir.startsWith("TX") ? "tx" : "rx");
-    row.innerHTML = `<span class="wss-time">${ts}</span><span class="wss-tag ${cls}">${dir}</span><span class="wss-msg">${esc(payload)}</span>`;
-    box.appendChild(row);
-    while (box.children.length > 35) box.removeChild(box.firstChild);
-    box.scrollTop = box.scrollHeight;
-  }
-
-  function esc(s) {
-    return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  }
-
-  // --- Syntax Highlighter & Editor ---
-  function syntaxHtml(src, file) {
-    let h = esc(src);
-    if (file.endsWith(".json")) {
-      return h.replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?)/g, m => {
-        if (/^"/.test(m)) return /:$/.test(m) ? `<span class="tok-key">${m}</span>` : `<span class="tok-str">${m}</span>`;
-        if (/true|false|null/.test(m)) return `<span class="tok-kw">${m}</span>`;
-        return `<span class="tok-num">${m}</span>`;
-      });
-    }
-    return h.replace(
-      /(#.*$)|("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')|\b(def|return|import|from|if|else|elif|for|while|in|try|except|True|False|None)\b|\b(APP_META|main|ctx|board|theme)\b|\b(\d+)\b/gm,
-      (m, com, str, kw, fn, num) => {
-        if (com) return `<span class="tok-com">${com}</span>`;
-        if (str) return `<span class="tok-str">${str}</span>`;
-        if (kw) return `<span class="tok-kw">${kw}</span>`;
-        if (fn) return `<span class="tok-fn">${fn}</span>`;
-        if (num) return `<span class="tok-num">${num}</span>`;
-        return m;
-      }
-    );
-  }
-
-  const fileTreeEl = document.getElementById("file-tree");
-  const codeInput = document.getElementById("code-input");
-  const codePre = document.getElementById("code-pre");
-  const gutter = document.getElementById("editor-gutter");
-
-  function renderTree() {
-    fileTreeEl.innerHTML = "";
-    const keys = Object.keys(FILES);
-    document.getElementById("tree-file-count").textContent = `${keys.length} files`;
-    keys.forEach(path => {
-      const li = document.createElement("li");
-      li.className = "file-row" + (path === state.activeFile ? " active" : "");
-      li.innerHTML = `<span>${path}</span><span class="file-size">${FILES[path].size}</span>`;
-      li.onclick = () => loadFile(path);
-      fileTreeEl.appendChild(li);
-    });
-    renderDeskFileTable();
-  }
-
-  function refreshEditorHighlight() {
-    const txt = codeInput.value;
-    codePre.innerHTML = syntaxHtml(txt, state.activeFile) + "\n";
-    const count = txt.split("\n").length;
-    let nums = "";
-    for (let i = 1; i <= count; i++) nums += i + "\n";
-    gutter.textContent = nums;
-  }
-
-  function loadFile(path) {
-    state.activeFile = path;
-    document.getElementById("editor-filename").textContent = path;
-    document.getElementById("editor-dirty-dot").style.display = "none";
-    codeInput.value = FILES[path].code;
-    refreshEditorHighlight();
-    renderTree();
-    syncDesktopFromState();
-  }
-
-  codeInput.addEventListener("input", () => {
-    FILES[state.activeFile].code = codeInput.value;
-    document.getElementById("editor-dirty-dot").style.display = "inline-block";
-    refreshEditorHighlight();
-  });
-  codeInput.addEventListener("scroll", () => {
-    codePre.scrollTop = codeInput.scrollTop;
-    codePre.scrollLeft = codeInput.scrollLeft;
-    gutter.scrollTop = codeInput.scrollTop;
-  });
-
-  // --- Handheld Canvas Renderer (adapts to 320x320 RP2350/ESP32-P4 or 240x135 ESP32-S3) ---
-  const canvas = document.getElementById("pico-canvas");
-  const ctx = canvas.getContext("2d");
-  const deskCanvas = document.getElementById("desk-mini-canvas");
-  const deskCtx = deskCanvas.getContext("2d");
-
-  function renderDeviceFrame(targetCtx, dev) {
-    const W = dev.w;
-    const H = dev.h;
-    const t = THEMES[state.themeIdx];
-    const isTui = state.uiMode === "TUI";
-    const cardBg = isTui ? t.bg : t.surface;
-
-    targetCtx.fillStyle = t.bg;
-    targetCtx.fillRect(0, 0, W, H);
-
-    // Modern UI layout for PinhDeck P4 concept (inspired by PinhOS Modern System Card & App Deck)
-    if (dev.modern && !isTui) {
-      function rbox(x, y, w, h, r) {
-        targetCtx.beginPath();
-        targetCtx.roundRect ? targetCtx.roundRect(x, y, w, h, r) : targetCtx.rect(x, y, w, h);
-      }
-
-      // Top Modern Bar
-      targetCtx.fillStyle = "#0E1016";
-      targetCtx.fillRect(0, 0, W, 24);
-      targetCtx.strokeStyle = t.border;
-      targetCtx.beginPath(); targetCtx.moveTo(0, 24.5); targetCtx.lineTo(W, 24.5); targetCtx.stroke();
-      targetCtx.font = "bold 9px ui-monospace, Menlo, monospace";
-      targetCtx.textBaseline = "middle";
-      targetCtx.fillStyle = t.accent;
-      targetCtx.fillText("PinhOS", 8, 12);
-      rbox(48, 5, 34, 14, 4);
-      targetCtx.fillStyle = "rgba(245,158,11,0.16)";
-      targetCtx.fill();
-      targetCtx.fillStyle = t.accent;
-      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("P4 sim", 52, 12);
-      targetCtx.fillStyle = t.ok;
-      targetCtx.fillText("● Wi-Fi 6 · 98%", W - 82, 12);
-
-      // Left Panel: System Card (Weather + Telemetry Wave + Donut)
-      rbox(8, 32, 152, 248, 8);
-      targetCtx.fillStyle = t.surface;
-      targetCtx.fill();
-      targetCtx.strokeStyle = t.border;
-      targetCtx.stroke();
-
-      targetCtx.fillStyle = t.text;
-      targetCtx.font = "bold 9.5px -apple-system, sans-serif";
-      targetCtx.fillText("System Card", 16, 46);
-
-      // Weather strip
-      rbox(15, 56, 138, 36, 6);
-      targetCtx.fillStyle = "rgba(245,158,11,0.08)";
-      targetCtx.fill();
-      targetCtx.strokeStyle = "rgba(245,158,11,0.28)";
-      targetCtx.stroke();
-      targetCtx.fillStyle = t.accent;
-      targetCtx.font = "bold 12px -apple-system, sans-serif";
-      targetCtx.fillText("12.7°C", 23, 70);
-      targetCtx.fillStyle = t.muted;
-      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("Overcast · 69% RH", 23, 83);
-
-      // Live Telemetry Waveform (CPU amber + RAM emerald + Bus cyan)
-      const baseY = 166;
-      const pts1 = [142, 134, 150, 126, 146, 130, 154, 124, 140];
-      const pts2 = [158, 156, 154, 157, 152, 155, 150, 153, 149];
-      targetCtx.strokeStyle = "#38BDF8";
-      targetCtx.lineWidth = 1.4;
-      targetCtx.beginPath();
-      pts1.forEach((py, i) => { const px = 16 + i * 16.5; i ? targetCtx.lineTo(px, py) : targetCtx.moveTo(px, py); });
-      targetCtx.stroke();
-
-      targetCtx.strokeStyle = t.accent;
-      targetCtx.lineWidth = 1.6;
-      targetCtx.beginPath();
-      pts2.forEach((py, i) => { const px = 16 + i * 16.5; i ? targetCtx.lineTo(px, py) : targetCtx.moveTo(px, py); });
-      targetCtx.stroke();
-
-      targetCtx.fillStyle = t.muted;
-      targetCtx.font = "7px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("● CPU 12%  ● RAM 4%  ● BUS", 16, 178);
-
-      // Free Memory Donut Ring
-      const cx = 84, cy = 222, rad = 24;
-      targetCtx.lineWidth = 5;
-      targetCtx.strokeStyle = "rgba(255,255,255,0.08)";
-      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, 0, Math.PI * 2); targetCtx.stroke();
-      targetCtx.strokeStyle = t.ok;
-      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, -Math.PI / 2, Math.PI * 0.95); targetCtx.stroke();
-      targetCtx.strokeStyle = t.accent;
-      targetCtx.beginPath(); targetCtx.arc(cx, cy, rad, Math.PI * 0.95, Math.PI * 1.25); targetCtx.stroke();
-      targetCtx.lineWidth = 1;
-      targetCtx.fillStyle = t.text;
-      targetCtx.font = "bold 9px ui-monospace, Menlo, monospace";
-      targetCtx.textAlign = "center";
-      targetCtx.fillText("31.8 MB", cx, cy - 3);
-      targetCtx.fillStyle = t.muted;
-      targetCtx.font = "6.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("FREE RAM", cx, cy + 8);
-      targetCtx.textAlign = "left";
-
-      targetCtx.fillStyle = t.muted;
-      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("34.2°C  ·  20-pin Bay", 18, 268);
-
-      // Right Panel: App Deck (2x3 tiles matching PinhOS Modern UI)
-      targetCtx.fillStyle = t.text;
-      targetCtx.font = "bold 9.5px -apple-system, sans-serif";
-      targetCtx.fillText("App Deck", 168, 42);
-
-      // Tile 1: Terminal (wide top tile with live prompt)
-      rbox(168, 52, 144, 62, 7);
-      targetCtx.fillStyle = t.surface;
-      targetCtx.fill();
-      targetCtx.strokeStyle = state.chipIdx === 0 ? t.accent : t.border;
-      targetCtx.stroke();
-      targetCtx.fillStyle = t.text;
-      targetCtx.font = "bold 8.5px -apple-system, sans-serif";
-      targetCtx.fillText(">_ Terminal", 176, 65);
-      rbox(175, 76, 130, 30, 4);
-      targetCtx.fillStyle = "#080A0E";
-      targetCtx.fill();
-      targetCtx.fillStyle = t.ok;
-      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("pinhos@pinhdeck:~$ ls", 180, 88);
-      targetCtx.fillStyle = t.muted;
-      targetCtx.fillText("/sd/pinhos  apps  core", 180, 99);
-
-      const tiles = [
-        { title: "Files", sub: "SD & Flash", color: t.accent, x: 168, y: 122 },
-        { title: "Settings", sub: "Wi-Fi & Bus", color: "#94A3B8", x: 243, y: 122 },
-        { title: "Network", sub: "192.168.1.88", color: "#38BDF8", x: 168, y: 176 },
-        { title: "App Store", sub: "Apps & Themes", color: "#60A5FA", x: 243, y: 176 },
-        { title: "OTA Update", sub: "SHA-256", color: t.ok, x: 168, y: 230 },
-        { title: "Bay I/O", sub: "CAN / LoRa", color: t.accent, x: 243, y: 230 },
-      ];
-      tiles.forEach((tile, idx) => {
-        rbox(tile.x, tile.y, 69, 48, 7);
-        targetCtx.fillStyle = idx === (state.chipIdx % tiles.length) ? "rgba(245,158,11,0.14)" : t.surface;
-        targetCtx.fill();
-        targetCtx.strokeStyle = idx === (state.chipIdx % tiles.length) ? t.accent : t.border;
-        targetCtx.stroke();
-        targetCtx.fillStyle = tile.color;
-        targetCtx.fillRect(tile.x + 8, tile.y + 9, 10, 3);
-        targetCtx.fillStyle = t.text;
-        targetCtx.font = "bold 8px -apple-system, sans-serif";
-        targetCtx.fillText(tile.title, tile.x + 8, tile.y + 24);
-        targetCtx.fillStyle = t.muted;
-        targetCtx.font = "6.8px ui-monospace, Menlo, monospace";
-        targetCtx.fillText(tile.sub, tile.x + 8, tile.y + 37);
-      });
-
-      // Bottom Floating Dock (clean naming, zero forbidden terms)
-      rbox(28, 290, 264, 22, 8);
-      targetCtx.fillStyle = "#111318";
-      targetCtx.fill();
-      targetCtx.strokeStyle = t.border;
-      targetCtx.stroke();
-      targetCtx.fillStyle = t.muted;
-      targetCtx.font = "7.5px ui-monospace, Menlo, monospace";
-      targetCtx.fillText("Apps   Store   Term   Files   Settings   Desktop", 42, 301);
-      return;
-    }
-
-    // Top StatusBar
-    targetCtx.fillStyle = isTui ? t.bg : t.accent;
-    targetCtx.fillRect(0, 0, W, 18);
-    targetCtx.font = "bold 9.5px 'JetBrains Mono', monospace";
-    targetCtx.textBaseline = "middle";
-    targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-    targetCtx.fillText(W < 280 ? "PinhOS ESP32" : "PinhOS (sim)", 8, 9);
-    targetCtx.fillText("WSS", W - 56, 9);
-    targetCtx.fillText("98%", W - 26, 9);
-
-    if (W < 280) {
-      // Compact 240x135 landscape layout (ESP32-S3)
-      targetCtx.fillStyle = cardBg;
-      targetCtx.fillRect(6, 24, W - 12, 84);
-      targetCtx.strokeStyle = t.border;
-      targetCtx.strokeRect(6.5, 24.5, W - 13, 83);
-      targetCtx.fillStyle = t.ok;
-      targetCtx.fillText(`SRAM ${state.sramKb}K | ${state.uiMode} | ${t.name}`, 12, 38);
-      targetCtx.fillStyle = t.text;
-      targetCtx.fillText("LoRa-1262 + TCA8418 Ready", 12, 56);
-      targetCtx.fillStyle = t.amber;
-      targetCtx.fillText("Desktop Mode Docked (Expanded)", 12, 74);
-      targetCtx.fillStyle = t.muted;
-      targetCtx.fillText("relay.pinhos.cloud // 2KB buf", 12, 92);
-
-      targetCtx.fillStyle = isTui ? t.bg : t.accent;
-      targetCtx.fillRect(0, H - 18, W, 18);
-      targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-      targetCtx.fillText("F1:Hlp F2:Thm F3:Mod ENT:Apps", 8, H - 9);
-      return;
-    }
-
-    // Standard 320x320 layout (RP2350 / ESP32-P4)
-    const chips = ["1:TOOL", "2:FILE", "3:APPS", "4:SYS", "5:CFG", "6:NET"];
-    chips.forEach((c, i) => {
-      const x = 5 + i * 52;
-      const sel = i === state.chipIdx;
-      targetCtx.fillStyle = sel ? t.accent : cardBg;
-      targetCtx.fillRect(x, 22, 50, 18);
-      targetCtx.strokeStyle = t.border;
-      targetCtx.strokeRect(x + 0.5, 22.5, 49, 17);
-      targetCtx.fillStyle = sel ? t.accentFg : t.text;
-      targetCtx.fillText(c, x + 6, 31);
-    });
-
-    targetCtx.fillStyle = cardBg;
-    targetCtx.fillRect(4, 45, 154, 202);
-    targetCtx.strokeStyle = t.border;
-    targetCtx.strokeRect(4.5, 45.5, 153, 201);
-    targetCtx.fillStyle = isTui ? t.bg : t.accent;
-    if (!isTui) targetCtx.fillRect(5, 46, 152, 16);
-    targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-    targetCtx.fillText("SYS TELEMETRY", 10, 54);
-
-    targetCtx.fillStyle = t.ok;
-    targetCtx.fillText(`SRAM ${state.sramKb}K/520K`, 10, 74);
-    targetCtx.fillStyle = t.text;
-    targetCtx.fillText("BLK  96 KB Free", 10, 92);
-    targetCtx.fillText("CPU  240MHz 27C", 10, 110);
-    targetCtx.fillStyle = t.ok;
-    targetCtx.fillText("IP: 192.168.1.93", 10, 132);
-    targetCtx.fillStyle = t.muted;
-    targetCtx.fillText(`MODE: ${state.uiMode}`, 10, 150);
-    targetCtx.fillStyle = t.accent;
-    targetCtx.fillText("relay.pinhos.cloud", 10, 170);
-    targetCtx.fillStyle = t.ok;
-    targetCtx.fillText("DESKTOP: ON", 10, 190);
-
-    targetCtx.fillStyle = cardBg;
-    targetCtx.fillRect(162, 45, 154, 202);
-    targetCtx.strokeStyle = t.border;
-    targetCtx.strokeRect(162.5, 45.5, 153, 201);
-    targetCtx.fillStyle = isTui ? t.bg : t.accent;
-    if (!isTui) targetCtx.fillRect(163, 46, 152, 16);
-    targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-    targetCtx.fillText("QUICK NOTES [F5]", 168, 54);
-
-    const lines = [
-      "   /\\    PinhOS",
-      "  /  \\   (sim)",
-      " / /\\ \\  ------",
-      "/_/||\\_\\ XIP",
-      "   ||    334KB",
-      ".--''--. Desktop",
-      "| CLOUD| READY",
-      "'------' 320px"
-    ];
-    targetCtx.fillStyle = t.text;
-    lines.forEach((ln, i) => targetCtx.fillText(ln, 168, 76 + i * 16));
-
-    targetCtx.fillStyle = cardBg;
-    targetCtx.fillRect(4, 251, 312, 21);
-    targetCtx.strokeStyle = t.accent;
-    targetCtx.strokeRect(4.5, 251.5, 311, 20);
-    targetCtx.fillStyle = t.accent;
-    targetCtx.fillText("[ENTER] App Drawer | Desktop Docked", 38, 261);
-
-    targetCtx.fillStyle = isTui ? t.bg : t.surface;
-    targetCtx.fillRect(0, 276, 320, 22);
-    targetCtx.fillStyle = t.ok;
-    targetCtx.fillText(`Theme: ${t.name}`, 8, 287);
-
-    targetCtx.fillStyle = isTui ? t.bg : t.accent;
-    targetCtx.fillRect(0, 298, 320, 22);
-    targetCtx.fillStyle = isTui ? t.accent : t.accentFg;
-    targetCtx.fillText("F1:Help F2:Thm F3:Mode F4:Cfg F5:Notes", 8, 309);
-  }
-
-  function renderAllCanvases() {
-    const dev = DEVICES[state.activeDev];
-    canvas.width = dev.w;
-    canvas.height = dev.h;
-    canvas.style.width = dev.w + "px";
-    canvas.style.height = dev.h + "px";
-    renderDeviceFrame(ctx, dev);
-
-    deskCanvas.width = dev.w;
-    deskCanvas.height = dev.h;
-    deskCanvas.style.width = (dev.w < 280 ? 240 : 220) + "px";
-    deskCanvas.style.height = (dev.w < 280 ? 135 : 220) + "px";
-    renderDeviceFrame(deskCtx, dev);
-  }
-
-  function captureFrameStream() {
-    const id = ++state.seq;
-    const fill = document.getElementById("stream-fill");
-    const lbl = document.getElementById("stream-label");
-    appendWss("TX →", JSON.stringify({ id, op: "shot" }));
-    fill.style.width = "0%";
-    let chunk = 0;
-    const total = 51;
-    const timer = setInterval(() => {
-      chunk += 11;
-      const pct = Math.min(100, Math.round((chunk / total) * 100));
-      fill.style.width = pct + "%";
-      lbl.textContent = `Streaming ${Math.min(chunk, total)}/${total} KB chunks...`;
-      if (chunk >= total) {
-        clearInterval(timer);
-        renderAllCanvases();
-        lbl.textContent = "51.3 KB BMP4 · Synced";
-        appendWss("RX ←", JSON.stringify({ id, ok: true, d: { bytes: 51318, fmt: "bmp4" } }));
-        appendWss("BIN ←", "51 × 1024 B binary frames (opcode 0x02)");
-        notify("Captured frame over 1 KB WSS stream", "ok");
-      }
-    }, 30);
-  }
-
-  document.querySelectorAll(".hw-btn").forEach(btn => {
-    btn.addEventListener("click", () => {
-      dexSendKey(btn.dataset.key);
-    });
-  });
-
-  function deployAndRun(runAfter = true) {
-    const path = state.activeFile;
-    const bytes = new TextEncoder().encode(codeInput.value).length;
-    FILES[path].size = bytes < 1024 ? `${bytes} B` : `${(bytes / 1024).toFixed(1)} KB`;
-    document.getElementById("editor-dirty-dot").style.display = "none";
-    renderTree();
-    syncDesktopFromState();
-
-    const id = ++state.seq;
-    appendWss("TX →", JSON.stringify({ id, op: "fs_write", d: { p: path, bytes } }));
-    setTimeout(() => {
-      appendWss("RX ←", JSON.stringify({ id, ok: true }));
-      if (!runAfter || !path.endsWith(".py")) {
-        notify(`Saved ${path} (${bytes} B) via relay.pinhos.cloud`, "ok");
-        return;
-      }
-      const rid = ++state.seq;
-      appendWss("TX →", JSON.stringify({ id: rid, op: "run", d: { path } }));
-      setTimeout(() => {
-        appendWss("RX ←", JSON.stringify({ ev: "run_done", d: { path, ok: true, sram_delta_b: 0 } }));
-        notify(`Executed ${path} on device (0 B SRAM delta)`, "ok");
-        captureFrameStream();
-      }, 220);
-    }, 100);
-  }
-
-  document.getElementById("btn-deploy-run").onclick = () => deployAndRun(true);
-  document.getElementById("btn-check-syntax").onclick = () => {
-    const path = state.activeFile;
-    const id = ++state.seq;
-    appendWss("TX →", JSON.stringify({ id, op: "syntax", d: { path } }));
-    setTimeout(() => {
-      appendWss("RX ←", JSON.stringify({ id, ok: true, d: { path, compile: "OK" } }));
-      notify(`Syntax verified for ${path}`, "ok");
-    }, 100);
-  };
-  document.getElementById("btn-capture-frame").onclick = captureFrameStream;
-
-  document.getElementById("btn-new-file").onclick = () => {
-    const name = prompt("New file path under /sd/pinhos/:", "apps/sensor_log.py");
-    if (!name) return;
-    const clean = name.replace(/^\/+/, "");
-    FILES[clean] = {
-      size: "220 B",
-      code: `# PinhOS Applet (${clean})\nAPP_META = {\n    "id": "sensor_log",\n    "name": "Sensor Log",\n    "version": "simulated",\n    "category": "Field Tools",\n    "entry": "main",\n    "min_sram": 16384,\n    "ui_modes": ["gui", "tui"],\n}\n\ndef main(ctx):\n    ctx.board.text("Sensor Log Active", 16, 48, 15)\n    ctx.board.show()\n`
+  <script>
+    const DEVICES = {
+      cm5: {
+        name: 'uConsole-CM5-RackA', tier: 'PRO', badge: 'MODERN · CM5',
+        prompt: 'pinhos@uconsole-cm5:~$', ip: '10.10.0.42/24', power: '11.4W · 391MB',
+        rtt: '1.42 ms', kernel: '6.12.14-pinhos-cm5+ aarch64', load: '0.14 0.11 0.08',
+        temp: '44.2 C', uptime: '14d 03h 22m', sw: 'sw-core-rack01.lan', port: 'Gi1/0/24', vlan: '10 (MGMT_NOC)',
+      },
+      lite: {
+        name: 'PinhDeck-Lite-IDF2', tier: 'LITE', badge: 'LVGL · ESP32-P4',
+        prompt: 'pinhos@pinhdeck-lite:~$', ip: '10.20.4.18/24', power: '3.2W · 184KB',
+        rtt: '0.94 ms', kernel: 'ESP-IDF v5.4 + LVGL 9.2', load: 'SRAM 35% used',
+        temp: '38.1 C', uptime: '41d 11h 05m', sw: 'sw-edge-idf02.lan', port: 'Fa0/12', vlan: '20 (ACCESS_LAB)',
+      },
     };
-    loadFile(clean);
-    notify(`Created ${clean}`, "ok");
-  };
 
-  document.getElementById("btn-wss-clear").onclick = () => { document.getElementById("wss-log").innerHTML = ""; };
-  document.getElementById("btn-wss-toggle").onclick = e => {
-    const p = document.getElementById("wss-panel");
-    p.classList.toggle("collapsed");
-    e.target.textContent = p.classList.contains("collapsed") ? "Expand" : "Collapse";
-  };
+    const files = {
+      '/opt/pinhos/apps/net_probe.py': `APP_META = {\n    "id": "net_probe",\n    "name": "Net Probe",\n    "version": "1.1.0",\n    "targets": ["uconsole", "linux", "esp32p4"],\n}\n\ndef run(ctx):\n    gw = ctx.net.gateway()\n    rtt = ctx.net.ping(gw, count=3)\n    ctx.ui.metric("Gateway RTT", f"{rtt:.2f} ms")\n    return {"gateway": gw, "rtt_ms": rtt}\n`,
+      '/opt/pinhos/apps/lldp_watch.py': `APP_META = {\n    "id": "lldp_watch",\n    "name": "LLDP Watch",\n    "version": "1.0.2",\n    "targets": ["uconsole", "linux"],\n}\n\ndef run(ctx):\n    neighbor = ctx.net.lldp("eth0")\n    ctx.ui.banner(f"{neighbor.sys_name} :: {neighbor.port_id}")\n    return neighbor\n`,
+      '/etc/pinhos/config.json': `{\n  "relay": {\n    "endpoint": "wss://relay.pinhos.cloud/v1/device",\n    "reconnect_backoff_max_s": 30,\n    "e2ee": true\n  },\n  "security": {\n    "deny_by_default_tunnel": true,\n    "require_signed_ota": true\n  },\n  "theme": "obsidian_amber"\n}\n`,
+    };
 
-  // ==================== DESKTOP MODE LOGIC ====================
-  const deskCodeArea = document.getElementById("desk-code-area");
-  const deskShellOut = document.getElementById("desk-shell-out");
+    let currentDevice = 'cm5';
+    let activeFile = '/opt/pinhos/apps/net_probe.py';
+    let fbTab = 'home';
+    let tx = 0, rx = 0;
 
-  function syncDesktopFromState() {
-    const dev = DEVICES[state.activeDev];
-    document.getElementById("desk-ed-title").textContent = state.activeFile;
-    deskCodeArea.value = FILES[state.activeFile].code;
-    document.getElementById("desk-hw-summary").textContent = dev.summary;
-    document.getElementById("desk-mirror-title").textContent = `Native ${dev.resLabel} Mirror`;
-    document.getElementById("desk-bus-hw").textContent = dev.bus;
-    document.getElementById("desk-dock-dev").textContent = `${dev.name} (${dev.resLabel})`;
-    renderAllCanvases();
-  }
+    const elFileList = document.getElementById('file-list');
+    const elCode = document.getElementById('code-area');
+    const elGutter = document.getElementById('gutter');
+    const elPath = document.getElementById('active-path');
+    const elTermOut = document.getElementById('term-out');
+    const elTermIn = document.getElementById('term-in');
+    const elPrompt = document.getElementById('term-prompt');
+    const elStats = document.getElementById('io-stats');
+    const elFb = document.getElementById('fb-screen');
 
-  function renderDeskFileTable() {
-    const tbody = document.getElementById("desk-files-tbody");
-    if (!tbody) return;
-    tbody.innerHTML = "";
-    Object.keys(FILES).forEach(path => {
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<td style="color:${path === state.activeFile ? 'var(--amber)' : 'var(--text)'};">${path}</td><td style="color:var(--muted);">${FILES[path].size}</td><td><button class="btn btn-xs">Open</button></td>`;
-      tr.onclick = () => {
-        loadFile(path);
-        focusDeskWin("win-editor");
-        notify(`Loaded ${path} into Desktop Code Studio`);
-      };
-      tbody.appendChild(tr);
-    });
-  }
-
-  window.deskSaveCode = function() {
-    FILES[state.activeFile].code = deskCodeArea.value;
-    codeInput.value = deskCodeArea.value;
-    refreshEditorHighlight();
-    deployAndRun(false);
-  };
-
-  window.deskRunActiveCode = function() {
-    FILES[state.activeFile].code = deskCodeArea.value;
-    codeInput.value = deskCodeArea.value;
-    refreshEditorHighlight();
-    deployAndRun(true);
-    appendDeskShell(`$ run ${state.activeFile}\n[SANDBOX] Launched ${state.activeFile} -> ok=True, sram_delta=0B, blk=96KB`);
-  };
-
-  window.dexRefreshMirror = function() {
-    captureFrameStream();
-  };
-
-  window.dexSendKey = function(k) {
-    const id = ++state.seq;
-    appendWss("TX →", JSON.stringify({ id, op: "key", d: { k } }));
-    if (k === "F2") {
-      state.themeIdx = (state.themeIdx + 1) % THEMES.length;
-      notify(`Theme → ${THEMES[state.themeIdx].name}`);
-    } else if (k === "F3") {
-      state.uiMode = state.uiMode === "GUI" ? "TUI" : "GUI";
-      notify(`UI Mode → ${state.uiMode}`);
-    } else if (k === "LEFT") {
-      state.chipIdx = (state.chipIdx + 5) % 6;
-    } else if (k === "RIGHT") {
-      state.chipIdx = (state.chipIdx + 1) % 6;
-    } else if (k === "ENT") {
-      notify("Opened App Drawer on handheld");
-    } else if (k === "F1") {
-      notify("Toggled Help overlay on handheld");
+    function updateStats(dTx, dRx) {
+      tx += dTx; rx += dRx;
+      elStats.textContent = `TX ${tx}B · RX ${rx}B`;
     }
-    renderAllCanvases();
-  };
 
-  function appendDeskShell(line) {
-    deskShellOut.textContent += "\n" + line;
-    deskShellOut.scrollTop = deskShellOut.scrollHeight;
-  }
-
-  document.getElementById("desk-shell-form").addEventListener("submit", e => {
-    e.preventDefault();
-    const inp = document.getElementById("desk-shell-input");
-    const cmd = inp.value.trim();
-    if (!cmd) return;
-    inp.value = "";
-    const id = ++state.seq;
-    appendWss("TX →", JSON.stringify({ id, op: "cli_exec", d: { cmd } }));
-
-    let out = "";
-    const low = cmd.toLowerCase();
-    if (low === "free") {
-      out = "SRAM Total: 520 KB | Free: 334 KB (64.2%) | Largest Block: 96 KB | XIP: Active";
-    } else if (low === "df") {
-      out = "Filesystem   Size     Used     Avail    Mount\nSPI0_SD      30.4 GB  142 MB   30.2 GB  /sd";
-    } else if (low === "i2cscan") {
-      out = "I2C1 (100kHz): [0x1F (STM32 Southbridge), 0x3C (Qwiic OLED)]";
-    } else if (low === "hwinfo") {
-      const dev = DEVICES[state.activeDev];
-      out = `Board: ${dev.name} | Display: ${dev.resLabel} | Buses: ${dev.bus}`;
-    } else if (low.startsWith("ls")) {
-      out = Object.keys(FILES).join("   ");
-    } else {
-      out = `Executed '${cmd}' on ${DEVICES[state.activeDev].name} (exit=0)`;
+    function renderFiles() {
+      elFileList.innerHTML = '';
+      Object.keys(files).forEach((p) => {
+        const btn = document.createElement('button');
+        btn.className = 'file-btn' + (p === activeFile ? ' active' : '');
+        const name = p.split('/').pop();
+        const dir = p.slice(0, p.lastIndexOf('/'));
+        btn.innerHTML = `${name}<span class="file-dir">${dir}</span>`;
+        btn.onclick = () => { activeFile = p; renderEditor(); renderFiles(); renderFb(); };
+        elFileList.appendChild(btn);
+      });
     }
-    appendDeskShell(`pinhos:/sd$ ${cmd}\n${out}`);
-    appendWss("RX ←", JSON.stringify({ id, ok: true, d: { out } }));
-  });
 
-  // Window Focus, Drag, Resize & Tiling Presets
-  function focusDeskWin(winId) {
-    document.querySelectorAll(".desk-win").forEach(w => w.classList.remove("focused"));
-    const el = document.getElementById(winId);
-    if (el) {
-      el.classList.remove("minimized");
-      el.classList.add("focused");
-      el.style.zIndex = ++state.zTop;
+    function renderEditor() {
+      elPath.textContent = activeFile;
+      elCode.value = files[activeFile] || '';
+      const lines = Math.max(elCode.value.split('\n').length, 14);
+      elGutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
     }
-    updateDockChips();
-  }
 
-  function updateDockChips() {
-    document.querySelectorAll(".dock-chip").forEach(ch => {
-      const w = document.getElementById(ch.dataset.dock);
-      ch.classList.toggle("open", w && !w.classList.contains("minimized"));
-    });
-  }
-
-  window.toggleMinWin = function(winId) {
-    const el = document.getElementById(winId);
-    if (el) el.classList.add("minimized");
-    updateDockChips();
-  };
-
-  window.toggleDockWin = function(winId) {
-    const el = document.getElementById(winId);
-    if (!el) return;
-    if (el.classList.contains("minimized")) {
-      focusDeskWin(winId);
-    } else {
-      el.classList.add("minimized");
-      updateDockChips();
-    }
-  };
-
-  window.tileDesktopWindows = function(preset) {
-    ["win-editor", "win-shell", "win-mirror", "win-files"].forEach(id => {
-      const el = document.getElementById(id);
-      el.classList.remove("minimized");
-    });
-    if (preset === "field") {
-      Object.assign(document.getElementById("win-shell").style, { left: "14px", top: "14px", width: "48%", height: "54%" });
-      Object.assign(document.getElementById("win-files").style, { left: "14px", top: "calc(54% + 26px)", width: "48%", height: "calc(46% - 40px)" });
-      Object.assign(document.getElementById("win-mirror").style, { left: "calc(48% + 26px)", top: "14px", width: "calc(52% - 40px)", height: "54%" });
-      Object.assign(document.getElementById("win-editor").style, { left: "calc(48% + 26px)", top: "calc(54% + 26px)", width: "calc(52% - 40px)", height: "calc(46% - 40px)" });
-      focusDeskWin("win-shell");
-      notify("Tiled workspace for Field Diagnostics");
-    } else {
-      Object.assign(document.getElementById("win-editor").style, { left: "14px", top: "14px", width: "47%", height: "62%" });
-      Object.assign(document.getElementById("win-shell").style, { left: "14px", top: "calc(62% + 26px)", width: "47%", height: "calc(38% - 40px)" });
-      Object.assign(document.getElementById("win-mirror").style, { left: "calc(47% + 26px)", top: "14px", width: "calc(53% - 40px)", height: "52%" });
-      Object.assign(document.getElementById("win-files").style, { left: "calc(47% + 26px)", top: "calc(52% + 26px)", width: "calc(53% - 40px)", height: "calc(48% - 40px)" });
-      focusDeskWin("win-editor");
-      notify("Tiled workspace for Code + Shell + Mirror");
-    }
-    updateDockChips();
-  };
-
-  // Drag & Resize handlers for Desktop Windows
-  let dragState = null;
-  document.querySelectorAll(".desk-win").forEach(win => {
-    win.addEventListener("mousedown", () => focusDeskWin(win.id));
-  });
-
-  document.querySelectorAll(".desk-win-bar").forEach(bar => {
-    bar.addEventListener("mousedown", e => {
-      if (e.target.closest("button")) return;
-      const win = document.getElementById(bar.dataset.win);
-      const rect = win.getBoundingClientRect();
-      const parentRect = document.getElementById("desk-canvas").getBoundingClientRect();
-      dragState = {
-        mode: "move",
-        win,
-        offX: e.clientX - rect.left,
-        offY: e.clientY - rect.top,
-        parentLeft: parentRect.left,
-        parentTop: parentRect.top
-      };
-    });
-  });
-
-  document.querySelectorAll(".desk-resize-handle").forEach(hdl => {
-    hdl.addEventListener("mousedown", e => {
-      e.stopPropagation();
-      const win = document.getElementById(hdl.dataset.resize);
-      const rect = win.getBoundingClientRect();
-      dragState = {
-        mode: "resize",
-        win,
-        startX: e.clientX,
-        startY: e.clientY,
-        startW: rect.width,
-        startH: rect.height
-      };
-    });
-  });
-
-  window.addEventListener("mousemove", e => {
-    if (!dragState) return;
-    if (dragState.mode === "move") {
-      const nx = Math.max(4, e.clientX - dragState.parentLeft - dragState.offX);
-      const ny = Math.max(4, e.clientY - dragState.parentTop - dragState.offY);
-      dragState.win.style.left = nx + "px";
-      dragState.win.style.top = ny + "px";
-    } else if (dragState.mode === "resize") {
-      const nw = Math.max(260, dragState.startW + (e.clientX - dragState.startX));
-      const nh = Math.max(160, dragState.startH + (e.clientY - dragState.startY));
-      dragState.win.style.width = nw + "px";
-      dragState.win.style.height = nh + "px";
-    }
-  });
-  window.addEventListener("mouseup", () => { dragState = null; });
-
-  // --- Device Selector & Fleet Actions ---
-  const topSel = document.getElementById("top-dev-select");
-  function applyActiveDevice(devKey) {
-    state.activeDev = devKey;
-    const dev = DEVICES[devKey];
-    document.getElementById("ide-sram-txt").textContent = dev.sram;
-    document.getElementById("ide-res-txt").textContent = dev.resLabel;
-    document.getElementById("mirror-head-lbl").textContent = `Live Display (${dev.resLabel})`;
-    syncDesktopFromState();
-  }
-
-  topSel.addEventListener("change", () => {
-    applyActiveDevice(topSel.value);
-    notify(`Switched active node → ${DEVICES[topSel.value].name}`, "ok");
-  });
-
-  window.selectFleetDevice = function(id) {
-    topSel.value = id;
-    applyActiveDevice(id);
-    goTab("studio");
-  };
-
-  window.dockDevice = function(id) {
-    topSel.value = id;
-    applyActiveDevice(id);
-    goTab("desktop");
-    notify(`Docked ${DEVICES[id].name} into Desktop Mode`, "ok");
-  };
-
-  // --- Pair Modal ---
-  const modal = document.getElementById("pair-modal");
-  document.getElementById("btn-pair-modal").onclick = () => modal.classList.add("open");
-  document.getElementById("btn-pair-close").onclick = () => modal.classList.remove("open");
-  document.getElementById("btn-pair-regen").onclick = () => {
-    const a = Math.floor(100 + Math.random() * 900);
-    const b = Math.floor(100 + Math.random() * 900);
-    document.getElementById("pair-code-val").textContent = `${a}-${b}`;
-  };
-  document.getElementById("btn-pair-confirm").onclick = () => {
-    modal.classList.remove("open");
-    appendWss("RX ←", JSON.stringify({ ev: "paired", unique_id: "C40819F2B731A055", key: "device_key.json" }));
-    notify("Device paired! Persistent device_key.json stored on SD.", "ok");
-  };
-
-  // Boot Init
-  loadFile("apps/hello_world.py");
-  applyActiveDevice("dev1");
-  appendWss("RX ←", JSON.stringify({ ev: "hello", unique_id: "E66368254F3B2829", mode: "simulated" }));
-
-  // Load single-source simulated version label and UF2 release URL from /assets/site-data.json
-  fetch("/assets/site-data.json")
-    .then(r => r.ok ? r.json() : null)
-    .then(data => {
-      if (!data) return;
-      const pill = document.getElementById("sim-ver-pill");
-      if (pill && data.versions) pill.textContent = data.versions.demoSimulated;
-      const dlBtn = document.getElementById("btn-download-uf2");
-      if (dlBtn && data.downloads && data.downloads.rp2350Uf2Url) {
-        dlBtn.setAttribute("data-release-url", data.downloads.rp2350Uf2Url);
-        if (data.downloads.rp2350Uf2Ready) {
-          dlBtn.disabled = false;
-          dlBtn.textContent = "Download RP2350 UF2";
-          dlBtn.onclick = () => window.open(data.downloads.rp2350Uf2Url, "_blank", "noopener,noreferrer");
-        }
+    function renderFb() {
+      const d = DEVICES[currentDevice];
+      document.getElementById('fb-badge').textContent = d.badge;
+      document.getElementById('fb-clock').textContent = new Date().toLocaleTimeString();
+      document.getElementById('ch-pcap').textContent = d.tier === 'PRO' ? 'PRO · 2FA' : 'PRO ONLY';
+      document.getElementById('ch-tunnel').textContent = d.tier === 'PRO' ? 'PRO · 2FA' : 'PRO ONLY';
+      if (fbTab === 'home') {
+        elFb.innerHTML = `
+          <div style="display:flex;justify-content:space-between;margin-bottom:8px;padding-bottom:6px;border-bottom:1px solid #27272A;">
+            <span style="color:#F4F4F5;">${d.name}</span><span style="color:#10B981;">WSS OK</span>
+          </div>
+          <div class="fb-grid">
+            <div class="fb-tile"><div style="color:#71717A;">ETH0</div><div style="color:#F4F4F5;">${d.ip}</div></div>
+            <div class="fb-tile"><div style="color:#71717A;">PWR / MEM</div><div style="color:#F59E0B;">${d.power}</div></div>
+            <div class="fb-tile"><div style="color:#71717A;">GW RTT</div><div style="color:#10B981;">${d.rtt}</div></div>
+            <div class="fb-tile"><div style="color:#71717A;">APP</div><div style="color:#38BDF8;overflow:hidden;text-overflow:ellipsis;">${activeFile.split('/').pop()}</div></div>
+          </div>`;
+      } else if (fbTab === 'sys') {
+        elFb.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:5px;color:#D4D4D8;">
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Runtime</span><span>${d.kernel}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Load</span><span>${d.load}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Temp</span><span style="color:#F59E0B;">${d.temp}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Uptime</span><span>${d.uptime}</span></div>
+          </div>`;
+      } else {
+        elFb.innerHTML = `
+          <div style="display:flex;flex-direction:column;gap:5px;color:#D4D4D8;">
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Switch</span><span style="color:#F59E0B;">${d.sw}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">Port</span><span>${d.port}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">VLAN</span><span>${d.vlan}</span></div>
+            <div style="display:flex;justify-content:space-between;"><span style="color:#71717A;">PoE+</span><span style="color:#10B981;">802.3at OK</span></div>
+          </div>`;
       }
-    })
-    .catch(() => {});
-  appendWss("TX →", JSON.stringify({ id: 19, op: "status" }));
-  appendWss("RX ←", JSON.stringify({ id: 19, ok: true, d: { sram_free: 342016, largest_block: 98304, wdt_ms: 8000 } }));
-
-  // --- Demo Login Gate ---
-  const authGate = document.getElementById("auth-gate");
-  const authCard = document.getElementById("auth-card");
-  const authForm = document.getElementById("demo-login-form");
-  const authUser = document.getElementById("auth-user");
-  const authPass = document.getElementById("auth-pass");
-  const authSubmit = document.getElementById("auth-submit");
-  const authMsg = document.getElementById("auth-msg");
-
-  function unlockDemoWorkspace(silent) {
-    document.body.classList.remove("auth-locked");
-    authGate.classList.add("hidden");
-    goTab("desktop");
-    if (!silent) {
-      appendWss("TX →", JSON.stringify({ id: 20, op: "auth", user: "demo", mode: "sandbox" }));
-      appendWss("RX ←", JSON.stringify({ id: 20, ok: true, role: "demo", relay: "wss://relay.pinhos.cloud/ws" }));
-      notify("Signed in as demo — Desktop Mode & Cloud Studio unlocked.", "ok");
     }
-  }
 
-  function lockDemoWorkspace() {
-    sessionStorage.removeItem("pinhos_demo_auth");
-    document.body.classList.add("auth-locked");
-    authGate.classList.remove("hidden");
-    authSubmit.disabled = false;
-    authSubmit.textContent = "Launch Interactive Workspace →";
-    authMsg.className = "auth-msg";
-    authMsg.textContent = "Signed out · Use demo / demo to re-enter";
-    authUser.focus();
-  }
-
-  document.getElementById("demo-fill-btn").addEventListener("click", () => {
-    authUser.value = "demo";
-    authPass.value = "demo";
-    authMsg.className = "auth-msg ok";
-    authMsg.textContent = "Filled demo / demo — ready to sign in";
-  });
-
-  authForm.addEventListener("submit", e => {
-    e.preventDefault();
-    const u = authUser.value.trim().toLowerCase();
-    const p = authPass.value;
-    if (u !== "demo" || p !== "demo") {
-      authMsg.className = "auth-msg err";
-      authMsg.textContent = "Invalid credentials. Use username: demo and password: demo";
-      authCard.classList.remove("shake");
-      void authCard.offsetWidth;
-      authCard.classList.add("shake");
-      return;
+    function appendTerm(text) {
+      elTermOut.textContent += text;
+      elTermOut.scrollTop = elTermOut.scrollHeight;
     }
-    authSubmit.disabled = true;
-    authSubmit.textContent = "Connecting to relay.pinhos.cloud...";
-    authMsg.className = "auth-msg ok";
-    authMsg.textContent = "Authenticated demo · Binding sandbox device room...";
-    setTimeout(() => {
-      sessionStorage.setItem("pinhos_demo_auth", "1");
-      unlockDemoWorkspace(false);
-    }, 450);
-  });
 
-  document.getElementById("btn-signout").addEventListener("click", lockDemoWorkspace);
+    function execCmd(raw) {
+      const d = DEVICES[currentDevice];
+      const cmd = raw.trim();
+      appendTerm(`${d.prompt} ${cmd}\n`);
+      updateStats(cmd.length + 24, 0);
+      if (!cmd) return;
+      const [bin, arg] = cmd.split(/\s+/);
+      let out = '';
+      if (bin === 'clear') { elTermOut.textContent = ''; return; }
+      else if (bin === 'help') out = 'Commands: help, uname -a, ip addr, lldp, ping <host>, uptime, tcpdump, ls, clear\n';
+      else if (bin === 'uname') out = `${d.kernel}\n`;
+      else if (bin === 'ip') out = `1: lo <UP> 127.0.0.1/8\n2: eth0 <UP> ${d.ip} (PoE+ link up)\n`;
+      else if (bin === 'lldp') out = `Neighbor eth0 -> ${d.sw} | Port ${d.port} | VLAN ${d.vlan}\n`;
+      else if (bin === 'uptime') out = `up ${d.uptime} | ${d.load} | ${d.power}\n`;
+      else if (bin === 'ping') {
+        const t = arg || '10.10.0.1';
+        out = `PING ${t}: 3 packets transmitted, 3 received, 0% loss, avg=${d.rtt}\n`;
+      } else if (bin === 'tcpdump') {
+        out = d.tier === 'PRO'
+          ? `[0x04 PCAP] Streaming libpcap frames from eth0 (excluding relay WSS) -> Wireshark extcap ready\n`
+          : `403_TIER_REQUIRED: Live Wireshark PCAP requires PinhOS Pro (ARM64 Linux).\n`;
+      } else if (bin === 'ls') out = Object.keys(files).join('\n') + '\n';
+      else out = `sh: ${bin}: command not found (type 'help')\n`;
+      appendTerm(out);
+      updateStats(0, out.length + 24);
+    }
 
-  if (sessionStorage.getItem("pinhos_demo_auth") === "1") {
-    unlockDemoWorkspace(true);
-  }
-})();
-</script>
+    elCode.addEventListener('input', () => {
+      files[activeFile] = elCode.value;
+      const lines = Math.max(elCode.value.split('\n').length, 14);
+      elGutter.textContent = Array.from({ length: lines }, (_, i) => i + 1).join('\n');
+    });
+
+    document.getElementById('btn-save').onclick = () => {
+      const t = document.getElementById('save-toast');
+      t.textContent = `Saved ${activeFile.split('/').pop()} (sandbox)`;
+      setTimeout(() => (t.textContent = ''), 2500);
+    };
+
+    document.getElementById('btn-run').onclick = () => {
+      if (activeFile.includes('lldp')) execCmd('lldp');
+      else if (activeFile.includes('net_probe')) execCmd('ping 10.10.0.1');
+      else execCmd('uname -a');
+    };
+
+    document.getElementById('btn-new-file').onclick = () => {
+      const n = Object.keys(files).length + 1;
+      const p = `/opt/pinhos/apps/field_probe_${n}.py`;
+      files[p] = `APP_META = {"id": "field_probe_${n}", "targets": ["uconsole", "linux"]}\n\ndef run(ctx):\n    ctx.ui.banner("Ready")\n`;
+      activeFile = p;
+      renderFiles(); renderEditor(); renderFb();
+    };
+
+    document.getElementById('device-select').onchange = (e) => {
+      currentDevice = e.target.value;
+      const d = DEVICES[currentDevice];
+      elPrompt.textContent = d.prompt;
+      appendTerm(`\n[relay] Switched session target -> ${d.name} (${d.tier})\n`);
+      renderFb();
+    };
+
+    document.getElementById('term-form').onsubmit = (e) => {
+      e.preventDefault();
+      execCmd(elTermIn.value);
+      elTermIn.value = '';
+    };
+
+    document.querySelectorAll('[data-cmd]').forEach((b) => {
+      b.onclick = () => execCmd(b.getAttribute('data-cmd'));
+    });
+
+    document.querySelectorAll('[data-fb]').forEach((b) => {
+      b.onclick = () => {
+        fbTab = b.getAttribute('data-fb');
+        document.querySelectorAll('[data-fb]').forEach((x) => x.classList.remove('active'));
+        b.classList.add('active');
+        renderFb();
+      };
+    });
+
+    document.getElementById('btn-refresh-fb').onclick = renderFb;
+
+    renderFiles();
+    renderEditor();
+    renderFb();
+    appendTerm('[pinhos] Connected to simulated uConsole-CM5-RackA (24-byte binary mux · 0x02 PTY)\nType "help" or click Run / quick probe buttons above.\n\n');
+  </script>
 </body>
 </html>

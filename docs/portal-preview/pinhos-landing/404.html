@@ -1,60 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Page not found — PinhOS</title>
+  <title>404 — PinhOS</title>
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
   <link rel="stylesheet" href="/assets/site.css" />
 </head>
-<body data-site-data="/assets/site-data.json">
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-  <header class="site-header">
-    <div class="container header-inner">
-      <a class="brand" href="/">
-        <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
-            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
-          </svg>
-        </span>
-        <span>PinhOS</span>
-      </a>
-      <nav aria-label="Primary">
-        <ul id="nav-links" class="nav-links">
-          <li><a href="/">Product</a></li>
-          <li><a href="/demo/">Demo</a></li>
-          <li><a href="/platforms/">Platforms</a></li>
-          <li><a href="/pinhdeck/">PinhDeck</a></li>
-          <li><a href="/roadmap/">Roadmap</a></li>
-          <li><a href="/security/">Security</a></li>
-          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-        </ul>
-      </nav>
-      <div class="nav-actions">
-        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
-        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
-      </div>
+<body style="display:grid;place-items:center;padding:24px;">
+  <div class="card" style="max-width:400px;text-align:center;">
+    <div class="mono" style="color:var(--amber);font-size:28px;font-weight:700;">404</div>
+    <p style="color:var(--muted);margin:8px 0 18px;">Route not found on pinhos.cloud.</p>
+    <div style="display:flex;gap:8px;justify-content:center;">
+      <a class="btn btn-primary" href="/">Return Home</a>
+      <a class="btn" href="/demo/">Open Demo</a>
     </div>
-  </header>
-  <main id="main-content">
-    <div class="container">
-      <span class="eyebrow">HTTP 404</span>
-      <h1>Page not found</h1>
-      <p class="lead">The requested path does not exist on pinhos.cloud.</p>
-      <div class="btn-row">
-        <a class="btn btn-primary" href="/">Return to product page</a>
-        <a class="btn" href="/demo/">Open sandbox demo</a>
-      </div>
-    </div>
-  </main>
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-legal">
-        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
-      </div>
-    </div>
-  </footer>
-  <script src="/assets/site.js"></script>
+  </div>
 </body>
 </html>
