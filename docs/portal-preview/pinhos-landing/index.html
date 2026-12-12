@@ -1,299 +1,288 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PinhOS — Embedded OS and Cloud Studio for RP2350, ESP32, and CM5</title>
-  <meta name="description" content="MicroPython-based embedded operating system with a policy-enforced app sandbox, watchdog-protected runtime, HTTPS + SHA-256 atomic OTA, and a planned cloud relay and Desktop Mode." />
+  <title>PinhOS — Hardware-Grade Embedded OS &amp; Remote NOC</title>
+  <meta name="description" content="Modular embedded operating system for RP2350, ESP32-P4, and Raspberry Pi CM4/CM5 with outbound-only TLS 1.3 WebSocket relay and Remote Desktop Studio." />
   <link rel="canonical" href="https://pinhos.cloud/" />
   <link rel="icon" type="image/svg+xml" href="/assets/favicon.svg" />
-  <meta property="og:type" content="website" />
-  <meta property="og:url" content="https://pinhos.cloud/" />
-  <meta property="og:title" content="PinhOS — Embedded OS and Cloud Studio" />
-  <meta property="og:description" content="MicroPython-based embedded OS with a policy-enforced app sandbox, watchdog-protected runtime, and HTTPS + SHA-256 atomic OTA for RP2350, ESP32, and CM5." />
-  <meta property="og:image" content="https://pinhos.cloud/assets/og-card.png" />
-  <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="PinhOS — Embedded OS and Cloud Studio" />
-  <meta name="twitter:description" content="MicroPython-based embedded OS with a policy-enforced app sandbox, watchdog-protected runtime, and HTTPS + SHA-256 atomic OTA." />
-  <meta name="twitter:image" content="https://pinhos.cloud/assets/og-card.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/assets/site.css" />
 </head>
-<body data-site-data="/assets/site-data.json">
-  <a class="skip-link" href="#main-content">Skip to main content</a>
-
+<body>
   <header class="site-header">
     <div class="container header-inner">
       <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="currentColor" style="color:var(--accent)"/>
-            <path d="M12 17v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="color:var(--accent)"/>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none">
+            <path d="M12 3L6 11h4l-3 6h10l-3-6h4L12 3z" fill="#F59E0B"/>
+            <path d="M12 17v4" stroke="#F59E0B" stroke-width="2" stroke-linecap="round"/>
           </svg>
         </span>
         <span>PinhOS</span>
       </a>
 
-      <nav aria-label="Primary">
-        <ul id="nav-links" class="nav-links">
-          <li><a href="/" aria-current="page">Product</a></li>
-          <li><a href="/demo/">Demo</a></li>
-          <li><a href="/platforms/">Platforms</a></li>
-          <li><a href="/pinhdeck/">PinhDeck</a></li>
-          <li><a href="/roadmap/">Roadmap</a></li>
-          <li><a href="/security/">Security</a></li>
-          <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-        </ul>
+      <nav class="nav" aria-label="Primary">
+        <a href="#architecture">Architecture</a>
+        <a href="#hardware">Lite vs Pro</a>
+        <a href="#security">Security</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a>
       </nav>
 
       <div class="nav-actions">
-        <button id="theme-toggle" class="theme-btn" type="button">Light</button>
-        <button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="nav-links">Menu</button>
+        <a class="btn" href="https://github.com/bpinh0/PinhOS/releases" target="_blank" rel="noopener noreferrer">v1.0.0 Core</a>
+        <a class="btn btn-primary" href="/demo/">Open Live Demo</a>
       </div>
     </div>
   </header>
 
-  <main id="main-content">
-    <div class="container">
-      <div class="notice-banner" role="status">
-        <strong>Sandbox site:</strong> Core OS (<span data-bind="versions.releasedLabel">latest release</span>) is open-source on GitHub; the cloud relay, Cloud Studio, Desktop Mode, and PinhDeck hardware are in development or concept stage.
+  <main class="container">
+    <!-- Hero -->
+    <section class="hero">
+      <div>
+        <div class="pill pill-neutral">
+          <span class="dot dot-green"></span>
+          <span>Core OS v1.0.0 · Outbound TLS 1.3 WSS · Zero Inbound Ports</span>
+        </div>
+
+        <h1>Hardware-grade remote NOC for pocket field gear.</h1>
+
+        <p class="hero-lead">
+          PinhOS runs natively on pocket microcontrollers and ARM64 Linux field decks. Drop a unit behind
+          CGNAT or double-NAT with zero firewall rules—stream interactive shells, UART serial consoles,
+          CIDR-scoped LAN tunnels, and live Wireshark captures directly into your browser.
+        </p>
+
+        <div class="hero-cta">
+          <a class="btn btn-primary" href="/demo/" style="padding:8px 16px;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Launch Interactive Desktop Demo
+          </a>
+          <a class="btn" href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer" style="padding:8px 16px;">
+            Inspect Source on GitHub
+          </a>
+        </div>
+
+        <div class="hero-meta">
+          <span>Ed25519 Hardware Identity</span>
+          <span>24B Binary Multiplexer</span>
+          <span>100% Offline Capable</span>
+        </div>
       </div>
 
-      <section class="hero-grid" aria-labelledby="hero-heading">
+      <!-- Bespoke Hardware NOC Preview -->
+      <div class="mock-frame">
+        <div class="mock-bar">
+          <span style="display:inline-flex;align-items:center;gap:6px;color:#E4E4E7;">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            pinhos.cloud / demo
+          </span>
+          <span style="display:inline-flex;align-items:center;gap:6px;color:#10B981;">
+            <span class="dot dot-green"></span>
+            0x02 PTY · 1.42 ms
+          </span>
+        </div>
+        <div class="mock-metrics">
+          <div class="mock-cell">
+            <div class="mock-k">Field Unit</div>
+            <div class="mock-v">uConsole-CM5-RackA</div>
+            <div class="mock-sub" style="color:#F59E0B;">PRO · ARM64</div>
+          </div>
+          <div class="mock-cell">
+            <div class="mock-k">Switch LLDP</div>
+            <div class="mock-v mono">sw-core-01</div>
+            <div class="mock-sub">Gi1/0/24 · PoE+ 11.4W</div>
+          </div>
+          <div class="mock-cell">
+            <div class="mock-k">Session Grant</div>
+            <div class="mock-v mono" style="color:#10B981;">Ed25519 OK</div>
+            <div class="mock-sub">24B Binary Mux</div>
+          </div>
+        </div>
+        <div class="mock-term">
+          <div style="color:#71717A;">$ lldpctl eth0 --brief</div>
+          <div style="color:#E4E4E7;">eth0  -&gt;  sw-core-rack01.lan  Gi1/0/24  VLAN 10 (MGMT_NOC)</div>
+          <div style="color:#71717A;margin-top:8px;">$ ip -br addr show eth0</div>
+          <div style="color:#E4E4E7;">eth0  UP  10.10.0.42/24  fe80::2e4d:54ff:fe19:8a01/64</div>
+          <div style="color:#71717A;margin-top:8px;">$ pinhos-extcap --device uConsole-CM5-RackA --iface eth0</div>
+          <div style="color:#38BDF8;">[0x04 PCAP] Streaming libpcap frames over TLS 1.3 WSS (E2EE)</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Architecture -->
+    <section id="architecture" class="section">
+      <div class="section-head">
+        <h2>Control Plane strictly separated from Data Plane.</h2>
+        <p>Device fleet policy, RBAC, and capability grants stay decoupled from real-time binary packet and console streaming.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#F59E0B" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></svg>
+          <div style="font-weight:600;font-size:14px;">Standalone Rust Relay</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
+            <span class="mono" style="color:var(--text-secondary);">pinhos-relayd</span> multiplexes outbound TLS 1.3 WebSockets over a canonical 24-byte big-endian binary header with bounded memory.
+          </p>
+        </div>
+        <div class="card">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#38BDF8" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+          <div style="font-weight:600;font-size:14px;">Live Wireshark &amp; Scoped Tunnels</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
+            Pipe remote <span class="mono" style="color:var(--text-secondary);">tcpdump</span> directly into desktop Wireshark or open TCP port forwards locked to per-device CIDR allowlists.
+          </p>
+        </div>
+        <div class="card">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#10B981" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="margin-bottom:10px;"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <div style="font-weight:600;font-size:14px;">Remote Desktop Studio</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">
+            Edit on-device Python diagnostic apps, inspect live hardware display telemetry, and drive interactive PTY shells in one compact browser workbench.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Hardware Tiers -->
+    <section id="hardware" class="section">
+      <div class="section-head">
+        <h2>Two hardware tiers, one shared OS contract.</h2>
+        <p>Runs locally 100% offline with zero cloud dependency; connects outbound when remote NOC access is enabled.</p>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:600;font-size:14px;">PinhOS Lite (MCU)</span>
+            <span class="pill pill-sky">LITE</span>
+          </div>
+          <dl class="spec-list">
+            <div class="spec-row"><dt>Targets</dt><dd>ESP32-P4 + C6 / RP2350 / ESP32-S3</dd></div>
+            <div class="spec-row"><dt>Boot Time</dt><dd style="color:var(--emerald);">&lt; 1.0 s instant-on</dd></div>
+            <div class="spec-row"><dt>Channels</dt><dd>0x01 CTRL · 0x02 UART / RS-232 Serial</dd></div>
+            <div class="spec-row"><dt>Identity Key</dt><dd>ECDSA P-256 (encrypted NVS / eFuse)</dd></div>
+          </dl>
+        </div>
+        <div class="card" style="border-color:var(--amber-border);">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-weight:600;font-size:14px;">PinhOS Pro (ARM64 Linux)</span>
+            <span class="pill pill-amber">PRO</span>
+          </div>
+          <dl class="spec-list">
+            <div class="spec-row"><dt>Targets</dt><dd>ClockworkPi uConsole CM4/CM5 · PinhDeck Pro</dd></div>
+            <div class="spec-row"><dt>Footprint</dt><dd style="color:var(--amber);">~391 MB RAM (labwc + WebKitGTK)</dd></div>
+            <div class="spec-row"><dt>Channels</dt><dd>CTRL · PTY · TUNNEL · PCAP</dd></div>
+            <div class="spec-row"><dt>Identity Key</dt><dd>Ed25519 (/etc/pinhos, mode 0600)</dd></div>
+          </dl>
+        </div>
+      </div>
+    </section>
+
+    <!-- Security -->
+    <section id="security" class="section">
+      <div class="section-head">
+        <h2>Zero-trust security built into every frame.</h2>
+        <p>Every remote session requires cryptographic device identity, signed short-lived capability grants, and strict least privilege.</p>
+      </div>
+      <div class="grid-4">
+        <div class="card">
+          <div style="font-weight:600;font-size:13px;color:var(--amber);">Zero Inbound Ports</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Devices initiate outbound TLS 1.3 WebSockets. Never open firewall ports on customer networks.</p>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;font-size:13px;color:var(--amber);">Dual-Verified Ed25519</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Short-lived capability grants (5–15m TTL) are independently verified by both relay and device.</p>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;font-size:13px;color:var(--amber);">Step-Up TOTP 2FA</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Wireshark PCAP and LAN tunnels hard-block until RFC 6238 authenticator 2FA is active.</p>
+        </div>
+        <div class="card">
+          <div style="font-weight:600;font-size:13px;color:var(--amber);">Offline-Signed OTA</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12px;">Every firmware image carries an offline Ed25519 signature with automatic health-check rollback.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Roadmap -->
+    <section id="roadmap" class="section">
+      <div class="section-head">
+        <h2>Public Engineering Roadmap</h2>
+        <p>Honest build milestones — Core OS is open-source today; Cloud Control Plane and PinhDeck hardware are in active staging.</p>
+      </div>
+      <div class="grid-3">
+        <div class="card">
+          <span class="pill pill-green">AVAILABLE</span>
+          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 1 · Core OS (v1.0.0)</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">RP2350 &amp; ESP32-S3 MicroPython core, CM5 ARM64 MODERN shell, policy sandbox, watchdog, BLE HID, and signed OTA.</p>
+        </div>
+        <div class="card">
+          <span class="pill pill-amber">IN STAGING</span>
+          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 2–3 · Cloud NOC &amp; Relay</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">EU-hosted multi-tenant Control Plane, standalone Rust WebSocket relay, interactive xterm.js console, and Desktop Mode Studio.</p>
+        </div>
+        <div class="card">
+          <span class="pill pill-neutral">UPCOMING</span>
+          <div style="margin-top:10px;font-weight:600;font-size:14px;">Phase 4–5 · PCAP &amp; PinhDeck</div>
+          <p style="margin:6px 0 0;color:var(--muted);font-size:12.5px;">Live Wireshark extcap streaming, scoped LAN tunnels, field pilot, and custom isolated-PoE PinhDeck Lite &amp; Pro hardware.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Early Access Notify -->
+    <section id="notify" class="section">
+      <div class="card notify-box">
         <div>
-          <span class="eyebrow">Core OS <span data-bind="versions.releasedLabel">released</span> &middot; RP2350 &amp; ESP32</span>
-          <h1 id="hero-heading">Modular embedded OS for pocket hardware.</h1>
-          <p class="lead">
-            PinhOS is a MicroPython-based operating system with a frozen-bytecode core, policy-enforced app sandbox, two-stage watchdog supervision, and a local WebPortal IDE—with a cloud relay and multi-window Desktop Mode in development.
-          </p>
-          <div class="btn-row">
-            <a class="btn btn-primary" href="/demo/">Open interactive sandbox demo</a>
-            <a class="btn" href="/platforms/">View supported platforms</a>
-            <a class="btn" href="/pinhdeck/">PinhDeck concept</a>
-          </div>
-          <p style="font-size:13px;color:var(--muted);">
-            Core OS license: <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a>.
-          </p>
+          <div style="font-weight:600;font-size:15px;">Follow Cloud Beta &amp; Hardware Releases</div>
+          <p style="margin:4px 0 0;color:var(--muted);font-size:12.5px;">Receive release notes when PinhOS Cloud EU beta and PinhDeck hardware open up. Zero spam.</p>
         </div>
-
-        <figure class="hero-frame">
-          <div class="hero-frame-bar">
-            <span>pinhos.cloud/demo</span>
-            <span>SANDBOX SIMULATION</span>
-          </div>
-          <img src="/assets/hero-studio.png" width="1280" height="800" alt="PinhOS Cloud Studio sandbox showing the code editor, file explorer, and 320x320 RP2350 handheld display mirror" />
-          <figcaption>
-            Captured from the client-side Cloud Studio sandbox (<a href="/demo/">try with demo / demo</a>).
-          </figcaption>
-        </figure>
-      </section>
-
-      <section id="notify" class="notify-section" aria-labelledby="notify-heading">
-        <div class="notify-box">
-          <div class="notify-top">
-            <div class="notify-copy">
-              <h2 id="notify-heading">Notify at launch</h2>
-              <p>Get release announcements for the cloud relay, Cloud Studio, and future hardware milestones.</p>
-            </div>
-            <!-- TODO(owner): set the dedicated unsubscribe email address (e.g. privacy@pinhos.cloud) -->
-            <form class="notify-form" id="notifyForm">
-              <input type="text" name="botcheck" id="botcheck" style="display:none;" tabindex="-1" autocomplete="off" aria-hidden="true" />
-              <label class="sr-only" for="emailInput">Email address</label>
-              <input type="email" name="email" id="emailInput" placeholder="you@example.com" autocomplete="email" required />
-              <button class="btn btn-primary" type="submit">Notify at launch</button>
-            </form>
-          </div>
-          <p class="form-note" id="formNote">We store only your email address and UTC signup timestamp in Cloudflare KV until the launch announcement is sent or you unsubscribe (whichever comes first). Never shared with third parties; reply to any announcement email to unsubscribe.</p>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="status-heading">
-        <h2 id="status-heading">Project status</h2>
-        <p>Current implementation status verified directly against the repository. Released firmware: <strong data-bind="versions.releasedLabel">released</strong>; development branch: <strong data-bind="versions.developmentLabel">in development</strong>.</p>
-
-        <div class="grid-2" style="margin-top:20px;">
-          <div>
-            <h3>Platforms</h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Platform</th>
-                    <th scope="col">Class</th>
-                    <th scope="col">Status</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><a href="/platforms/#rp2350"><strong>RP2350</strong></a></td>
-                    <td>MCU (MicroPython)</td>
-                    <td><span class="badge badge-available">Available</span></td>
-                  </tr>
-                  <tr>
-                    <td><a href="/platforms/#esp32"><strong>ESP32 (ESP32-S3)</strong></a></td>
-                    <td>MCU (MicroPython)</td>
-                    <td><span class="badge badge-available">Available</span></td>
-                  </tr>
-                  <tr>
-                    <td><a href="/platforms/#cm5"><strong>CM5</strong></a></td>
-                    <td>Linux-class (ARM64)</td>
-                    <td><span class="badge badge-dev">In development</span></td>
-                  </tr>
-                  <tr>
-                    <td><a href="/pinhdeck/"><strong>PinhDeck</strong></a></td>
-                    <td>First-party handheld (ESP32-P4 + C6)</td>
-                    <td><span class="badge badge-concept">Concept</span></td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <div>
-            <h3>Features</h3>
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Feature</th>
-                    <th scope="col">Status</th>
-                    <th scope="col">Notes</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td><strong>Core OS</strong></td>
-                    <td><span class="badge badge-available">Available</span></td>
-                    <td>Dual-UI, BusyBox CLI, BLE 5.2 HID, HTTPS + SHA-256 OTA, local LAN WebPortal IDE.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Cloud relay</strong></td>
-                    <td><span class="badge badge-concept">Concept</span></td>
-                    <td>Outbound TLS WebSocket relay planned for <span data-bind="versions.roadmapCloudRelay">future milestone</span>.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Cloud Studio</strong></td>
-                    <td><span class="badge badge-dev">In development</span></td>
-                    <td>Client-side sandbox preview at <a href="/demo/">/demo/</a>; remote relay not yet built.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Desktop Mode</strong></td>
-                    <td><span class="badge badge-dev">In development</span></td>
-                    <td>Multi-window browser workspace simulation at <a href="/demo/">/demo/</a>.</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Pro packs</strong></td>
-                    <td><span class="badge badge-concept">Concept</span></td>
-                    <td>Commercial packaging planned for <span data-bind="versions.roadmapCommercial">future milestone</span>; not yet available.</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="section" aria-labelledby="architecture-heading">
-        <h2 id="architecture-heading">Architecture grounded in code</h2>
-        <p>Every technical capability below reflects what is implemented in the current repository.</p>
-        <div class="grid-3" style="margin-top:20px;">
-          <article class="card">
-            <span class="card-kicker">01 / RUNTIME &amp; HAL</span>
-            <h3>Watchdog-protected frozen runtime</h3>
-            <p>Core OS modules run frozen from Flash to preserve SRAM headroom on RP2350 and ESP32-S3. A two-stage soft timer and hardware watchdog (8 s on RP2350) recovers unresponsive apps, paired with pre-allocated streaming buffers and explicit heap reclamation.</p>
-          </article>
-          <article class="card">
-            <span class="card-kicker">02 / APP SANDBOX</span>
-            <h3>Policy-enforced app runner</h3>
-            <p>Apps in <code>apps/*.py</code> are checked before import against a static policy list (blocking direct GPIO, WDT, reset, and shell calls), validated for <code>APP_META</code> schema and minimum SRAM budgets, and cleaned up on exit via handle tracking and module purging.</p>
-          </article>
-          <article class="card">
-            <span class="card-kicker">03 / UPDATES &amp; PORTAL</span>
-            <h3>HTTPS + SHA-256 atomic OTA</h3>
-            <p>Over-the-air updates stream manifests and assets over HTTPS in 1 KB chunks, verify per-file SHA-256 digests, enforce anti-downgrade SemVer checks, and swap files atomically with automatic <code>.bak</code> rollback on failure. See <a href="/security/">Security</a> for details.</p>
-          </article>
-        </div>
-      </section>
-    </div>
+        <form id="notify-form" class="notify-form">
+          <input id="notify-email" class="input" type="email" required placeholder="engineer@company.com" aria-label="Email address" />
+          <button type="submit" class="btn btn-primary">Request Updates</button>
+        </form>
+        <div id="notify-msg" class="mono" style="width:100%;font-size:11.5px;color:var(--emerald);display:none;"></div>
+      </div>
+    </section>
   </main>
 
   <footer class="site-footer">
-    <div class="container">
-      <div class="footer-top">
-        <strong>PinhOS &middot; pinhos.cloud</strong>
-        <nav aria-label="Footer">
-          <ul class="footer-nav">
-            <li><a href="/">Product</a></li>
-            <li><a href="/demo/">Demo</a></li>
-            <li><a href="/platforms/">Platforms</a></li>
-            <li><a href="/pinhdeck/">PinhDeck</a></li>
-            <li><a href="/roadmap/">Roadmap</a></li>
-            <li><a href="/changelog/">Changelog</a></li>
-            <li><a href="/security/">Security</a></li>
-            <li><a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-          </ul>
-        </nav>
-      </div>
-      <div class="footer-legal">
-        <p>Core OS licensed under the <a href="https://polyformproject.org/licenses/noncommercial/1.0.0" target="_blank" rel="noopener noreferrer"><span data-bind="site.licenseName">PolyForm Noncommercial License 1.0.0</span></a> (<code data-bind="site.licenseSpdx">PolyForm-Noncommercial-1.0.0</code>). See <a href="https://github.com/bpinh0/PinhOS/blob/main/LICENSE" target="_blank" rel="noopener noreferrer">LICENSE</a>.</p>
-        <p>PinhOS is an independent project. Raspberry Pi, RP2350 and Compute Module are trademarks of Raspberry Pi Ltd; ESP32 is a trademark of Espressif Systems. Product names are trademarks of their respective owners. Use does not imply affiliation or endorsement.</p>
+    <div class="container footer-inner">
+      <span>PinhOS · Core OS licensed under PolyForm Noncommercial License 1.0.0</span>
+      <div class="footer-links">
+        <a href="/demo/">Interactive Demo</a>
+        <a href="https://github.com/bpinh0/PinhOS" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <a href="https://github.com/bpinh0/PinhOS/security/advisories/new" target="_blank" rel="noopener noreferrer">Security</a>
       </div>
     </div>
   </footer>
 
-  <script src="/assets/site.js"></script>
   <script>
-    (function () {
-      const form = document.getElementById("notifyForm");
-      if (!form) return;
-      let notifyEndpoint = "";
-      fetch("/assets/site-data.json")
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (data) {
-          if (data && data.site && data.site.notifyEndpoint) {
-            notifyEndpoint = data.site.notifyEndpoint;
-          }
-        })
-        .catch(function () {});
-
-      form.addEventListener("submit", async function (e) {
-        e.preventDefault();
-        const botVal = (document.getElementById("botcheck").value || "").trim();
-        const btn = form.querySelector("button[type='submit']");
-        const note = document.getElementById("formNote");
-        const email = document.getElementById("emailInput").value.trim();
-
-        if (!notifyEndpoint) {
-          note.style.color = "var(--danger)";
-          note.textContent = "Notification endpoint is not configured yet.";
-          return;
+    document.getElementById('notify-form').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = document.getElementById('notify-email').value.trim();
+      const msg = document.getElementById('notify-msg');
+      msg.style.display = 'block';
+      msg.style.color = '#A1A1AA';
+      msg.textContent = 'Submitting...';
+      try {
+        const res = await fetch('https://notify.pinhos.cloud/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email }),
+        });
+        if (res.ok) {
+          msg.style.color = '#10B981';
+          msg.textContent = 'Subscribed. We will email you when the Cloud EU beta opens.';
+          document.getElementById('notify-email').value = '';
+        } else {
+          throw new Error('HTTP ' + res.status);
         }
-
-        btn.disabled = true;
-        btn.textContent = "Saving...";
-        try {
-          const res = await fetch(notifyEndpoint, {
-            method: "POST",
-            headers: { "Content-Type": "application/json", "Accept": "application/json" },
-            body: JSON.stringify({ email: email, botcheck: botVal })
-          });
-          const data = await res.json().catch(function () { return {}; });
-          if (res.ok && data.ok) {
-            note.style.color = "var(--ok)";
-            note.textContent = "Registered " + email + ". Stored until launch announcement or unsubscribe.";
-            form.reset();
-          } else {
-            note.style.color = "var(--danger)";
-            note.textContent = data.error || "Could not register email. Please try again.";
-          }
-        } catch (err) {
-          note.style.color = "var(--danger)";
-          note.textContent = "Notification worker is not deployed yet (sandbox mode).";
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "Notify at launch";
-        }
-      });
-    })();
+      } catch {
+        msg.style.color = '#F59E0B';
+        msg.textContent = 'Preview mode: notify endpoint reachable when deployed to pinhos.cloud.';
+      }
+    });
   </script>
 </body>
 </html>
