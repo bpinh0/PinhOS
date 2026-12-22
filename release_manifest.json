@@ -14,7 +14,7 @@
     },
     {
       "path": "store_index.json",
-      "sha256": "af7d866e33968c0f9c94a1bb46f59fc8e7361ce9e4e9deeca99baaafefb67a08"
+      "sha256": "47692637a57334c9a19510d770a7f865bc3b7ade205a634f086523404ca03560"
     },
     {
       "path": "web/static/index.html",
@@ -78,27 +78,27 @@
     },
     {
       "path": "apps/hello_world.py",
-      "sha256": "470c2d806f420821471c3ad175557ea07c83cb74c5ec423a4ffe745772e96635"
+      "sha256": "611b3786f2623d9685d376146a9bc1c0997a627b739530d03999dcbc8ecef589"
     },
     {
       "path": "apps/matrix_deck.py",
-      "sha256": "2965d2fa1813833582254c831b96d941b62b49f4b3b0f5e083e32d62d3486662"
+      "sha256": "6c6572935bbd1f319db00395b1f3461338fc68868d066297e5e3d750b396ffc8"
     },
     {
       "path": "apps/wifi_spectrum.py",
-      "sha256": "23ec2f30b8e306c78b8edf078cc10fe28482200eb52722691fa9d7f66ae618b6"
+      "sha256": "ced6b92407e30da1365b296b488e3024e6abbed57394e242f52da7d99886d0ea"
     },
     {
       "path": "apps/audio_player.py",
-      "sha256": "e81088fd5a5c7179ee63e9f5e5e19610295174e102518882730ffc0df86b0190"
+      "sha256": "4a3c67f86f5270d65d33cd826f76c954b9e00d0bdefce6536f95746f8b93f572"
     },
     {
       "path": "apps/quick_calc.py",
-      "sha256": "99404075503e0ba0bc9207b7d9152b6ef0b2efad840ca3749d42c9f8df93d02f"
+      "sha256": "e978da8626d1ef5cef65cb3560631bea49f648d4ab5dd8cf32bcec309231d739"
     },
     {
       "path": "version.json",
-      "sha256": "399ccf0a64f54bff544c516107bff0ff08ebe4f35ab87ef9a416b25758fc0f9f"
+      "sha256": "3675ead890f12a7f1620a92d908446015412d5ecceac848979b64c25b0f32604"
     }
   ]
 }

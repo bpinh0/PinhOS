@@ -109,7 +109,13 @@ def _http_get_stream(url, dst_path=None, max_bytes=32768):
     _feed_wdt()
     s.connect(addr)
     _feed_wdt()
-    ss = ssl.wrap_socket(s, server_hostname=host)
+    if hasattr(ssl, "create_default_context"):
+        ctx = ssl.create_default_context()
+        ss = ctx.wrap_socket(s, server_hostname=host)
+    elif hasattr(ssl, "CERT_REQUIRED"):
+        ss = ssl.wrap_socket(s, server_hostname=host, cert_reqs=ssl.CERT_REQUIRED)
+    else:
+        ss = ssl.wrap_socket(s, server_hostname=host)
     _feed_wdt()
     try:
         req = "GET {} HTTP/1.0\r\nHost: {}\r\nUser-Agent: PinhOS/1.0\r\nConnection: close\r\n\r\n".format(path, host)

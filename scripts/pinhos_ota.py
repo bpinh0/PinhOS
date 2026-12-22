@@ -77,6 +77,8 @@ def _safe_extract_tar(tar_path, dest_dir):
     with tarfile.open(tar_path, "r:*") as tf:
         members = tf.getmembers()
         for m in members:
+            if m.isdev() or m.isfifo():
+                raise ValueError(f"Unsafe special tar member: {m.name!r}")
             target = os.path.abspath(os.path.join(dest_abs, m.name))
             if not (target == dest_abs or target.startswith(dest_abs + os.sep)):
                 raise ValueError(f"Unsafe tar member path: {m.name!r}")
@@ -447,8 +449,14 @@ class LinuxOtaManager:
             self._log(f"DOWNLOAD_ERR {exc}")
             return {"ok": False, "error": f"Download failed: {exc}", "rolled_back": False}
 
-        digest = expected_sha256 or compute_sha256(tar_path)
-        return self.apply(tar_path, digest)
+        if not expected_sha256 or len(str(expected_sha256).strip()) != 64:
+            self._log("APPLY_REMOTE_ABORT missing expected_sha256")
+            return {
+                "ok": False,
+                "error": "Remote OTA refused: missing mandatory 64-hex expected_sha256 (unsigned/unpinned tarballs are blocked).",
+                "rolled_back": False,
+            }
+        return self.apply(tar_path, str(expected_sha256).strip().lower())
 
     # ------------------------------------------------------------------
     # Guarded Debian Security Updates (apt-check / apt-apply / apt-rollback)
