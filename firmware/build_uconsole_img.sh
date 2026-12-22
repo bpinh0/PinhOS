@@ -247,17 +247,26 @@ if [ -f /etc/initramfs-tools/update-initramfs.conf ]; then
     sed -i 's/^update_initramfs=.*/update_initramfs=yes/' /etc/initramfs-tools/update-initramfs.conf
 fi
 
-# Ensure unprivileged PinhOS user exists with default password '1234' & hardware/sudo groups
+# Ensure unprivileged PinhOS user exists with random password (unless PINHOS_DEFAULT_PASS explicitly provided)
 if ! id "${PINHOS_USER}" >/dev/null 2>&1; then
     useradd -m -s /bin/bash -G sudo,video,input,audio,render "${PINHOS_USER}"
 else
     usermod -aG sudo,video,input,audio,render "${PINHOS_USER}"
 fi
-echo "${PINHOS_USER}:${PINHOS_DEFAULT_PASS:-1234}" | chpasswd
+if [ -n "${PINHOS_DEFAULT_PASS:-}" ]; then
+    echo "${PINHOS_USER}:${PINHOS_DEFAULT_PASS}" | chpasswd
+else
+    RAND_PW="$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')"
+    echo "${PINHOS_USER}:${RAND_PW}" | chpasswd
+    passwd -l "${PINHOS_USER}" >/dev/null 2>&1 || true
+    echo "[SECURITY] ${PINHOS_USER} password locked; configure credentials via first-boot wizard."
+fi
 
-# Scoped passwordless sudo for 1-click MODERN Settings OTA & guarded security updates
+# Scoped passwordless sudo for read-only OTA status/check & guarded security updates
 mkdir -p /etc/sudoers.d
-printf '%s ALL=(root) NOPASSWD: /usr/local/bin/pinhos-ota\n' "${PINHOS_USER}" > /etc/sudoers.d/pinhos-ota
+cat > /etc/sudoers.d/pinhos-ota <<SUDO_EOF
+${PINHOS_USER} ALL=(root) NOPASSWD: /usr/local/bin/pinhos-ota status, /usr/local/bin/pinhos-ota check, /usr/local/bin/pinhos-ota apt-check
+SUDO_EOF
 chmod 0440 /etc/sudoers.d/pinhos-ota
 
 # Ownership: root:root for system/OTA paths; unprivileged user for home, session, & firstboot state

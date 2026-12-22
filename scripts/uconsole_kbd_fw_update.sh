@@ -108,6 +108,10 @@ if [ "${BIN_SIZE}" -lt 16384 ]; then
 fi
 
 BIN_SHA="$(sha256sum "${BIN_FILE}" | awk '{print $1}')"
+if [ -n "${PINHOS_KBD_FW_SHA256:-}" ] && [ "${BIN_SHA}" != "${PINHOS_KBD_FW_SHA256}" ]; then
+  log "ERROR: Keyboard firmware SHA-256 mismatch (expected ${PINHOS_KBD_FW_SHA256:0:12}, got ${BIN_SHA:0:12}); aborting."
+  exit 1
+fi
 log "Flashing uConsole STM32 keyboard firmware (${BIN_SIZE} bytes, sha256=${BIN_SHA:0:12})..."
 
 cd "${FW_DIR}"

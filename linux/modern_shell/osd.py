@@ -13,7 +13,10 @@ import os
 import socket
 import time
 
-OSD_SOCKET_PATH = "/tmp/pinhos_osd.sock"
+OSD_SOCKET_PATH = os.path.join(
+    os.environ.get("XDG_RUNTIME_DIR") or ("/run/pinhos" if os.access("/run/pinhos", os.W_OK) else "/tmp"),
+    "pinhos_osd.sock",
+)
 OSD_HIDE_DELAY_MS = 1800
 OSD_BL_POLL_MS = 300
 

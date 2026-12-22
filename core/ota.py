@@ -193,11 +193,13 @@ def _open_tls_socket(host, port=443, timeout_s=4):
     _feed_wdt()
     try:
         try:
-            # MicroPython native mbedTLS module (TLS 1.2+ by default)
+            # MicroPython native mbedTLS module (TLS 1.2+ with certificate verification)
             import tls
             ctx = tls.SSLContext(tls.PROTOCOL_TLS_CLIENT)
-            if hasattr(tls, "CERT_NONE"):
-                ctx.verify_mode = tls.CERT_NONE
+            if hasattr(tls, "CERT_REQUIRED"):
+                ctx.verify_mode = tls.CERT_REQUIRED
+            else:
+                raise RuntimeError("TLS CERT_REQUIRED unsupported by firmware")
         except ImportError:
             import ssl
             ctx = ssl.create_default_context()
@@ -495,8 +497,9 @@ def verify_manifest_integrity(manifest, current_version=None, allow_downgrade=Fa
         if not isinstance(ent, dict) or not ent.get("path"):
             return False, "Malformed file entry"
         _safe_rel_path(ent["path"])
-        if ent.get("sha256") and len(str(ent["sha256"]).strip()) != 64:
-            return False, "Invalid SHA-256 in manifest"
+        sha_val = str(ent.get("sha256", "") or "").strip().lower()
+        if len(sha_val) != 64 or any(c not in "0123456789abcdef" for c in sha_val):
+            return False, "Missing or invalid SHA-256 in manifest"
     return True, "Ready: " + format_ota_version_label(manifest, channel=ch)
 
 
@@ -696,15 +699,22 @@ def run_ota_update(rs=None, root=PINHOS_ROOT, progress_cb=None, logger=None, all
     try:
         for idx, ent in enumerate(files, 1):
             rel_p = _safe_rel_path(ent["path"])
-            dl_url = ent.get("url") or "https://raw.githubusercontent.com/{}/{}/{}".format(repo, branch, rel_p)
+            allowed_prefix = "https://raw.githubusercontent.com/{}/".format(repo)
+            alt_prefix = "https://github.com/{}/".format(repo)
+            raw_url = ent.get("url")
+            if raw_url and not (str(raw_url).startswith(allowed_prefix) or str(raw_url).startswith(alt_prefix)):
+                raise RuntimeError("Disallowed OTA URL host")
+            dl_url = raw_url or "{}{}/{}".format(allowed_prefix, branch, rel_p)
             exp_sha = str(ent.get("sha256", "")).strip().lower()
+            if len(exp_sha) != 64:
+                raise RuntimeError("Missing mandatory SHA-256 for " + rel_p)
             tmp_p = r + "/" + rel_p + ".tmp"
             parent = "/".join(tmp_p.split("/")[:-1])
             if parent:
                 _mkdir_p(parent)
             if progress_cb:
                 progress_cb("[{}/{}] {}".format(idx, len(files), rel_p[-22:]))
-            stream_https_to_file(dl_url, tmp_p, expected_sha256=(exp_sha or None), rs=rs)
+            stream_https_to_file(dl_url, tmp_p, expected_sha256=exp_sha, rs=rs)
             staged.append((rel_p, tmp_p, exp_sha))
         if progress_cb:
             progress_cb("Verifying & swapping...")

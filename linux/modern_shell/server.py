@@ -20,6 +20,7 @@ import socket
 import subprocess
 import sys
 import time
+import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
@@ -1116,9 +1117,9 @@ class ModernShellState:
         clean = str(rel_path or "").replace("\\", "/").lstrip("/")
         if ".." in clean.split("/"):
             return {"error": "Invalid path", "entries": []}
-        target = os.path.abspath(os.path.join(self.storage_root, clean))
-        root_abs = os.path.abspath(self.storage_root)
-        if not target.startswith(root_abs):
+        root_abs = os.path.realpath(self.storage_root)
+        target = os.path.realpath(os.path.join(root_abs, clean))
+        if not (target == root_abs or target.startswith(root_abs + os.sep)):
             return {"error": "Access denied", "entries": []}
         if not os.path.isdir(target):
             return {"error": "Not a directory", "entries": []}

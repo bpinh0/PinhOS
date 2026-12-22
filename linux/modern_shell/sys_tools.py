@@ -360,7 +360,7 @@ def ssh_set_password_auth(enabled, runner=None, conf_path="/etc/ssh/sshd_config.
         with open(conf_path, "w", encoding="utf-8") as f:
             f.write(line)
     except PermissionError:
-        rc_w, _, err_w = run(["sudo", "-n", "tee", conf_path], timeout=10)
+        rc_w, _, err_w = run(["sudo", "-n", "tee", conf_path], input=line, timeout=10)
         if rc_w != 0:
             return {"ok": False, "error": (err_w.strip() or "Requires root to update sshd_config.d")[-200:]}
     except Exception as exc:
