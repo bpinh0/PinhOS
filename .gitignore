@@ -45,3 +45,7 @@ pinhos_code_audit.md
 collect_audit_logs.ps1
 collect_audit_code.ps1
 
+# --- Local Scratch & Internal Handoffs ---
+.tmp/
+docs/AGY_ENGINEERING_HANDOFF.md
+
