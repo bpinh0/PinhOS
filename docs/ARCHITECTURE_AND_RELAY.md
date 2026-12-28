@@ -1,7 +1,7 @@
 # PinhOS Architecture & Outbound Relay Specification
 
 > **Status:** Locked Architectural Baseline (aligned with [docs/AGY_ENGINEERING_HANDOFF.md](AGY_ENGINEERING_HANDOFF.md))  
-> **Applies to:** `PinhOS Lite` (MCU), `PinhOS Pro` (ARM64 Linux), Control Plane (`portal.pinhos.cloud`), and Data Plane (`wss://relay.pinhos.cloud`).
+> **Applies to:** `PinhOS Lite` (MCU), `PinhOS Pro` (ARM64 Linux), Control Plane (`portal.pinhos.cloud` router -> `eu.pinhos.cloud`), and Data Plane (`wss://relay-eu-north.pinhos.cloud`).
 
 ---
 
@@ -12,8 +12,8 @@ PinhOS strictly decouples business logic and billing from real-time binary packe
 ```text
 +-----------------------------------+        +-----------------------------------+
 |   Control Plane (Open SaaS)       |        |   Data Plane (pinhos-relayd)      |
-|   portal.pinhos.cloud             |        |   wss://relay.pinhos.cloud        |
-|   Wasp / React / Node.js / Prisma |        |   Standalone Go or Rust daemon    |
+|   eu.pinhos.cloud (EU cell)       |        |   wss://relay-eu-north.pinhos.cloud|
+|   Wasp / React / Node.js / Prisma |        |   Standalone Rust daemon          |
 |   PostgreSQL + Redis + Stripe     |        |   TLS 1.3 WebSocket multiplexer   |
 +-----------------+-----------------+        +-----------------+-----------------+
                   |  1. Mint short-lived signed                |  2. Outbound-only
@@ -62,7 +62,7 @@ Both tiers share the **`Obsidian Amber`** JSON design-token palette, declarative
 
 ## 4. Two-Layer Cryptographic Handshake
 
-Devices never open inbound ports. Every remote unit initiates an outbound **TLS 1.3 WebSocket** connection to `wss://relay.pinhos.cloud/v1/device` and completes a two-layer cryptographic handshake:
+Devices never open inbound ports. Every remote unit initiates an outbound **TLS 1.3 WebSocket** connection to `wss://relay-eu-north.pinhos.cloud/v1/device` (regional endpoint configurable via `PINHOS_RELAY_URL`) and completes a two-layer cryptographic handshake:
 
 ### Layer 1: Device Identity (`AUTH_CHALLENGE` / `AUTH_RESPONSE`)
 1. At provisioning, each device generates a unique asymmetric keypair:
@@ -76,6 +76,7 @@ Devices never open inbound ports. Every remote unit initiates an outbound **TLS 
 ### Layer 2: Scoped Session Grants & Optional E2EE
 1. When an authenticated operator opens a remote session, `portal.pinhos.cloud` (`POST /api/sessions/grant`) mints a short-lived signed **PASETO / JWT capability grant** (**5–15 minute TTL**) scoped to:
    * `device_id`
+   * `relay_region` (e.g. `eu-north`; rejected by `pinhos-relayd` if mismatched with `env::RELAY_REGION` so regional Redis nonce stores cannot replay each other's grants)
    * `tier` (`LITE` or `PRO`)
    * Explicit capability scopes: `console:serial`, `shell:pty`, `net:tcpdump`, `tunnel:lan`
    * Allowed targets (`allowedCidrs`, `allowedPorts` for `tunnel:lan`)
@@ -86,7 +87,7 @@ Devices never open inbound ports. Every remote unit initiates an outbound **TLS 
 
 ## 5. Canonical 24-Byte Binary Multiplexed Frame Header
 
-All multiplexed traffic over `wss://relay.pinhos.cloud` uses a fixed **24-byte big-endian binary header** followed by `Payload-Len` bytes:
+All multiplexed traffic over `wss://relay-eu-north.pinhos.cloud` uses a fixed **24-byte big-endian binary header** followed by `Payload-Len` bytes:
 
 ```text
  0                   1                   2                   3

@@ -1,6 +1,6 @@
 # PinhOS & PinhDeck — 5-Phase Engineering Roadmap
 
-> **Architectural Baseline:** Locked two-tier device architecture (`PinhOS Lite` MCU + `PinhOS Pro` ARM64 Linux) paired with a decoupled Cloud Control Plane (`portal.pinhos.cloud`) and outbound-only Relay Data Plane (`wss://relay.pinhos.cloud`).  
+> **Architectural Baseline:** Locked two-tier device architecture (`PinhOS Lite` MCU + `PinhOS Pro` ARM64 Linux) paired with a decoupled multi-region Control Plane (`portal.pinhos.cloud` global router -> `eu.pinhos.cloud`) and outbound-only Relay Data Plane (`wss://relay-eu-north.pinhos.cloud`).  
 > **Execution Rule:** Execute strictly phase-by-phase. Do not start a subsequent phase until all **Exit Criteria** for the active phase pass verification.  
 > **Reference Specs:** [docs/AGY_ENGINEERING_HANDOFF.md](docs/AGY_ENGINEERING_HANDOFF.md) · [docs/ARCHITECTURE_AND_RELAY.md](docs/ARCHITECTURE_AND_RELAY.md)
 
@@ -74,7 +74,7 @@ Before Phase 1 hardening on ARM64 Linux, the following MCU foundation shipped in
 
 ### Deliverables
 - **Standalone Relay Daemon (`pinhos-relayd` in Go or Rust):**
-  - Terminate `/v1/device` and `/v1/client` on `wss://relay.pinhos.cloud` (strict `Origin` header validation, zero Node.js monolith coupling).
+  - Terminate `/v1/device` and `/v1/client` on `wss://relay-eu-north.pinhos.cloud` (strict `Origin` header validation, `RELAY_REGION` grant isolation, zero Node.js monolith coupling).
   - Enforce Ed25519 / ECDSA P-256 `AUTH_CHALLENGE` / `AUTH_RESPONSE` device authentication with single-use 32-byte nonces stored in Redis and live entitlement checks.
   - Route the canonical **24-byte binary multiplexed frame header** by `session_id` + `channel` (`0x01 CTRL`, `0x02 PTY`, `0x03 TUNNEL`, `0x04 PCAP`).
 - **Device-Side Relay Agents:**
@@ -85,7 +85,7 @@ Before Phase 1 hardening on ARM64 Linux, the following MCU foundation shipped in
   - Wire channel `0x01 (CTRL)` JSON RPC for fast remote probes (`ping`, `mtr`, interface/LLDP discovery).
 
 ### Exit Criteria
-- [ ] Device behind double-NAT connects outbound to `wss://relay.pinhos.cloud` with zero inbound firewall rules and recovers cleanly from simulated WAN drops.
+- [ ] Device behind double-NAT connects outbound to `wss://relay-eu-north.pinhos.cloud` with zero inbound firewall rules and recovers cleanly from simulated WAN drops.
 - [ ] Unauthorized, expired, or unlicensed `SESSION_OPEN` attempts are rejected (`402_LICENSE_REQUIRED` / `403_FORBIDDEN`) at both the relay and the device agent.
 - [ ] Concurrent `xterm.js` PTY and serial console sessions operate stably with every session start/stop recorded in `AuditLog`.
 
