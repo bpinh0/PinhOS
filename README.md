@@ -5,7 +5,7 @@
 [![PinhOS Pro](https://img.shields.io/badge/PinhOS%20Pro-ARM64%20CM4%2FCM5-3B82F6?style=flat-square)](#two-tier-device-architecture)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial%201.0.0-6B7280?style=flat-square)](LICENSE)
 
-**A unified two-tier embedded operating system (`PinhOS Lite` + `PinhOS Pro`) and out-of-band remote troubleshooting ecosystem built on a decoupled Control Plane (`portal.pinhos.cloud`) and outbound-only Relay Data Plane (`wss://relay.pinhos.cloud`).**
+**A unified two-tier embedded operating system (`PinhOS Lite` + `PinhOS Pro`) and out-of-band remote troubleshooting ecosystem built on a decoupled multi-region Control Plane (`portal.pinhos.cloud` router -> `eu.pinhos.cloud`) and outbound-only Relay Data Plane (`wss://relay-eu-north.pinhos.cloud`).**
 
 | Desktop Home | App Drawer | Settings & Menus | System Telemetry |
 | :---: | :---: | :---: | :---: |
@@ -28,10 +28,10 @@ PinhOS shares one **`Obsidian Amber`** design-token system, declarative widget l
 
 ## Outbound-Only Cloud Relay & Offline Resilience
 
-* **Zero Inbound Firewall Ports:** Devices initiate **outbound-only TLS 1.3 WebSocket** connections to **`wss://relay.pinhos.cloud/v1/device`**. No inbound firewall rules, VPN clients, or port forwards are required on remote client networks—even behind double-NAT or CGNAT.
+* **Zero Inbound Firewall Ports:** Devices initiate **outbound-only TLS 1.3 WebSocket** connections to **`wss://relay-eu-north.pinhos.cloud/v1/device`** (configurable per region via `PINHOS_RELAY_URL`). No inbound firewall rules, VPN clients, or port forwards are required on remote client networks—even behind double-NAT or CGNAT.
 * **Decoupled Control Plane vs. Data Plane:**
-  * **Control Plane (`portal.pinhos.cloud`):** Open SaaS (Wasp / React / Node.js / Prisma / PostgreSQL / Redis) + Stripe billing on Hetzner Cloud EU for accounts, RBAC, device claiming, audit logs, and minting short-lived signed capability grants.
-  * **Data Plane (`wss://relay.pinhos.cloud`):** Dedicated standalone **Go/Rust** relay daemon (`pinhos-relayd`) handling concurrent TLS 1.3 WebSockets and 24-byte binary multiplexed frames (`CTRL`, `PTY`, `TUNNEL`, `PCAP`).
+  * **Control Plane (`eu.pinhos.cloud` via `portal.pinhos.cloud` router):** Open SaaS (Wasp / React / Node.js / Prisma / PostgreSQL / Redis) + Stripe billing on Hetzner Cloud EU for accounts, RBAC, device claiming, audit logs, and minting short-lived signed capability grants scoped with `relay_region`.
+  * **Data Plane (`wss://relay-eu-north.pinhos.cloud`):** Dedicated standalone **Rust** relay daemon (`pinhos-relayd`) handling concurrent TLS 1.3 WebSockets, `RELAY_REGION` grant isolation, and 24-byte binary multiplexed frames (`CTRL`, `PTY`, `TUNNEL`, `PCAP`).
   * **Heavy OTA Artifacts:** Served exclusively from **Cloudflare R2** (zero egress fees) or GitHub Releases—never through the portal or relay.
 * **100% Local & Offline Capable:** Every device remains fully operational offline. Local UI, BusyBox CLI, serial console, diagnostics, and the on-device LAN WebPortal IDE (`Shift+F6`) work with zero cloud dependency; expired or canceled cloud subscriptions never lock local hardware access.
 
@@ -57,8 +57,8 @@ flowchart TB
   end
 
   subgraph Cloud["Cloud Infrastructure (Hetzner EU + Cloudflare R2)"]
-    CP["Control Plane — portal.pinhos.cloud<br/>Open SaaS · Stripe · RBAC · 2FA · PASETO/JWT Grants"]
-    DP["Data Plane — wss://relay.pinhos.cloud<br/>Standalone Go/Rust pinhos-relayd · 24B Binary Mux"]
+    CP["Control Plane — eu.pinhos.cloud (via portal.pinhos.cloud)<br/>Open SaaS · Stripe · RBAC · 2FA · Ed25519 Grants"]
+    DP["Data Plane — wss://relay-eu-north.pinhos.cloud<br/>Standalone Rust pinhos-relayd · 24B Binary Mux"]
     R2["OTA Artifacts — Cloudflare R2 / GitHub Releases<br/>Ed25519-Signed Images (Zero Egress)"]
   end
 
@@ -132,7 +132,7 @@ See [docs/cm5-linux.md](docs/cm5-linux.md) for Debian ARM64 FHS installation, `l
 | :---: | :--- | :---: | :--- |
 | **Phase 1** | **Core OS, FHS, Signed OTA & LVGL Parity** | **Active** | ARM64 `MODERN` polish, Linux FHS, `apt-mark hold` + Ed25519 OTA rollback, `APP_META` `targets` gating, `Obsidian Amber` LVGL MCU parity |
 | **Phase 2** | **Open SaaS Control Plane & Stripe Billing** | *Planned* | `portal.pinhos.cloud` on Hetzner EU (`CX23`), RBAC + 2FA/WebAuthn, claim/QR enrollment, Stripe subscriptions, signed PASETO/JWT session grants |
-| **Phase 3** | **Standalone Go/Rust Relay & Remote Console** | *Planned* | `pinhos-relayd` at `wss://relay.pinhos.cloud`, 24-byte binary framing, Ed25519/ECDSA challenge-response, `xterm.js` PTY/serial console |
+| **Phase 3** | **Standalone Rust Relay & Remote Console** | *Active* | `pinhos-relayd` at `wss://relay-eu-north.pinhos.cloud`, `RELAY_REGION` isolation, 24-byte binary framing, Ed25519/ECDSA challenge-response, `xterm.js` PTY/serial console |
 | **Phase 4** | **Wireshark `extcap` & Scoped LAN Tunnels** | *Planned* | Channel `0x04 (PCAP)` live `tcpdump` → desktop Wireshark, channel `0x03 (TUNNEL)` CIDR/port-allowlisted forwarding, allowlisted Python diagnostics |
 | **Phase 5** | **BYOD/PoE Field Pilot → Custom PinhDeck** | *Planned* | 30–60 day multi-site pilot on BYOD & industrial CM4/CM5 PoE enclosures, followed by custom `PinhDeck Lite` & `PinhDeck Pro` hardware |
 
